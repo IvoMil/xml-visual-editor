@@ -10,12 +10,17 @@ target_sources(xve-core
         src/jsonrpc/method_handlers.cpp
         src/jsonrpc/schema_handlers.cpp
         src/jsonrpc/grid_view_handlers.cpp
+        src/jsonrpc/grid_edit_handlers.cpp
         src/jsonrpc/helper_handlers.cpp
         src/services/document_service.cpp
         src/services/file_service.cpp
         src/services/validation_service.cpp
         src/services/schema_service.cpp
+        src/services/schema_graph_service.cpp
         src/services/grid_view_service.cpp
+        src/services/grid_edit_service.cpp
+        src/services/grid_edit_paste.cpp
+        src/services/grid_edit_move.cpp
         src/services/helper_data_service.cpp
         src/services/helper_data_service_insert.cpp
         src/services/helper_data_service_insert_element.cpp
@@ -65,6 +70,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_schema_parser_group_refs.cpp
         tests/unit/test_schema_parser_annotations_wildcards.cpp
         tests/unit/test_schema_service.cpp
+        tests/unit/test_schema_graph_service.cpp
         tests/unit/test_schema_validator_basic.cpp
         tests/unit/test_schema_validator_choice_cardinality.cpp
         tests/unit/test_schema_validator_type_resolution.cpp
@@ -91,6 +97,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_grid_view_hybrid_candidacy.cpp
         tests/unit/test_grid_view_b1_fixture.cpp
         tests/unit/test_grid_view_perf.cpp
+        tests/unit/test_grid_edit_service.cpp
     )
 
     target_link_libraries(xve-tests

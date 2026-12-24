@@ -10,6 +10,29 @@ auto SchemaParser::GetTargetNamespace() const -> std::string {
     return target_namespace_;
 }
 
+auto SchemaParser::GetDefaultPrefix() const -> std::string {
+    return default_prefix_;
+}
+
+auto SchemaParser::GetLoadedFiles() const -> std::vector<std::string> {
+    std::vector<std::string> files;
+    files.reserve(loaded_docs_.size());
+    for (const auto& d : loaded_docs_) {
+        if (!d->file_path.empty()) {
+            files.push_back(d->file_path);
+        }
+    }
+    return files;
+}
+
+auto SchemaParser::GetGlobalComplexTypes() const -> std::vector<std::string> {
+    return global_complex_types_;
+}
+
+auto SchemaParser::GetGlobalSimpleTypes() const -> std::vector<std::string> {
+    return global_simple_types_;
+}
+
 auto SchemaParser::GetRootElements() const -> std::vector<std::string> {
     return root_elements_;
 }
@@ -28,6 +51,9 @@ auto SchemaParser::GetDocumentation(const std::string& element_name) const -> st
 }
 
 auto SchemaParser::GetTypeInfo(const std::string& type_name) const -> std::optional<TypeInfo> {
+    if (auto it = type_cache_.find(type_name); it != type_cache_.end())
+        return it->second;
+    const_cast<SchemaParser*>(this)->EnsureTypeProcessed(type_name);
     if (auto it = type_cache_.find(type_name); it != type_cache_.end())
         return it->second;
     return std::nullopt;
@@ -97,10 +123,16 @@ auto SchemaParser::GetAllowedAttributesByType(const std::string& type_name) cons
     -> std::unordered_map<std::string, AttributeInfo> {
     if (auto it = attribute_cache_.find(type_name); it != attribute_cache_.end())
         return it->second;
+    const_cast<SchemaParser*>(this)->EnsureTypeProcessed(type_name);
+    if (auto it = attribute_cache_.find(type_name); it != attribute_cache_.end())
+        return it->second;
     return {};
 }
 
 auto SchemaParser::GetContentModelByType(const std::string& type_name) const -> std::optional<ContentModelInfo> {
+    if (auto it = content_model_cache_.find(type_name); it != content_model_cache_.end())
+        return it->second;
+    const_cast<SchemaParser*>(this)->EnsureTypeProcessed(type_name);
     if (auto it = content_model_cache_.find(type_name); it != content_model_cache_.end())
         return it->second;
     return std::nullopt;

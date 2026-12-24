@@ -294,7 +294,7 @@ suite('GridRenderer — table region structure', () => {
 
     const match = html.match(/grid-template-columns:\s*repeat\((\d+),\s*max-content\)\s*1fr/);
     assert.ok(match, 'Root grid should have repeat(N, max-content) 1fr');
-    const totalCols = parseInt(match![1], 10);
+    const totalCols = parseInt(match[1], 10);
     assert.ok(totalCols >= 1, `totalCols should be >= 1, got ${totalCols}`);
   });
 

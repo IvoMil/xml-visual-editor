@@ -1,0 +1,270 @@
+import * as vscode from 'vscode';
+import { GridViewPanel } from '../grid-view/grid-view-panel';
+import { SchemaViewerPanel } from '../schema-viewer/schema-viewer-panel';
+import { resolveXsdCursorTarget } from '../schema-viewer/model/xsd-cursor-resolver';
+import { ActiveElementTracker } from '../services/active-element-tracker';
+import { CursorContext } from '../services/cursor-tracking-service';
+import { SchemaService } from '../services/schema-service';
+import { getElementAtCursor } from '../utils/xml-cursor-parser';
+import { findXmlNodeIdAtOffset, findXmlNodeOffset } from '../utils/xml-node-locator';
+
+export interface ViewSwitchDeps {
+  activeElementTracker: ActiveElementTracker;
+  getLastCursorContext: () => CursorContext | undefined;
+  gridViewProvider: GridViewPanel;
+  schemaViewerProvider: SchemaViewerPanel;
+  schemaService: SchemaService;
+}
+
+function getActiveTabUri(): vscode.Uri | undefined {
+  if (vscode.window.activeTextEditor) {
+    return vscode.window.activeTextEditor.document.uri;
+  }
+  const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const input = activeTab?.input as { uri?: vscode.Uri } | undefined;
+  return input?.uri;
+}
+
+/**
+ * Synchronously compute the XML element path at the active Text Editor cursor
+ * or selection (avoiding the 150ms debounce and handling selected opening/closing tags).
+ */
+export function resolveTextEditorElementPath(editor: vscode.TextEditor): string[] {
+  const doc = editor.document;
+  const text = doc.getText();
+  const sel = editor.selection;
+  let offset = doc.offsetAt(sel.active);
+
+  if (!sel.isEmpty) {
+    const startOff = doc.offsetAt(sel.start);
+    const trimmed = text.slice(startOff, doc.offsetAt(sel.end)).trimStart();
+    const leadingWs = text.slice(startOff, doc.offsetAt(sel.end)).length - trimmed.length;
+    offset = startOff + leadingWs + (trimmed.startsWith('<') ? 1 : 0);
+  }
+
+  const info = getElementAtCursor(text, offset);
+  const path = info.elementPath.slice();
+
+  if (info.cursorContext === 'G' && info.precedingSiblingName) {
+    path.push(info.precedingSiblingName);
+  }
+  return path;
+}
+
+export function registerViewSwitchCommands(
+  context: vscode.ExtensionContext,
+  deps: ViewSwitchDeps,
+): void {
+  const {
+    activeElementTracker,
+    getLastCursorContext,
+    gridViewProvider,
+    schemaViewerProvider,
+    schemaService,
+  } = deps;
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('xmlVisualEditor.toggleGridView', async (argUri?: vscode.Uri) => {
+      const uri = argUri ?? getActiveTabUri();
+      if (!uri) return;
+      const uriStr = uri.toString();
+      const activeEd = vscode.window.activeTextEditor;
+      const isActiveTextForUri = Boolean(activeEd && activeEd.document.uri.toString() === uriStr);
+
+      // Capture exact element / attribute / comment under Text Editor cursor BEFORE switching
+      if (isActiveTextForUri && activeEd) {
+        const doc = activeEd.document;
+        const text = doc.getText();
+        const sel = activeEd.selection;
+        let offset = doc.offsetAt(sel.active);
+        if (!sel.isEmpty) {
+          const startOff = doc.offsetAt(sel.start);
+          const slice = text.slice(startOff, doc.offsetAt(sel.end));
+          const leadingWs = slice.length - slice.trimStart().length;
+          offset = startOff + leadingWs + (slice.trimStart().startsWith('<') ? 1 : 0);
+        }
+        const targetNodeId = findXmlNodeIdAtOffset(text, offset);
+        if (targetNodeId) {
+          gridViewProvider.setPendingFocusNode(uriStr, targetNodeId);
+        }
+      }
+
+      // Use VS Code's native `reopenActiveEditorWith` to replace the active editor tab IN-PLACE
+      // via `editorService.replaceEditors` — zero save prompt on dirty files, unsaved edits &
+      // dirty indicator stay 100% intact!
+      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      const isActiveTabSameUri =
+        activeTab &&
+        activeTab.input instanceof vscode.TabInputText &&
+        activeTab.input.uri.toString() === uriStr;
+      if (isActiveTabSameUri) {
+        await vscode.commands.executeCommand('reopenActiveEditorWith', GridViewPanel.viewType);
+      } else {
+        await vscode.commands.executeCommand('vscode.openWith', uri, GridViewPanel.viewType);
+      }
+    }),
+
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.openSchemaViewer',
+      async (argUri?: vscode.Uri, explicitPath?: string[]) => {
+        const uri = argUri ?? getActiveTabUri();
+        if (!uri) return;
+        const uriStr = uri.toString();
+        const isXsd = uri.fsPath.toLowerCase().endsWith('.xsd');
+
+        // Case A: Invoked from an `.xsd` Text Editor -> switch IN-PLACE in the same panel
+        // and focus the exact XSD complexType/element declaration under the cursor!
+        if (isXsd) {
+          const activeEd = vscode.window.activeTextEditor;
+          const isActiveXsdText = activeEd && activeEd.document.uri.toString() === uriStr;
+          const xsdTarget = isActiveXsdText
+            ? resolveXsdCursorTarget(
+                activeEd.document.getText(),
+                activeEd.document.offsetAt(activeEd.selection.active),
+              )
+            : undefined;
+
+          if (xsdTarget && (xsdTarget.typeName || xsdTarget.elementName)) {
+            activeElementTracker.setXsdTarget(uriStr, xsdTarget);
+          }
+
+          if (isActiveXsdText) {
+            const focused = xsdTarget
+              ? await schemaViewerProvider.focusXsdTarget(uriStr, xsdTarget)
+              : false;
+            if (!focused) {
+              await vscode.commands.executeCommand('reopenActiveEditorWith', SchemaViewerPanel.viewType);
+            }
+          } else {
+            const focused = xsdTarget
+              ? await schemaViewerProvider.focusXsdTarget(uriStr, xsdTarget)
+              : false;
+            if (!focused) {
+              await vscode.commands.executeCommand('vscode.openWith', uri, SchemaViewerPanel.viewType);
+            }
+          }
+          return;
+        }
+
+        // Case B: Invoked from an `.xml` Text Editor or Grid View -> open the referenced `.xsd`
+        // as its own `*.xsd` tab focused at the selected XML element!
+        let elementPath: string[] = [];
+        if (explicitPath && explicitPath.length > 0) {
+          elementPath = explicitPath.slice();
+        } else if (
+          vscode.window.activeTextEditor &&
+          vscode.window.activeTextEditor.document.uri.toString() === uriStr
+        ) {
+          elementPath = resolveTextEditorElementPath(vscode.window.activeTextEditor);
+        } else {
+          const gridSel = gridViewProvider.getLastSelection(uriStr);
+          if (gridSel.focusedCell && gridSel.focusedCell.elementPath.length > 0) {
+            elementPath = gridSel.focusedCell.elementPath.slice();
+          } else {
+            const ctx = getLastCursorContext();
+            if (ctx && ctx.documentUri === uriStr && ctx.elementPath.length > 0) {
+              elementPath = ctx.elementPath.slice();
+            }
+          }
+        }
+
+        const doc = await vscode.workspace.openTextDocument(uri);
+        const xsdPath = await schemaService.resolveSchemaFilePathForDocument(doc);
+        if (!xsdPath) {
+          const pick = await vscode.window.showWarningMessage(
+            'No XSD schema is associated with this XML document yet.',
+            'Load XSD Schema…',
+          );
+          if (pick) {
+            await vscode.commands.executeCommand('xmlVisualEditor.loadSchema');
+          }
+          return;
+        }
+
+        const targetXsdUri = vscode.Uri.file(xsdPath);
+        const xsdUriStr = targetXsdUri.toString();
+        if (elementPath.length > 0) {
+          activeElementTracker.setPath(uriStr, elementPath);
+          activeElementTracker.setPath(xsdUriStr, elementPath);
+        }
+
+        const focusedExisting = await schemaViewerProvider.focusElementPath(xsdUriStr, elementPath);
+        if (!focusedExisting) {
+          await vscode.commands.executeCommand(
+            'vscode.openWith',
+            targetXsdUri,
+            SchemaViewerPanel.viewType,
+          );
+        }
+      },
+    ),
+
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.openTextView',
+      async (argUri?: vscode.Uri, explicitNodeId?: string, explicitPath?: string[]) => {
+        const uri = argUri ?? getActiveTabUri();
+        if (!uri) return;
+        const uriStr = uri.toString();
+        // If switching from an active Schema Viewer tab, replace in-place at the selected element's line
+        const switchedFromSchema = await schemaViewerProvider.switchActiveToTextView(uriStr);
+        if (switchedFromSchema) return;
+
+        // Capture active Grid View tab & focused element BEFORE switching
+        const prevTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+        const column = prevTab?.group.viewColumn ?? vscode.ViewColumn.Active;
+        const gridSel = gridViewProvider.getLastSelection(uriStr);
+        const fc = gridSel.focusedCell;
+        let targetNodeId = explicitNodeId || '';
+        if (!targetNodeId && fc) {
+          if (fc.rowNodeId && fc.columnId && fc.columnId.includes('#col/')) {
+            const suf = fc.columnId.slice(fc.columnId.indexOf('#col/') + 5);
+            const cleanRow = fc.rowNodeId.replace(/#group$/, '');
+            if (suf === '#comment' || suf.startsWith('#comment@')) targetNodeId = `${cleanRow}/#comment[1]`;
+            else if (suf.startsWith('@')) targetNodeId = `${cleanRow}/${suf}`;
+            else if (suf && suf !== 'Abc' && suf !== '(value)') targetNodeId = `${cleanRow}/${suf}`;
+            else targetNodeId = cleanRow;
+          } else {
+            targetNodeId = fc.targetNodeId || fc.rowNodeId;
+          }
+        }
+        if (!targetNodeId) {
+          targetNodeId = gridSel.activeCursor ?? gridSel.nodeIds[0] ?? '';
+        }
+        const targetPath =
+          explicitPath && explicitPath.length > 0
+            ? explicitPath
+            : fc?.elementPath && fc.elementPath.length > 0
+              ? fc.elementPath
+              : activeElementTracker.getPath(uriStr) ?? [];
+
+        // Use VS Code's native `workbench.action.reopenTextEditor` (which calls
+        // `editorService.replaceEditors` with `'default'`) to replace the active Grid View
+        // tab IN-PLACE — zero save prompt on dirty files, preserving all unsaved edits & dirty indicator!
+        const isActiveCustomForUri =
+          prevTab &&
+          prevTab.input instanceof vscode.TabInputCustom &&
+          prevTab.input.uri.toString() === uriStr;
+        if (isActiveCustomForUri) {
+          await vscode.commands.executeCommand('workbench.action.reopenTextEditor');
+        }
+
+        let editor = vscode.window.activeTextEditor;
+        if (!editor || editor.document.uri.toString() !== uriStr) {
+          const doc = await vscode.workspace.openTextDocument(uri);
+          editor = await vscode.window.showTextDocument(doc, {
+            viewColumn: column,
+            preview: false,
+          });
+        }
+
+        const span = findXmlNodeOffset(editor.document.getText(), targetNodeId, targetPath);
+        if (span) {
+          const startPos = editor.document.positionAt(span.startOffset);
+          const endPos = editor.document.positionAt(span.endOffset);
+          editor.selection = new vscode.Selection(startPos, endPos);
+          editor.revealRange(new vscode.Range(startPos, endPos), vscode.TextEditorRevealType.InCenter);
+        }
+      },
+    ),
+  );
+}

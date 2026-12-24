@@ -88,7 +88,12 @@ export class InfoPanelProvider implements vscode.WebviewViewProvider {
       return;
     }
 
-    await this.fetchAndDisplay(context.elementName, context.schemaId, context.elementPath);
+    await this.fetchAndDisplay(
+      context.elementName,
+      context.schemaId,
+      context.elementPath,
+      context.documentUri,
+    );
   }
 
   async showElementInfo(elementName: string, schemaId: string): Promise<void> {
@@ -96,13 +101,25 @@ export class InfoPanelProvider implements vscode.WebviewViewProvider {
     const elementPath = this.lastContext
       ? [...this.lastContext.elementPath, elementName]
       : [elementName];
-    await this.fetchAndDisplay(elementName, schemaId, elementPath);
+    await this.fetchAndDisplay(elementName, schemaId, elementPath, this.lastContext?.documentUri);
+  }
+
+  /** Display pure XSD schema details for an element selected in the Schema Viewer. */
+  async showSchemaElement(
+    elementName: string,
+    schemaId: string,
+    elementPath: string[],
+  ): Promise<void> {
+    ++this.updateGeneration;
+    this.previewMode = false;
+    await this.fetchAndDisplay(elementName, schemaId, elementPath, undefined);
   }
 
   private async fetchAndDisplay(
     elementName: string,
     schemaId: string,
     elementPath: string[],
+    docId?: string,
   ): Promise<void> {
     if (!this.view || !this.engineClient.isReady()) {
       return;
@@ -123,7 +140,7 @@ export class InfoPanelProvider implements vscode.WebviewViewProvider {
           schema_id: schemaId,
           element_name: elementName,
           element_path: elementPath,
-          doc_id: this.lastContext?.documentUri,
+          ...(docId ? { doc_id: docId } : {}),
         },
         30000,
       )) as NodeDetails;

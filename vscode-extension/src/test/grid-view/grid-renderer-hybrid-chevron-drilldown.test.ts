@@ -146,10 +146,10 @@ suite('GridRenderer — hybrid chevron drill-down layout', () => {
       /<div class="g-drill-box"[^>]*data-parent-row-id="\/root\[1\]\/groupA\[1\]\/item\[1\]"[^>]*style="([^"]+)"/,
     );
     assert.ok(m, 'drill-box wrapper for item[1] present');
-    const styleMatch = m![1].match(/grid-column:\s*(\d+)\s*\/\s*(\d+)/);
-    assert.ok(styleMatch, `drill-box wrapper must carry a bounded grid-column; got: ${m![1]}`);
-    const start = Number(styleMatch![1]);
-    const end = Number(styleMatch![2]);
+    const styleMatch = m[1].match(/grid-column:\s*(\d+)\s*\/\s*(\d+)/);
+    assert.ok(styleMatch, `drill-box wrapper must carry a bounded grid-column; got: ${m[1]}`);
+    const start = Number(styleMatch[1]);
+    const end = Number(styleMatch[2]);
     assert.strictEqual(end, start + 1, 'drill-box wrapper spans a single outer column track');
   });
 
@@ -307,11 +307,11 @@ suite('GridRenderer — hybrid chevron drill-down layout', () => {
       /<div class="g-drill-box"[^>]*data-parent-row-id="\/root\[1\]\/groupA\[1\]\/item\[1\]"[^>]*style="([^"]+)"/,
     );
     assert.ok(m, 'flipped drill-box wrapper for item[1] present');
-    const styleMatch = m![1].match(/grid-column:\s*(\d+)\s*\/\s*(\d+)/);
-    assert.ok(styleMatch, `flipped drill-box must carry a bounded grid-column; got: ${m![1]}`);
+    const styleMatch = m[1].match(/grid-column:\s*(\d+)\s*\/\s*(\d+)/);
+    assert.ok(styleMatch, `flipped drill-box must carry a bounded grid-column; got: ${m[1]}`);
     assert.strictEqual(
-      Number(styleMatch![2]),
-      Number(styleMatch![1]) + 1,
+      Number(styleMatch[2]),
+      Number(styleMatch[1]) + 1,
       'drill-box wrapper spans exactly one outer column track',
     );
   });

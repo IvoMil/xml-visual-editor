@@ -88,6 +88,8 @@ export class XmlActionsProvider implements vscode.WebviewViewProvider {
         title: 'Validate with Schema',
       },
       { command: 'xmlVisualEditor.loadSchema', icon: '\u2295', title: 'Load Schema' },
+      { command: 'xmlVisualEditor.openSchemaViewer', icon: '\u25C8', title: 'Open XSD Schema Viewer' },
+      { command: 'xmlVisualEditor.toggleGridView', icon: '\u229E', title: 'Switch to Grid View' },
       {
         command: irCmd,
         icon: this.insertRequiredActive ? '\u2605' : '\u2606',
@@ -137,11 +139,12 @@ export class XmlActionsProvider implements vscode.WebviewViewProvider {
     const btns = this.getButtons();
     const groups = [
       btns.slice(0, 3),
-      [btns[3]],
-      btns.slice(4, 7),
-      [btns[7]],
-      btns.slice(8, 10),
-      [btns[10]],
+      btns.slice(3, 5),
+      [btns[5]],
+      btns.slice(6, 9),
+      [btns[9]],
+      btns.slice(10, 12),
+      [btns[12]],
     ];
     const toolbarHtml = groups
       .map((g) => `<span class="toolbar-group">${g.map((b) => this.buttonHtml(b)).join('')}</span>`)

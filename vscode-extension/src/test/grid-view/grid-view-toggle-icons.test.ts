@@ -261,18 +261,18 @@ suite('GridRenderer — inline toggle icons placed in chevron-bearing hybrid tab
     const iconRow = rowContaining(html, 'g-tm-off-gutter');
     assert.ok(iconRow !== undefined, 'OFF icon is embedded in a row');
     assert.ok(
-      iconRow!.includes('data-node-type="attribute"'),
+      iconRow.includes('data-node-type="attribute"'),
       'OFF icon row must be the first body row (first attribute row of item[1])',
     );
     assert.ok(
-      iconRow!.includes('data-node-id="/root[1]/groupA[1]/item[1]/@id"'),
+      iconRow.includes('data-node-id="/root[1]/groupA[1]/item[1]/@id"'),
       'OFF icon must land on item[1]/@id (first body row of the first run member)',
     );
     // The run-member header row itself must NOT carry the gutter icon.
     const headerRow = rowContaining(html, 'data-node-id="/root[1]/groupA[1]/item[1]"');
     assert.ok(headerRow !== undefined, 'item[1] header row is emitted');
     assert.ok(
-      !headerRow!.includes('g-tm-off-gutter'),
+      !headerRow.includes('g-tm-off-gutter'),
       'item[1] element header row must NOT carry the ⊞ gutter',
     );
   });
@@ -341,13 +341,13 @@ suite('GridRenderer — inline toggle icons placed in chevron-bearing hybrid tab
     assert.ok(onMatch, 'ON gutter placement captured');
     assert.ok(offMatch, 'OFF gutter placement captured');
     assert.strictEqual(
-      offMatch![1],
-      onMatch![1],
+      offMatch[1],
+      onMatch[1],
       'OFF gutter start column must equal ON gutter start column',
     );
     assert.strictEqual(
-      offMatch![2],
-      onMatch![2],
+      offMatch[2],
+      onMatch[2],
       'OFF gutter end column must equal ON gutter end column',
     );
   });
@@ -368,11 +368,11 @@ suite('GridRenderer — inline toggle icons placed in chevron-bearing hybrid tab
       const row = rowContaining(html, `data-node-id="/root[1]/groupA[1]/item[${idx}]"`);
       assert.ok(row, `item[${idx}] element row emitted`);
       assert.ok(
-        row!.includes('class="g-cell c-name" style="grid-column: 3 / -1;"'),
+        row.includes('class="g-cell c-name" style="grid-column: 3 / -1;"'),
         `item[${idx}] name cell keeps default placement at column 3 / -1`,
       );
       assert.ok(
-        !row!.includes('g-tm-off-gutter'),
+        !row.includes('g-tm-off-gutter'),
         `item[${idx}] element header row does NOT carry the gutter icon`,
       );
     }

@@ -266,3 +266,25 @@ TEST_CASE("GridViewService hybrid table candidacy - fixture integration",
         }
     }
 }
+
+TEST_CASE("GridViewService table run union preserves XML document child order",
+          "[grid_view][hybrid_candidacy]") {
+    ServiceContainer container;
+    container.Initialize();
+    auto* doc_service = container.GetDocumentService();
+    auto* grid_service = container.GetGridViewService();
+
+    auto doc_id = doc_service->OpenDocumentFromString(
+        "<grids>"
+        "<regular locationId=\"a\"><rows>0</rows><columns>0</columns><geoDatum>WGS 1984</geoDatum></regular>"
+        "<regular locationId=\"AWRA\"><description>AWRA Grid</description><rows>61</rows><columns>61</columns>"
+        "<geoDatum>WGS 1984</geoDatum><gridCorners><x>1</x></gridCorners></regular>"
+        "</grids>");
+    auto tree = grid_service->GetTreeData(doc_id);
+    REQUIRE(tree.has_value());
+    REQUIRE(tree->table_runs.size() == 1);
+    const auto& run = tree->table_runs[0];
+    REQUIRE(run.tag == "regular");
+    REQUIRE(run.child_union ==
+            std::vector<std::string>{"description", "rows", "columns", "geoDatum", "gridCorners"});
+}

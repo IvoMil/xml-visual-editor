@@ -24,6 +24,7 @@ interface AttributeInstanceInfo {
 export class AttributesPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastContext: CursorContext | undefined;
+  private readOnlyMode = false;
   private updateGeneration = 0;
 
   constructor(
@@ -47,6 +48,7 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
 
     webviewView.webview.onDidReceiveMessage(
       async (message: { type: string; name: string; value: string }) => {
+        if (this.readOnlyMode) return;
         switch (message.type) {
           case 'updateAttribute':
             await this.onAttributeEditCallback(message.name, message.value, false);
@@ -74,7 +76,9 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
     elementName: string,
     schemaId: string,
     elementPath: string[],
+    readOnly = false,
   ): Promise<void> {
+    this.readOnlyMode = readOnly;
     if (!this.view || !this.engineClient.isReady()) {
       return;
     }
@@ -91,7 +95,7 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
           schema_id: schemaId,
           element_name: elementName,
           element_path: elementPath,
-          doc_id: this.lastContext?.documentUri,
+          ...(readOnly ? {} : { doc_id: this.lastContext?.documentUri }),
         },
         30000,
       )) as AttributesPanelData;
@@ -119,6 +123,7 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
   async update(context: CursorContext): Promise<void> {
     const generation = ++this.updateGeneration;
     this.lastContext = context;
+    this.readOnlyMode = false;
 
     if (!this.view) {
       return;

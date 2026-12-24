@@ -1,4 +1,4 @@
-﻿#include "xmlvisualeditor/schema/schema_parser.h"
+#include "xmlvisualeditor/schema/schema_parser.h"
 
 #include <charconv>
 #include <sstream>
@@ -19,13 +19,15 @@ void SchemaParser::ProcessComplexType(pugi::xml_node type_node, const std::strin
     type_info.is_complex = true;
     type_info.documentation = ExtractDocumentation(type_node);
     type_info.appinfo = ExtractAppinfo(type_node);
+    std::tie(type_info.source_file, type_info.source_line) = ResolveSourceLocation(type_node);
 
     bool mixed = type_node.attribute("mixed").as_bool(false);
 
     // Direct compositor children (sequence, choice, all).
     for (auto child : type_node.children()) {
         std::string_view child_name = child.name();
-        if (child_name == XsdName("sequence") || child_name == XsdName("choice") || child_name == XsdName("all")) {
+        if (child_name == XsdNameFor(child, "sequence") || child_name == XsdNameFor(child, "choice") ||
+            child_name == XsdNameFor(child, "all")) {
             auto model = ProcessCompositor(child);
             if (mixed)
                 model.model_type = "mixed";
@@ -35,14 +37,14 @@ void SchemaParser::ProcessComplexType(pugi::xml_node type_node, const std::strin
     }
 
     // xs:complexContent (extension or restriction of another complex type).
-    auto complex_content = type_node.child(XsdName("complexContent").c_str());
+    auto complex_content = type_node.child(XsdNameFor(type_node, "complexContent").c_str());
     if (complex_content) {
-        if (auto ext = complex_content.child(XsdName("extension").c_str())) {
+        if (auto ext = complex_content.child(XsdNameFor(complex_content, "extension").c_str())) {
             type_info.base_type = StripPrefix(ext.attribute("base").as_string());
             EnsureTypeProcessed(type_info.base_type);
             ResolveExtension(ext, context_name);
         }
-        if (auto restr = complex_content.child(XsdName("restriction").c_str())) {
+        if (auto restr = complex_content.child(XsdNameFor(complex_content, "restriction").c_str())) {
             type_info.base_type = StripPrefix(restr.attribute("base").as_string());
             EnsureTypeProcessed(type_info.base_type);
             ResolveRestriction(restr, context_name);
@@ -55,16 +57,16 @@ void SchemaParser::ProcessComplexType(pugi::xml_node type_node, const std::strin
     }
 
     // xs:simpleContent (complex type with text content + attributes).
-    auto simple_content = type_node.child(XsdName("simpleContent").c_str());
+    auto simple_content = type_node.child(XsdNameFor(type_node, "simpleContent").c_str());
     if (simple_content) {
         ContentModelInfo model;
         model.model_type = "simple";
         content_model_cache_[context_name] = std::move(model);
-        if (auto ext = simple_content.child(XsdName("extension").c_str())) {
+        if (auto ext = simple_content.child(XsdNameFor(simple_content, "extension").c_str())) {
             type_info.base_type = StripPrefix(ext.attribute("base").as_string());
             ExtractAttributes(ext, context_name);
         }
-        if (auto restr = simple_content.child(XsdName("restriction").c_str())) {
+        if (auto restr = simple_content.child(XsdNameFor(simple_content, "restriction").c_str())) {
             type_info.base_type = StripPrefix(restr.attribute("base").as_string());
             ExtractAttributes(restr, context_name);
         }
@@ -146,20 +148,21 @@ void SchemaParser::ProcessSimpleType(pugi::xml_node type_node, const std::string
     type_info.is_simple = true;
     type_info.documentation = ExtractDocumentation(type_node);
     type_info.appinfo = ExtractAppinfo(type_node);
+    std::tie(type_info.source_file, type_info.source_line) = ResolveSourceLocation(type_node);
 
-    auto restriction = type_node.child(XsdName("restriction").c_str());
+    auto restriction = type_node.child(XsdNameFor(type_node, "restriction").c_str());
     if (restriction) {
         type_info.base_type = StripPrefix(restriction.attribute("base").as_string());
 
         // Enumerations.
-        std::string enum_tag = XsdName("enumeration");
+        std::string enum_tag = XsdNameFor(restriction, "enumeration");
         for (auto node : restriction.children(enum_tag.c_str())) {
             type_info.enumerations.emplace_back(node.attribute("value").as_string());
         }
 
         // Facets.
         auto read_facet = [&](std::string_view facet_name) -> pugi::xml_node {
-            return restriction.child(XsdName(facet_name).c_str());
+            return restriction.child(XsdNameFor(restriction, facet_name).c_str());
         };
         if (auto n = read_facet("minInclusive")) {
             type_info.restrictions.min_inclusive = n.attribute("value").as_string();
@@ -242,7 +245,7 @@ void SchemaParser::ProcessSimpleType(pugi::xml_node type_node, const std::string
 
 void SchemaParser::ExtractAttributes(pugi::xml_node parent, const std::string& context_name) {
     auto& attrs = attribute_cache_[context_name];
-    std::string attr_tag = XsdName("attribute");
+    std::string attr_tag = XsdNameFor(parent, "attribute");
     for (auto attr_node : parent.children(attr_tag.c_str())) {
         AttributeInfo attr;
         attr.name = attr_node.attribute("name").as_string();
@@ -254,9 +257,10 @@ void SchemaParser::ExtractAttributes(pugi::xml_node parent, const std::string& c
         attr.default_value = attr_node.attribute("default").as_string();
         attr.fixed_value = attr_node.attribute("fixed").as_string();
         attr.documentation = ExtractDocumentation(attr_node);
+        std::tie(attr.source_file, attr.source_line) = ResolveSourceLocation(attr_node);
 
         // Inline simple type on attribute (e.g. attribute with inline enumerations).
-        auto inline_st = attr_node.child(XsdName("simpleType").c_str());
+        auto inline_st = attr_node.child(XsdNameFor(attr_node, "simpleType").c_str());
         if (inline_st) {
             std::string attr_type_name = context_name + "." + attr.name;
             ProcessSimpleType(inline_st, attr_type_name);
@@ -266,8 +270,19 @@ void SchemaParser::ExtractAttributes(pugi::xml_node parent, const std::string& c
         attrs[attr.name] = std::move(attr);
     }
 
-    // xs:anyAttribute â€” wildcard attributes
-    auto any_attr_node = parent.child(XsdName("anyAttribute").c_str());
+    // xs:attributeGroup references
+    std::string agrp_tag = XsdNameFor(parent, "attributeGroup");
+    for (auto agrp_node : parent.children(agrp_tag.c_str())) {
+        std::string ref_name = StripPrefix(agrp_node.attribute("ref").as_string());
+        if (ref_name.empty())
+            continue;
+        if (auto it = attribute_group_nodes_.find(ref_name); it != attribute_group_nodes_.end()) {
+            ExtractAttributes(it->second, context_name);
+        }
+    }
+
+    // xs:anyAttribute — wildcard attributes
+    auto any_attr_node = parent.child(XsdNameFor(parent, "anyAttribute").c_str());
     if (any_attr_node) {
         AttributeInfo wildcard;
         wildcard.name = "*";

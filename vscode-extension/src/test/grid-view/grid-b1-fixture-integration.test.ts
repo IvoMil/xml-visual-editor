@@ -278,7 +278,7 @@ suite('Fixture integration — hybrid table rendering shapes', () => {
     // Expand the first item's meta to trigger drill-down.
     const metaNode = model.findNode('/root[1]/nestedHybrid[1]/item[1]/meta[1]');
     assert.ok(metaNode, 'meta node must exist');
-    metaNode!.isExpanded = true;
+    metaNode.isExpanded = true;
     const html = renderer.render(model);
     // The drill-down should emit a `.g-drill-box` wrapper keyed to
     // item[1] and stamped with the meta column id.
@@ -373,7 +373,7 @@ suite('Fixture integration — hybrid table rendering shapes', () => {
     const model = buildNestedHybridModel();
     const metaNode = model.findNode('/root[1]/nestedHybrid[1]/item[1]/meta[1]');
     assert.ok(metaNode, 'meta node must exist');
-    metaNode!.isExpanded = true;
+    metaNode.isExpanded = true;
     // Note: the fixture's `meta` node isn't marked table-candidate in
     // this builder, so we only assert that no unintended OFF icon
     // leaks into the drill-down (guards against a regression where the

@@ -90,7 +90,7 @@ function drillBoxFor(html: string, parentRowId: string): string {
   );
   // Search for drill-box with matching data-parent-row-id.
   const re = new RegExp(
-    `<div class=\"g-drill-box\"[^>]*data-parent-row-id=\"${parentRowId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\"[^>]*>`,
+    `<div class="g-drill-box"[^>]*data-parent-row-id="${parentRowId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`,
     'g',
   );
   const m = re.exec(html);
@@ -172,7 +172,7 @@ suite('GridRenderer — nested hybrid table inside drill-down', () => {
     const box = drillBoxFor(html, `${GROUP_PARENT}/item[1]`);
     const m = /<div class="g-drill-box"[^>]*data-cell-column-id="([^"]+)"/.exec(box);
     assert.ok(m, `drill-box must carry data-cell-column-id: ${box.substring(0, 200)}`);
-    assert.ok(/#col\/meta$/.test(m![1]), `column-id must end with #col/meta: ${m![1]}`);
+    assert.ok(/#col\/meta$/.test(m[1]), `column-id must end with #col/meta: ${m[1]}`);
   });
 
   test('Inv 4: nested t-header carries both flip and table-mode-ON icons keyed to the run toggle-key', () => {
@@ -363,7 +363,7 @@ suite('GridRenderer — nested hybrid table inside drill-down', () => {
     const headerHtml = box.substring(box.lastIndexOf('<div', headerIdx), headerEnd);
     const onIcon = /<span[^>]*data-action="toggle-table-mode"[^>]*>[^<]*<\/span>/.exec(headerHtml);
     assert.ok(onIcon, `⊟ table-mode-ON icon missing from t-header: ${headerHtml}`);
-    const iconStart = headerHtml.indexOf(onIcon![0]);
+    const iconStart = headerHtml.indexOf(onIcon[0]);
     const enclosing = headerHtml.lastIndexOf('<span', iconStart - 1);
     const enclosingTag = headerHtml.substring(enclosing, headerHtml.indexOf('>', enclosing) + 1);
     assert.ok(

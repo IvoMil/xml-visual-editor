@@ -100,27 +100,39 @@ auto AssignRunIfTable(std::vector<GridTreeNode>& out_children, std::size_t start
     }
     cls.pure = pure;
 
-    // Compute first-seen-ordered union of attribute names and element-child
-    // names across all members of the run. Linear scan with a small nested
-    // de-dup check is fine for realistic column counts.
+    // Compute XML-document-order-preserving union of attribute names and
+    // element-child names across all members of the run. Walking each row's
+    // names right-to-left inserts optional fields seen only in later rows
+    // directly before their following sibling (e.g. <description> before <rows>)
+    // rather than appending them at the end.
     out_union.tag = out_children[start].name;
     out_union.attr_union.clear();
     out_union.child_union.clear();
-    auto contains = [](const std::vector<std::string>& v, const std::string& s) {
-        for (const auto& e : v) {
-            if (e == s) return true;
+    auto merge_ordered = [](std::vector<std::string>& dest, const std::vector<std::string>& row_names) {
+        std::size_t next_known_pos = dest.size();
+        for (std::size_t k = row_names.size(); k-- > 0;) {
+            const auto& name = row_names[k];
+            auto it = std::find(dest.begin(), dest.end(), name);
+            if (it != dest.end()) {
+                next_known_pos = static_cast<std::size_t>(it - dest.begin());
+            } else {
+                dest.insert(dest.begin() + static_cast<std::ptrdiff_t>(next_known_pos), name);
+            }
         }
-        return false;
     };
     for (std::size_t i = start; i < end; ++i) {
         const auto& member = out_children[i];
-        for (const auto& a : member.attributes) {
-            if (!contains(out_union.attr_union, a.name)) out_union.attr_union.push_back(a.name);
-        }
+        std::vector<std::string> row_attrs;
+        row_attrs.reserve(member.attributes.size());
+        for (const auto& a : member.attributes) row_attrs.push_back(a.name);
+        merge_ordered(out_union.attr_union, row_attrs);
+
+        std::vector<std::string> row_elems;
+        row_elems.reserve(member.children.size());
         for (const auto& c : member.children) {
-            if (c.node_type != "element") continue;
-            if (!contains(out_union.child_union, c.name)) out_union.child_union.push_back(c.name);
+            if (c.node_type == "element") row_elems.push_back(c.name);
         }
+        merge_ordered(out_union.child_union, row_elems);
     }
 
     int run_count = static_cast<int>(size);

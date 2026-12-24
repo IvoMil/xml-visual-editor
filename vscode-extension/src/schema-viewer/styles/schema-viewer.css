@@ -1,0 +1,503 @@
+/* Interactive XSD Schema Viewer — Always VS Code Theme-Native */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#schema-viewer-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--vscode-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
+  font-size: 12px;
+}
+
+/* Default VS Code Dark / Native theme tokens */
+.sv-app {
+  --sv-canvas-bg: var(--vscode-editor-background, #1e1e1e);
+  --sv-enclosure-bg: rgba(255, 240, 160, 0.07);
+  --sv-enclosure-border: var(--vscode-panel-border, #5a5a5a);
+  --sv-enclosure-label: var(--vscode-descriptionForeground, #a6adb6);
+  --sv-box-fill: var(--vscode-editorWidget-background, #252526);
+  --sv-box-border: var(--vscode-editorWidget-border, #8a8a8a);
+  --sv-box-shadow: rgba(0, 0, 0, 0.42);
+  --sv-box-selected-fill: var(--vscode-list-activeSelectionBackground, #094771);
+  --sv-box-selected-border: var(--vscode-focusBorder, #3794ff);
+  --sv-box-match-fill: rgba(234, 179, 8, 0.25);
+  --sv-box-match-border: #eab308;
+  --sv-text-primary: var(--vscode-editor-foreground, #e4e4e4);
+  --sv-text-prefix: var(--vscode-descriptionForeground, #9ca3af);
+  --sv-text-doc: var(--vscode-descriptionForeground, #a3a3a3);
+  --sv-text-card: var(--vscode-editor-foreground, #cccccc);
+  --sv-connector: var(--vscode-editorLineNumber-foreground, #8e8e8e);
+  --sv-comp-fill: var(--vscode-editorWidget-background, #2d2d30);
+  --sv-comp-border: var(--vscode-editorWidget-border, #999999);
+  --sv-toggle-fill: var(--vscode-button-secondaryBackground, #3a3d41);
+  --sv-toggle-border: var(--vscode-editorWidget-border, #999999);
+  --sv-attr-header-bg: var(--vscode-sideBarSectionHeader-background, #333337);
+  --sv-attr-req: var(--vscode-symbolIcon-propertyForeground, #9cdcfe);
+  --sv-attr-opt: var(--vscode-descriptionForeground, #9ca3af);
+
+  --sv-ui-bg: var(--vscode-sideBar-background, #252526);
+  --sv-ui-surface: var(--vscode-editor-background, #1e1e1e);
+  --sv-ui-border: var(--vscode-panel-border, #3c3c3c);
+  --sv-ui-text: var(--vscode-foreground, #cccccc);
+  --sv-ui-muted: var(--vscode-descriptionForeground, #999999);
+  --sv-ui-accent: var(--vscode-textLink-foreground, #3794ff);
+  --sv-ui-btn-active: var(--vscode-list-activeSelectionBackground, #094771);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--sv-canvas-bg);
+  color: var(--sv-ui-text);
+}
+
+/* Automatic VS Code Light theme adaptation */
+body.vscode-light .sv-app {
+  --sv-enclosure-bg: rgba(255, 248, 185, 0.55);
+  --sv-enclosure-border: var(--vscode-panel-border, #8c8c8c);
+  --sv-box-fill: var(--vscode-editor-background, #ffffff);
+  --sv-box-border: #333333;
+  --sv-box-shadow: rgba(0, 0, 0, 0.14);
+  --sv-box-selected-fill: var(--vscode-list-activeSelectionBackground, #cce5ff);
+  --sv-box-selected-border: var(--vscode-focusBorder, #0066bf);
+  --sv-connector: #333333;
+  --sv-comp-fill: #ffffff;
+  --sv-comp-border: #333333;
+}
+
+/* Compact Single-Row Toolbar */
+.sv-toolbar-wrap {
+  flex: 0 0 auto;
+  background: var(--sv-ui-bg);
+  border-bottom: 1px solid var(--sv-ui-border);
+}
+
+.sv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+}
+
+.sv-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sv-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--sv-ui-border);
+  margin: 0 2px;
+}
+
+.sv-select-label {
+  font-size: 11px;
+  color: var(--sv-ui-muted);
+  font-weight: 600;
+}
+
+.sv-select,
+.sv-search-input {
+  height: 23px;
+  padding: 2px 7px;
+  border: 1px solid var(--sv-ui-border);
+  border-radius: 3px;
+  background: var(--sv-ui-surface);
+  color: var(--sv-ui-text);
+  font-size: 11.5px;
+}
+
+.sv-search-wrap {
+  position: relative;
+}
+
+.sv-search-input {
+  width: 185px;
+}
+
+.sv-search-dropdown {
+  position: absolute;
+  top: 25px;
+  left: 0;
+  width: 280px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--sv-ui-surface);
+  border: 1px solid var(--sv-ui-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+}
+
+.sv-search-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  background: transparent;
+  color: var(--sv-ui-text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 11.5px;
+}
+
+.sv-search-item:hover {
+  background: var(--sv-ui-btn-active);
+}
+
+.sv-search-item-type {
+  color: var(--sv-ui-muted);
+  font-size: 10.5px;
+  margin-left: 8px;
+}
+
+.sv-btn {
+  height: 23px;
+  padding: 0 8px;
+  border: 1px solid var(--sv-ui-border);
+  border-radius: 3px;
+  background: var(--sv-ui-surface);
+  color: var(--sv-ui-text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.sv-btn:hover {
+  border-color: var(--sv-ui-accent);
+}
+
+.sv-btn.active {
+  background: var(--sv-ui-btn-active);
+  border-color: var(--sv-ui-accent);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+  font-weight: 600;
+}
+
+.sv-zoom-readout {
+  min-width: 36px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--sv-ui-muted);
+}
+
+.sv-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.sv-crumb-sep {
+  color: var(--sv-ui-muted);
+  margin: 0 2px;
+}
+
+.sv-crumb-btn {
+  border: none;
+  background: transparent;
+  color: var(--sv-ui-text);
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 11px;
+}
+
+.sv-crumb-btn:hover {
+  background: var(--sv-ui-btn-active);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+/* Full-width SVG Canvas Workspace */
+.sv-workspace {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sv-canvas-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+  background: var(--sv-canvas-bg);
+  outline: none;
+}
+
+.sv-svg {
+  display: block;
+  user-select: none;
+}
+
+.sv-empty-state {
+  padding: 32px;
+  color: var(--sv-ui-muted);
+}
+
+/* SVG Visual Grammar */
+.sv-enclosure-rect {
+  fill: var(--sv-enclosure-bg);
+  stroke: var(--sv-enclosure-border);
+  stroke-width: 1;
+}
+
+.sv-enclosure-label {
+  fill: var(--sv-enclosure-label);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sv-connector {
+  stroke: var(--sv-connector);
+  stroke-width: 1;
+  fill: none;
+}
+
+.sv-shadow {
+  fill: var(--sv-box-shadow);
+  stroke: none;
+}
+
+.sv-elem-rect,
+.sv-elem-back-card {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 1;
+}
+
+.sv-element {
+  cursor: pointer;
+}
+
+.sv-element:hover .sv-elem-rect {
+  stroke: var(--sv-ui-accent);
+  stroke-width: 1.3;
+}
+
+.sv-element.selected .sv-elem-rect {
+  fill: var(--sv-box-selected-fill);
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.5;
+}
+
+.sv-element.selected .sv-elem-name {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-element.match .sv-elem-rect {
+  fill: var(--sv-box-match-fill);
+  stroke: var(--sv-box-match-border);
+  stroke-width: 1.5;
+}
+
+.sv-simple-glyph line {
+  stroke: var(--sv-text-prefix);
+  stroke-width: 0.9;
+}
+
+.sv-attr-notch {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 0.9;
+}
+
+.sv-elem-text {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11.5px;
+}
+
+.sv-elem-prefix {
+  fill: var(--sv-text-prefix);
+  font-weight: 400;
+}
+
+.sv-elem-name {
+  fill: var(--sv-text-primary);
+  font-weight: 700;
+}
+
+.sv-recursive-badge {
+  fill: var(--sv-ui-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sv-cardinality {
+  fill: var(--sv-text-card);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 10px;
+}
+
+.sv-doc-line {
+  fill: var(--sv-text-doc);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 9.8px;
+}
+
+.sv-compositor {
+  cursor: pointer;
+}
+
+.sv-comp-body,
+.sv-comp-back {
+  fill: var(--sv-comp-fill);
+  stroke: var(--sv-comp-border);
+  stroke-width: 1;
+}
+
+.sv-compositor.selected .sv-comp-body {
+  fill: var(--sv-box-selected-fill);
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.6;
+}
+
+.sv-compositor.selected .sv-comp-symbol line {
+  stroke: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-compositor.selected .sv-comp-symbol circle {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-comp-symbol line {
+  stroke: var(--sv-text-primary);
+  stroke-width: 1.1;
+}
+
+.sv-comp-symbol circle {
+  fill: var(--sv-text-primary);
+}
+
+.sv-toggle-btn {
+  cursor: pointer;
+}
+
+.sv-toggle-box {
+  fill: var(--sv-toggle-fill);
+  stroke: var(--sv-toggle-border);
+  stroke-width: 0.9;
+}
+
+.sv-toggle-glyph {
+  stroke: var(--sv-text-primary);
+  stroke-width: 1.1;
+}
+
+/* Attributes Drawer inside SVG */
+.sv-attr-box {
+  cursor: pointer;
+}
+
+.sv-attr-rect {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 0.9;
+}
+
+.sv-attr-box.selected .sv-attr-rect {
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.8;
+}
+
+.sv-attr-box.selected .sv-attr-header-bg {
+  fill: var(--sv-box-selected-fill);
+}
+
+.sv-attr-box.selected .sv-attr-header-text {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-attr-header-bg {
+  fill: var(--sv-attr-header-bg);
+}
+
+.sv-attr-header-text {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.sv-attr-dot.req {
+  fill: var(--sv-attr-req);
+  font-size: 9px;
+}
+
+.sv-attr-dot.opt {
+  fill: var(--sv-attr-opt);
+  font-size: 9px;
+}
+
+.sv-attr-name {
+  fill: var(--sv-text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sv-attr-type {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+}
+
+.sv-attr-more {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+  font-style: italic;
+}
+
+/* Right-Click Context Menu */
+.sv-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 210px;
+  padding: 4px 0;
+  background: var(--vscode-menu-background, #252526);
+  color: var(--vscode-menu-foreground, #cccccc);
+  border: 1px solid var(--vscode-menu-border, #454545);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  font-size: 12px;
+}
+
+.sv-context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sv-context-item:hover {
+  background: var(--vscode-menu-selectionBackground, #094771);
+  color: var(--vscode-menu-selectionForeground, #ffffff);
+}
+
+.sv-context-icon {
+  display: inline-block;
+  width: 16px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.sv-context-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--vscode-menu-separatorBackground, #454545);
+}

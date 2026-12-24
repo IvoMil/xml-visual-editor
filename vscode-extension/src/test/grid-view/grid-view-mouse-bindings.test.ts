@@ -228,9 +228,9 @@ suite('GridMouseController — mouse bindings', () => {
     controller.onRowClick('R1', { ctrl: false, shift: false });
     const m = host.lastOfType('selectionChanged');
     assert.ok(m, 'expected selectionChanged message');
-    assert.deepEqual((m!.selection as GridSelectionSnapshot).nodeIds, ['R1']);
-    assert.equal((m!.selection as GridSelectionSnapshot).activeCursor, 'R1');
-    assert.equal(m!.activeNodeType, 'element');
+    assert.deepEqual((m.selection as GridSelectionSnapshot).nodeIds, ['R1']);
+    assert.equal((m.selection as GridSelectionSnapshot).activeCursor, 'R1');
+    assert.equal(m.activeNodeType, 'element');
   });
 
   test('plain click on comment emits selectionChanged + nodeSelected with comment type', () => {
@@ -241,11 +241,11 @@ suite('GridMouseController — mouse bindings', () => {
     controller.onRowClick('R2', { ctrl: false, shift: false });
     const sel = host.lastOfType('selectionChanged');
     assert.ok(sel, 'expected selectionChanged message');
-    assert.equal(sel!.activeNodeType, 'comment');
+    assert.equal(sel.activeNodeType, 'comment');
     const ns = host.lastOfType('nodeSelected');
     assert.ok(ns, 'expected nodeSelected message');
-    assert.equal(ns!.nodeId, 'R2');
-    assert.equal(ns!.nodeType, 'comment');
+    assert.equal(ns.nodeId, 'R2');
+    assert.equal(ns.nodeType, 'comment');
   });
 });
 

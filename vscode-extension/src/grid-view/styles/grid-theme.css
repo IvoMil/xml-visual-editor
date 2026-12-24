@@ -1,0 +1,21 @@
+/* Theme tokens mapped to VS Code CSS variables with standalone fallbacks
+ * so both VS Code webviews and Playwright harnesses render deterministically. */
+:root {
+  --grid-bg: var(--vscode-editor-background, #1e1e1e);
+  --grid-fg: var(--vscode-editor-foreground, #d4d4d4);
+  --grid-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --grid-header-bg: var(--vscode-editorGroupHeader-tabsBackground, #252526);
+  --grid-structural-bg: var(
+    --vscode-editorWidget-background,
+    var(--vscode-editorGroupHeader-tabsBackground, #252526)
+  );
+  --grid-structural-hover-bg: var(--vscode-list-hoverBackground, #2a2d2e);
+  --grid-selection-bg: var(--vscode-list-activeSelectionBackground, #094771);
+  --grid-selection-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
+  --grid-hover-bg: var(--vscode-list-hoverBackground, #2a2d2e);
+  --grid-focus-border: var(--vscode-focusBorder, #007fd4);
+  --grid-element-icon-color: var(--vscode-symbolIcon-classForeground, #ee9d28);
+  --grid-attribute-icon-color: var(--vscode-symbolIcon-fieldForeground, #75beff);
+  --grid-font-family: var(--vscode-font-family, "Segoe UI", sans-serif);
+  --grid-font-size: var(--vscode-font-size, 13px);
+}

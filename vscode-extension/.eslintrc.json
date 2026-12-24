@@ -43,6 +43,15 @@
   },
   "overrides": [
     {
+      "files": ["src/**/webview/**/*.ts", "src/**/webview/**/*.tsx"],
+      "parserOptions": {
+        "project": "./tsconfig.webview.json"
+      },
+      "rules": {
+        "@typescript-eslint/naming-convention": "off"
+      }
+    },
+    {
       "files": ["src/test/**/*.ts"],
       "rules": {
         "@typescript-eslint/no-explicit-any": "off",
@@ -55,5 +64,5 @@
       }
     }
   ],
-  "ignorePatterns": ["out/", "node_modules/", "*.js"]
+  "ignorePatterns": ["out/", "dist/", "node_modules/", "*.js", "playwright.config.ts", "src/test/playwright/"]
 }

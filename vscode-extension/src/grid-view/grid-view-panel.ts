@@ -1,15 +1,33 @@
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
+import { SchemaService } from '../services/schema-service';
+import { ValidationService } from '../services/validation-service';
 import { GridTreeNodeData } from './grid-view-types';
-import { GridModel } from './model/grid-model';
-import { GridNode } from './model/grid-node';
-import { collectRenderableIds } from './model/collect-renderable-ids';
-import { computeFingerprints } from './model/compute-fingerprints';
-import { createToggleState } from './model/toggle-state';
-import { GridRenderer } from './view/grid-renderer';
-import { GRID_THEME_CSS } from './styles/grid-theme';
-import { GRID_STATIC_CSS } from './styles/grid-css';
-import { GRID_VIEW_WEBVIEW_SCRIPT } from './scripts/grid-view-webview-script';
+import {
+  GridSelectionSnapshot,
+  GridShortcutAction,
+  GridToHostMessage,
+  GridValidationDiagnostic,
+  HostToGridMessage,
+  createEmptySelectionSnapshot,
+} from '../shared-protocol/grid-protocol';
+import { GridSessionRegistry } from './grid-session';
+import { GridViewEditController } from './grid-view-edit-controller';
+import { ActiveElementTracker } from '../services/active-element-tracker';
+
+export { snapshotExpansionState, applyExpansionState } from './model/expansion-state';
+
+export interface GridSelectionContext {
+  document: vscode.TextDocument;
+  nodeId: string;
+  columnId?: string;
+  elementPath: string[];
+}
+
+interface ActivePanelEntry {
+  panel: vscode.WebviewPanel;
+  document: vscode.TextDocument;
+}
 
 let gridViewOutputChannel: vscode.OutputChannel | undefined;
 function getGridViewOutputChannel(): vscode.OutputChannel {
@@ -19,233 +37,355 @@ function getGridViewOutputChannel(): vscode.OutputChannel {
   return gridViewOutputChannel;
 }
 
-interface SelectionSnapshot {
-  nodeIds: string[];
-  anchor: string | null;
-  activeCursor: string | null;
-  // Column-axis fields (optional — legacy row-only snapshots omit them).
-  columnIds?: string[];
-  columnAnchor?: string | null;
-  columnActiveCursor?: string | null;
-}
-
-/** Capture `isExpanded` for every node in the current tree so the
- *  state can be re-applied after `setTreeData` rebuilds the tree from
- *  fresh engine data (tab switch, live edit, etc.). Exported for tests. */
-export function snapshotExpansionState(root: GridNode): Map<string, boolean> {
-  const out = new Map<string, boolean>();
-  const walk = (n: GridNode): void => {
-    out.set(n.nodeId, n.isExpanded);
-    for (const c of n.children) walk(c);
-  };
-  walk(root);
-  return out;
-}
-
-/** Re-apply a previously-captured expansion state onto a freshly
- *  built tree. Nodes that do not appear in the snapshot keep their
- *  default `expandDepth` initial state. Exported for tests. */
-export function applyExpansionState(root: GridNode, snap: Map<string, boolean>): void {
-  const walk = (n: GridNode): void => {
-    const saved = snap.get(n.nodeId);
-    if (saved !== undefined) n.isExpanded = saved;
-    for (const c of n.children) walk(c);
-  };
-  walk(root);
-}
-
+/**
+ * Custom Editor Provider for the XML Grid View.
+ *
+ * Acts as a thin, per-URI Extension Host bridge:
+ * - Stores session state in `GridSessionRegistry` keyed by `document.uri.toString()`.
+ * - Loads the `esbuild`-bundled Preact webview (`dist/webviews/grid-view.js` + `.css`).
+ * - Routes atomic edits & Excel/XML paste via `GridViewEditController` -> C++ `IGridEditService`.
+ * - Broadcasts live selection changes to Helper Panels (Elements, Attributes, Info, XML Actions).
+ */
 export class GridViewPanel implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'xmlVisualEditor.gridView';
-  /** Debounce window for live-edit reconcile. Exposed for tests. */
+  // eslint-disable-next-line @typescript-eslint/naming-convention
   public static readonly LIVE_EDIT_DEBOUNCE_MS = 150;
-  private readonly model = new GridModel();
-  private readonly renderer = new GridRenderer();
-  /** Session-only toggle state (tableMode / flip) per webview.
-   *  Lost on webview dispose (no persistence). */
-  private readonly toggleState = createToggleState();
-  /** Latest selection snapshot reported by the webview. Stored for use
-   *  by `+`/`-` batching, status bar, etc. */
-  private lastSelection: SelectionSnapshot = { nodeIds: [], anchor: null, activeCursor: null };
 
-  /** Read-only access to the most recent webview-reported selection. */
-  getLastSelection(): SelectionSnapshot {
-    return this.lastSelection;
-  }
+  private readonly sessions = new GridSessionRegistry();
+  private readonly panelsByUri = new Map<string, ActivePanelEntry>();
+  private readonly pendingFocusByUri = new Map<string, string>();
+  private readonly editController: GridViewEditController;
+  private lastActiveUri: string | undefined;
+
+  private readonly _onDidChangeGridSelection = new vscode.EventEmitter<GridSelectionContext>();
+  readonly onDidChangeGridSelection: vscode.Event<GridSelectionContext> =
+    this._onDidChangeGridSelection.event;
 
   constructor(
     private readonly extensionContext: vscode.ExtensionContext,
     private readonly engineClient: EngineClient,
+    private readonly activeElementTracker?: ActiveElementTracker,
+    schemaService?: SchemaService,
+    private readonly validationService?: ValidationService,
   ) {
-    this.renderer.setToggleState(this.toggleState);
+    this.editController = new GridViewEditController(engineClient, schemaService);
   }
 
-  /** Extension URI root — used by future getUri() helper for webview resources. */
   get extensionUri(): vscode.Uri {
     return this.extensionContext.extensionUri;
   }
 
-  async resolveCustomTextEditor(
+  /** Queue an XML nodeId to auto-expand & focus as soon as Grid View finishes loading `uriKey`. */
+  setPendingFocusNode(uriKey: string, nodeId: string): void {
+    if (!nodeId) return;
+    const existing = this.panelsByUri.get(uriKey);
+    if (existing && this.sessions.get(uriKey)?.isWebviewReady) {
+      const msg: HostToGridMessage = { type: 'selectNode', nodeId };
+      void existing.panel.webview.postMessage(msg);
+      return;
+    }
+    this.pendingFocusByUri.set(uriKey, nodeId);
+  }
+
+  /** Read-only access to the most recent selection for a document URI (or active tab). */
+  getLastSelection(documentUri?: string): GridSelectionSnapshot {
+    const key = documentUri ?? this.lastActiveUri;
+    if (!key) return createEmptySelectionSnapshot();
+    return this.sessions.getLastSelection(key) ?? createEmptySelectionSnapshot();
+  }
+
+  /** True when the active VS Code editor tab is a Grid View Custom Editor (even if sidebar has focus!). */
+  isGridViewTabActive(): boolean {
+    const activeInput = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
+    if (activeInput instanceof vscode.TabInputCustom) {
+      return activeInput.viewType === GridViewPanel.viewType;
+    }
+    if (!this.lastActiveUri) return false;
+    const entry = this.panelsByUri.get(this.lastActiveUri);
+    return Boolean(entry && entry.panel.visible && !vscode.window.activeTextEditor);
+  }
+
+  /** Returns the currently active Grid View tab & selection target (works even when focus is in Helper Panel sidebar). */
+  getActiveGridTarget(): GridSelectionContext | undefined {
+    let uriKey = this.lastActiveUri;
+    const activeInput = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
+    if (activeInput instanceof vscode.TabInputCustom && activeInput.viewType === GridViewPanel.viewType) {
+      uriKey = activeInput.uri.toString();
+    }
+    if (!uriKey) return undefined;
+    const entry = this.panelsByUri.get(uriKey);
+    if (!entry || !entry.panel.visible) return undefined;
+    const sel = this.getLastSelection(uriKey);
+    const fc = sel.focusedCell;
+    const elementPath = fc?.elementPath ?? this.activeElementTracker?.getPath(uriKey) ?? [];
+    let nodeId = fc?.targetNodeId ?? fc?.rowNodeId ?? sel.activeCursor ?? '';
+    // If focused cell is a child element column (not attribute/@ or Abc), resolve child node path
+    if (fc?.rowNodeId && fc.columnId && fc.columnId.includes('#col/')) {
+      const suf = fc.columnId.slice(fc.columnId.indexOf('#col/') + 5);
+      if (suf && !suf.startsWith('@') && suf !== 'Abc' && suf !== '(value)') {
+        nodeId = `${fc.rowNodeId.replace(/#group$/, '')}/${suf}[1]`;
+      } else {
+        nodeId = fc.rowNodeId;
+      }
+    }
+    if (!nodeId && elementPath.length > 0) {
+      nodeId = `/${elementPath[0]}[1]`;
+    }
+    return {
+      document: entry.document,
+      nodeId,
+      columnId: fc?.columnId,
+      elementPath,
+    };
+  }
+
+  /** Insert an allowed child element from the Elements Helper Panel into the active Grid View node. */
+  async insertElementFromHelperPanel(elementName: string, insertRequired: boolean): Promise<boolean> {
+    const target = this.getActiveGridTarget();
+    if (!target || !target.nodeId) return false;
+    const ok = await this.editController.insertElementFromHelper(target.document, target.nodeId, elementName, insertRequired);
+    if (ok) this.emitCurrentSelection(target.document);
+    return ok;
+  }
+
+  /** Edit or remove an attribute from the Attributes Helper Panel on the active Grid View element. */
+  async setAttributeFromHelperPanel(attrName: string, value: string, remove: boolean): Promise<boolean> {
+    const target = this.getActiveGridTarget();
+    if (!target || !target.nodeId) return false;
+    const ok = await this.editController.setAttributeFromHelper(target.document, target.nodeId, attrName, value, remove);
+    if (ok) this.emitCurrentSelection(target.document);
+    return ok;
+  }
+
+  /** Apply an enumeration value picked in the Elements Helper Panel to the active Grid View cell. */
+  async setValueFromHelperPanel(value: string): Promise<boolean> {
+    const target = this.getActiveGridTarget();
+    if (!target || !target.nodeId) return false;
+    const ok = await this.editController.setValueFromHelper(target.document, target.nodeId, target.columnId, value);
+    if (ok) this.emitCurrentSelection(target.document);
+    return ok;
+  }
+
+  /** Dispatch a VS Code keybinding action (e.g. Ctrl+Shift+C, Ctrl+Enter, Alt+Up) to the active Grid View webview. */
+  postActionToActivePanel(action: GridShortcutAction): void {
+    const activeInput = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
+    const uriKey =
+      activeInput instanceof vscode.TabInputCustom && activeInput.viewType === GridViewPanel.viewType
+        ? activeInput.uri.toString()
+        : this.lastActiveUri;
+    if (!uriKey) return;
+    const entry = this.panelsByUri.get(uriKey);
+    if (!entry) return;
+    const payload: HostToGridMessage = { type: 'triggerAction', action };
+    void entry.panel.webview.postMessage(payload);
+  }
+
+  /** Forward VS Code validation diagnostics for a document into its open Grid View tab. */
+  pushDiagnosticsForDocument(uri: vscode.Uri): void {
+    const entry = this.panelsByUri.get(uri.toString());
+    if (!entry) return;
+    const raw = vscode.languages.getDiagnostics(uri);
+    const doc = entry.document;
+    const diagnostics: GridValidationDiagnostic[] = raw.map((d) => {
+      const safeLine = Math.min(Math.max(0, d.range.start.line), Math.max(0, doc.lineCount - 1));
+      const lineRange = doc.lineAt(safeLine).range;
+      return {
+        line: safeLine + 1,
+        column: d.range.start.character + 1,
+        message: d.message,
+        severity: d.severity === vscode.DiagnosticSeverity.Warning ? 'warning' : 'error',
+        lineStartOffset: doc.offsetAt(lineRange.start),
+        lineEndOffset: doc.offsetAt(lineRange.end),
+      };
+    });
+    const payload: HostToGridMessage = { type: 'validationDiagnostics', diagnostics };
+    void entry.panel.webview.postMessage(payload);
+  }
+
+  resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken,
-  ): Promise<void> {
-    webviewPanel.webview.options = { enableScripts: true };
+  ): void {
+    const uriKey = document.uri.toString();
+    const session = this.sessions.createOrReplace(uriKey);
+    this.panelsByUri.set(uriKey, { panel: webviewPanel, document });
+    this.lastActiveUri = uriKey;
+
+    const webviewRoot = vscode.Uri.joinPath(
+      this.extensionContext.extensionUri,
+      'dist',
+      'webviews',
+    );
+    webviewPanel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [webviewRoot],
+    };
     webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
 
-    // Debounce live text-edit reconcile so each keystroke does not
-    // trigger a full engine round-trip. 150ms is enough to feel live
-    // while coalescing fast typing bursts. Uses `document.getText()` so
-    // the reconcile sees the IN-MEMORY document (not on-disk contents).
-    let liveEditTimer: NodeJS.Timeout | undefined;
     const changeDocSub = vscode.workspace.onDidChangeTextDocument((e) => {
-      if (e.document.uri.toString() !== document.uri.toString()) return;
-      if (liveEditTimer) clearTimeout(liveEditTimer);
-      liveEditTimer = setTimeout(() => {
-        liveEditTimer = undefined;
+      if (e.document.uri.toString() !== uriKey) return;
+      if (session.liveEditTimer !== undefined) {
+        clearTimeout(session.liveEditTimer);
+      }
+      session.liveEditTimer = setTimeout(() => {
+        session.liveEditTimer = undefined;
         void this.updateWebview(webviewPanel.webview, document);
       }, GridViewPanel.LIVE_EDIT_DEBOUNCE_MS);
     });
 
-    // Listen for webview messages
-    webviewPanel.webview.onDidReceiveMessage((message: unknown) => {
-      const msg = message as {
-        type?: string;
-        nodeId?: string;
-        nodeType?: string;
-        selection?: SelectionSnapshot;
-        direction?: '+' | '-';
-        nodeIds?: string[];
-        parentNodeId?: string;
-        kind?: 'tableMode' | 'flip';
-        value?: boolean;
-      };
-      switch (msg.type) {
-        case 'toggleExpand': {
-          if (msg.nodeId) {
-            const actualNodeId = msg.nodeId.replace(/#group$/, '');
-            const node = this.model.findNode(actualNodeId);
-            if (node) {
-              node.toggleExpanded();
-              const html = this.renderer.render(this.model);
-              void webviewPanel.webview.postMessage({ type: 'updateTreeData', html });
-              this.postReconcile(webviewPanel.webview);
-            }
-          }
-          break;
-        }
-        case 'batchToggleExpand': {
-          const rawIds = Array.isArray(msg.nodeIds) ? msg.nodeIds : [];
-          const direction = msg.direction === '+' ? '+' : '-';
-          const changed: string[] = [];
-          for (const raw of rawIds) {
-            const actualId = raw.replace(/#group$/, '');
-            const node = this.model.findNode(actualId);
-            if (!node) {
-              continue;
-            }
-            if (node.type === 'comment') {
-              continue;
-            }
-            // Expandable when it has children OR attributes (matches the
-            // chevron-rendering rule in GridNode.constructor: `hasContent`).
-            const expandable = node.hasChildren || node.hasAttributes;
-            if (!expandable) {
-              continue;
-            }
-            if (direction === '+' && !node.isExpanded) {
-              node.toggleExpanded();
-              changed.push(raw);
-            } else if (direction === '-' && node.isExpanded) {
-              node.toggleExpanded();
-              changed.push(raw);
-            }
-          }
-          getGridViewOutputChannel().appendLine(
-            `[grid-view] batchToggleExpand direction=${direction} ` +
-              `requested=${rawIds.length} changed=${changed.length}`,
-          );
-          if (changed.length > 0) {
-            const html = this.renderer.render(this.model);
-            void webviewPanel.webview.postMessage({ type: 'updateTreeData', html });
-            this.postReconcile(webviewPanel.webview);
-          }
-          break;
-        }
-        case 'nodeSelected': {
-          // Future: sync with helper panels
-          break;
-        }
-        case 'toggleStateChanged': {
-          // Session-only toggle-state update from the webview.
-          // Re-render from the existing in-memory GridModel; no engine
-          // fetch, no expansion-state rebuild.
-          if (msg.parentNodeId && msg.kind && typeof msg.value === 'boolean') {
-            if (msg.kind === 'tableMode') {
-              this.toggleState.setTableMode(msg.parentNodeId, msg.value);
-            } else {
-              this.toggleState.setFlipped(msg.parentNodeId, msg.value);
-            }
-            this.rerenderFromExistingModel(webviewPanel.webview);
-          }
-          break;
-        }
-        case 'selectionChanged': {
-          if (msg.selection) {
-            this.lastSelection = msg.selection;
-            const n = msg.selection.nodeIds.length;
-            // Column-axis state lives on the same snapshot (columnIds /
-            // columnAnchor / columnActiveCursor). Log both axes so the
-            // trace reflects the actual painted state — `size=0` on a
-            // row-axis-empty snapshot used to misleadingly suggest
-            // "no selection" even when a column was selected.
-            const colIds = msg.selection.columnIds ?? [];
-            const colCursor = msg.selection.columnActiveCursor ?? null;
-            const colAnchor = msg.selection.columnAnchor ?? null;
-            getGridViewOutputChannel().appendLine(
-              `[grid-view] selectionChanged rows=${n} ` +
-                `anchor=${msg.selection.anchor ?? 'null'} ` +
-                `cursor=${msg.selection.activeCursor ?? 'null'} ` +
-                `columns=${colIds.length} ` +
-                `colAnchor=${colAnchor ?? 'null'} ` +
-                `colCursor=${colCursor ?? 'null'}`,
-            );
-          }
-          break;
-        }
+    const msgSub = webviewPanel.webview.onDidReceiveMessage((raw: unknown) => {
+      if (!raw || typeof raw !== 'object' || !('type' in raw)) return;
+      const msg = raw as GridToHostMessage;
+      this.handleWebviewMessage(webviewPanel, document, session, msg);
+    });
+
+    const viewStateSub = webviewPanel.onDidChangeViewState(() => {
+      if (webviewPanel.active) {
+        this.lastActiveUri = uriKey;
+        this.emitCurrentSelection(document);
       }
-    });
-
-    webviewPanel.onDidDispose(() => {
-      if (liveEditTimer) clearTimeout(liveEditTimer);
-      changeDocSub.dispose();
-    });
-
-    // Webview visibility transitions MUST NOT trigger a full engine
-    // refetch + setTreeData rebuild. With `retainContextWhenHidden:
-    // true` (see extension.ts registerCustomEditorProvider
-    // webviewOptions), the webview DOM + JS state are preserved while
-    // the tab is backgrounded, so the user's expansion, drill-down
-    // openings, row/column selection, and table-mode/flip toggles
-    // remain intact in the retained DOM. A blanket refetch on every
-    // visibility flip would overwrite that DOM with freshly-rendered
-    // HTML and — in practice — clobber expansion state (the original
-    // snapshot/restore dance relied on stable nodeIds across the
-    // engine round-trip but empirically failed often enough that users
-    // saw every expansion collapse on tab switch). Live-edit reconcile
-    // is independently handled by the debounced
-    // `onDidChangeTextDocument` listener above, so external content
-    // changes are still picked up. The only defensive case is a panel
-    // that somehow became visible without an initial load having
-    // populated the model — then we do a one-shot catch-up fetch so
-    // the grid isn't left on the "Grid View loading..." placeholder.
-    webviewPanel.onDidChangeViewState(() => {
-      if (webviewPanel.visible && this.model.getRoot() === null) {
+      if (webviewPanel.visible && session.revision === 0 && session.isWebviewReady) {
         void this.updateWebview(webviewPanel.webview, document);
       }
     });
 
-    // Initial data load
-    await this.updateWebview(webviewPanel.webview, document);
+    webviewPanel.onDidDispose(() => {
+      changeDocSub.dispose();
+      msgSub.dispose();
+      viewStateSub.dispose();
+      this.sessions.dispose(uriKey);
+      this.panelsByUri.delete(uriKey);
+      if (this.lastActiveUri === uriKey) {
+        this.lastActiveUri = undefined;
+      }
+    });
+  }
+
+  private handleWebviewMessage(
+    webviewPanel: vscode.WebviewPanel,
+    document: vscode.TextDocument,
+    session: { isWebviewReady: boolean },
+    msg: GridToHostMessage,
+  ): void {
+    const uriKey = document.uri.toString();
+    switch (msg.type) {
+      case 'ready': {
+        session.isWebviewReady = true;
+        void this.updateWebview(webviewPanel.webview, document);
+        this.pushDiagnosticsForDocument(document.uri);
+        break;
+      }
+      case 'selectionChanged': {
+        this.sessions.updateSelection(uriKey, msg.selection);
+        this.lastActiveUri = uriKey;
+        if (msg.selection.focusedCell && msg.selection.focusedCell.elementPath.length > 0) {
+          this.activeElementTracker?.setPath(uriKey, msg.selection.focusedCell.elementPath);
+        }
+        if (webviewPanel.active) {
+          this.emitCurrentSelection(document);
+        }
+        break;
+      }
+      case 'requestCellHints':
+        void this.editController.handleRequestCellHints(webviewPanel.webview, document, msg);
+        break;
+      case 'requestRenameHints':
+        void this.editController.handleRequestRenameHints(webviewPanel.webview, document, msg);
+        break;
+      case 'commitCellEdit':
+        void this.editController.handleCommitCellEdit(document, msg);
+        break;
+      case 'renameNode':
+        void this.editController.handleRenameNode(document, msg);
+        break;
+      case 'insertElement':
+        void this.editController.handleInsertElement(document, msg);
+        break;
+      case 'deleteSelection':
+        void this.editController.handleDeleteSelection(document, msg);
+        break;
+      case 'insertRow':
+        void this.editController.handleInsertRow(document, msg);
+        break;
+      case 'insertComment':
+        void this.editController.handleInsertComment(document, msg);
+        break;
+      case 'sortTableColumn':
+        void this.editController.handleSortTableColumn(document, msg);
+        break;
+      case 'pasteRequest':
+        void this.editController.handlePasteRequest(document, msg);
+        break;
+      case 'moveNodes':
+        void this.editController.handleMoveNodes(document, msg);
+        break;
+      case 'moveColumns':
+        void this.editController.handleMoveColumns(document, msg);
+        break;
+      case 'moveCellBlock':
+        void this.editController.handleMoveCellBlock(document, msg);
+        break;
+      case 'validateDocument':
+        void this.validationService?.validateFull(document).then(() => this.pushDiagnosticsForDocument(document.uri));
+        break;
+      case 'copyToClipboard':
+        void vscode.env.clipboard.writeText(msg.text).then(() => {
+          const label = msg.mode === 'xml' ? 'Copied XML' : 'Copied Values (CSV)';
+          void vscode.window.setStatusBarMessage(`Grid View: ${label}`, 2000);
+        });
+        break;
+      case 'openInSchemaViewer': {
+        this.activeElementTracker?.setPath(uriKey, msg.elementPath);
+        void vscode.commands.executeCommand(
+          'xmlVisualEditor.openSchemaViewer',
+          document.uri,
+          msg.elementPath,
+        );
+        break;
+      }
+      case 'switchToTextView': {
+        this.activeElementTracker?.setPath(uriKey, msg.elementPath);
+        void vscode.commands.executeCommand(
+          'xmlVisualEditor.openTextView',
+          document.uri,
+          msg.nodeId,
+          msg.elementPath,
+        );
+        break;
+      }
+      case 'nodeSelected': {
+        this.lastActiveUri = uriKey;
+        break;
+      }
+      case 'toggleStateChanged': {
+        getGridViewOutputChannel().appendLine(
+          `[grid-view] toggleStateChanged uri=${uriKey} parent=${msg.parentNodeId} ` +
+            `kind=${msg.kind} value=${String(msg.value)}`,
+        );
+        break;
+      }
+      case 'log': {
+        getGridViewOutputChannel().appendLine(`[grid-view] ${msg.message}`);
+        break;
+      }
+    }
+  }
+
+  private emitCurrentSelection(document: vscode.TextDocument): void {
+    const uriKey = document.uri.toString();
+    const sel = this.getLastSelection(uriKey);
+    const fc = sel.focusedCell;
+    const nodeId = fc?.rowNodeId ?? sel.activeCursor ?? '';
+    const elementPath =
+      fc?.elementPath ?? this.activeElementTracker?.getPath(uriKey) ?? [];
+    if (elementPath.length === 0 && !nodeId) return;
+    this._onDidChangeGridSelection.fire({
+      document,
+      nodeId,
+      columnId: fc?.columnId,
+      elementPath,
+    });
   }
 
   async requestGridData(
@@ -255,156 +395,86 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   ): Promise<void> {
     if (!this.engineClient.isReady()) {
       try {
-        await new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            disposable.dispose();
-            reject(new Error('Engine startup timeout'));
-          }, 30000);
-          const disposable = this.engineClient.onReady(() => {
-            clearTimeout(timer);
-            disposable.dispose();
-            resolve();
-          });
-          // Re-check: engine may have become ready between isReady() and listener registration
-          if (this.engineClient.isReady()) {
-            clearTimeout(timer);
-            disposable.dispose();
-            resolve();
-          }
-        });
+        await this.waitForEngineReady();
       } catch {
         return;
       }
     }
-    // Ensure document is loaded in engine (needed on restart when no text editor triggers document.update)
+
     try {
       await this.engineClient.sendRequest('document.update', {
         doc_id: documentId,
         content: documentContent,
       });
     } catch {
-      // Engine may not support this — continue anyway
+      // Continue; engine may already hold the document.
     }
+
     try {
       const t0 = Date.now();
-      const treeData = await this.engineClient.sendRequest('gridView.getTreeData', {
+      const treeData = (await this.engineClient.sendRequest('gridView.getTreeData', {
         documentId,
-      });
-      const tFetched = Date.now();
-      if (treeData) {
-        // Capture pre-rebuild expansion state (tab switch / live edit)
-        // so user-driven expand/collapse survives a fresh
-        // `setTreeData`. Default-depth semantics still apply to any
-        // nodes not present in the previous snapshot.
-        const prevRoot = this.model.getRoot();
-        const savedExpansion = prevRoot ? snapshotExpansionState(prevRoot) : null;
-        this.model.setTreeData(treeData as GridTreeNodeData);
-        const newRoot = this.model.getRoot();
-        if (newRoot && savedExpansion && savedExpansion.size > 0) {
-          applyExpansionState(newRoot, savedExpansion);
-        }
-        const tModel = Date.now();
-        const html = this.renderer.render(this.model);
-        const tRender = Date.now();
-        void webview.postMessage({ type: 'updateTreeData', html });
-        this.postReconcile(webview);
-        const msg =
-          `[grid-view] fetch=${tFetched - t0}ms model=${tModel - tFetched}ms ` +
-          `render=${tRender - tModel}ms htmlSize=${html.length}`;
-        console.log(msg);
-        // Surface the timing in the VS Code Output channel so users can
-        // read it without opening DevTools (which is blocked while the
-        // grid webview has focus in the editor group).
-        getGridViewOutputChannel().appendLine(msg);
+      })) as GridTreeNodeData | null;
+      const elapsed = Date.now() - t0;
+      if (!treeData) return;
+
+      const revision = this.sessions.nextRevision(documentId);
+      const payload: HostToGridMessage = {
+        type: 'setTreeData',
+        tree: treeData,
+        documentUri: documentId,
+        revision,
+      };
+      void webview.postMessage(payload);
+      const pendingNodeId = this.pendingFocusByUri.get(documentId);
+      if (pendingNodeId) {
+        this.pendingFocusByUri.delete(documentId);
+        const selMsg: HostToGridMessage = { type: 'selectNode', nodeId: pendingNodeId };
+        void webview.postMessage(selMsg);
       }
+      getGridViewOutputChannel().appendLine(
+        `[grid-view] fetch=${elapsed}ms revision=${revision} uri=${documentId}`,
+      );
     } catch {
-      // Log but don't crash — document may not be loaded in engine yet
+      // Document may not be parseable yet while editing; keep last valid view.
     }
   }
 
-  private async updateWebview(
-    webview: vscode.Webview,
-    document: vscode.TextDocument,
-  ): Promise<void> {
-    await this.requestGridData(webview, document.uri.toString(), document.getText());
-  }
-
-  /** Re-emit HTML from the in-memory `GridModel` without fetching from
-   *  the engine. Triggered by `toggleStateChanged` messages so
-   *  table-mode / flip flips feel instant and don't perturb expansion
-   *  state or selection. */
-  private rerenderFromExistingModel(webview: vscode.Webview): void {
-    if (!this.model.getRoot()) return;
-    const html = this.renderer.render(this.model);
-    void webview.postMessage({ type: 'updateTreeData', html });
-    this.postReconcile(webview);
-  }
-
-  /** Tell the webview to reconcile its selection model against the
-   *  current tree. Called after every re-render (updateTreeData).
-   *  Includes a per-id content fingerprint map so the webview can drop
-   *  selections whose path survived but whose content changed. */
-  private postReconcile(webview: vscode.Webview): void {
-    const root = this.model.getRoot();
-    const existingIds: string[] = root ? collectRenderableIds(root) : [];
-    const fallbackFirstVisibleId = existingIds.length > 0 ? existingIds[0] : null;
-    const fpMap = computeFingerprints(this.model);
-    const fingerprints: Record<string, string> = {};
-    for (const [id, fp] of fpMap) {
-      fingerprints[id] = fp;
-    }
-    void webview.postMessage({
-      type: 'reconcileSelection',
-      existingIds,
-      fallbackFirstVisibleId,
-      fingerprints,
+  private waitForEngineReady(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (this.engineClient.isReady()) { resolve(); return; }
+      const timer = setTimeout(() => { disposable.dispose(); reject(new Error('Engine startup timeout')); }, 30000);
+      const disposable = this.engineClient.onReady(() => { clearTimeout(timer); disposable.dispose(); resolve(); });
     });
   }
 
-  private getHtmlForWebview(webview: vscode.Webview): string {
-    const nonce = getNonce();
+  private async updateWebview(webview: vscode.Webview, document: vscode.TextDocument): Promise<void> {
+    await this.requestGridData(webview, document.uri.toString(), document.getText());
+    this.pushDiagnosticsForDocument(document.uri);
+  }
 
-    // Class-based depth rules (d-0..d-30) provide a CSP-safe fallback for
-    // `style="--depth: N"` inline attributes. If the webview CSP ever blocks
-    // element-level inline styles (e.g. if 'unsafe-inline' is removed from
-    // style-src), the grid still renders indentation correctly because each
-    // row also carries a `d-N` class whose rule sets the same CSS variable.
-    let depthRules = '';
-    for (let d = 0; d <= 30; d++) {
-      depthRules += `.g-row.d-${d} { --depth: ${d}; } `;
-    }
+  private getHtmlForWebview(webview: vscode.Webview): string {
+    const base = vscode.Uri.joinPath(this.extensionContext.extensionUri, 'dist', 'webviews');
+    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'grid-view.js'));
+    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'grid-view.css'));
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+    content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src ${webview.cspSource};">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style nonce="${nonce}">
-    ${GRID_THEME_CSS}
-    ${GRID_STATIC_CSS}
-    ${depthRules}
-  </style>
+  <link rel="stylesheet" href="${styleUri.toString()}">
 </head>
 <body>
-  <div id="grid-container">
-    <div class="loading">Grid View loading...</div>
+  <div id="grid-root-mount">
+    <div id="grid-container">
+      <div class="loading">Grid View loading...</div>
+    </div>
   </div>
-  <script nonce="${nonce}">
-    ${GRID_VIEW_WEBVIEW_SCRIPT}
-  </script>
+  <script src="${scriptUri.toString()}"></script>
 </body>
 </html>`;
   }
 }
-
-function getNonce(): string {
-  let text = '';
-  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
-  }
-  return text;
-}
-

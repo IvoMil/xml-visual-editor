@@ -36,7 +36,7 @@ suite('GridRenderer — flat row architecture', () => {
     const html = renderer.render(model);
     const matches = html.match(/<div class="grid-root"/g);
     assert.ok(matches, 'Should contain grid-root');
-    assert.strictEqual(matches!.length, 1, 'Should have exactly one grid-root');
+    assert.strictEqual(matches.length, 1, 'Should have exactly one grid-root');
   });
 
   // ── 2. No legacy HTML table elements ───────────────────────────────────
@@ -189,7 +189,7 @@ suite('GridRenderer — flat row architecture', () => {
     for (const row of gRows) {
       const depthMatch = row.match(/--depth:\s*(\d+)/);
       assert.ok(depthMatch, `g-row should have --depth: N, got: ${row}`);
-      const depth = parseInt(depthMatch![1], 10);
+      const depth = parseInt(depthMatch[1], 10);
       assert.ok(depth >= 0, `Depth should be non-negative, got: ${depth}`);
     }
   });
@@ -225,8 +225,8 @@ suite('GridRenderer — flat row architecture', () => {
     );
     assert.ok(cRowMatch, 'Should find g-row for node c');
     assert.ok(
-      cRowMatch![0].includes('--depth: 3'),
-      `Node c at tree-depth 3 should have --depth: 3, got: ${cRowMatch![0]}`,
+      cRowMatch[0].includes('--depth: 3'),
+      `Node c at tree-depth 3 should have --depth: 3, got: ${cRowMatch[0]}`,
     );
   });
 
@@ -238,7 +238,7 @@ suite('GridRenderer — flat row architecture', () => {
       /<div class="g-row[^"]*"[^>]*data-node-id="\/root\[1\]"[^>]*/,
     );
     assert.ok(rootRow, 'Should find g-row for root');
-    assert.ok(rootRow![0].includes('--depth: 0'), 'Root should have --depth: 0');
+    assert.ok(rootRow[0].includes('--depth: 0'), 'Root should have --depth: 0');
   });
 
   // ── 6. No legacy CSS classes ───────────────────────────────────────────

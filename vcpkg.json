@@ -1,12 +1,19 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "xml-visual-editor",
-  "version-semver": "0.5.0",
+  "version-semver": "0.6.0",
   "description": "Multi-platform XML editing toolkit with XSD schema awareness",
   "dependencies": [
     "pugixml",
     "nlohmann-json",
-    "catch2",
-    "benchmark"
-  ]
+    "catch2"
+  ],
+  "features": {
+    "benchmarks": {
+      "description": "Build Google Benchmark performance targets",
+      "dependencies": [
+        "benchmark"
+      ]
+    }
+  }
 }

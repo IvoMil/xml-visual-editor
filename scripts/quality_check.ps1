@@ -1,7 +1,10 @@
 #!/usr/bin/env pwsh
 # Quality check script for XML Visual Editor
 
-$ErrorActionPreference = "Stop"
+# Note: keep Continue so native tools writing info to stderr (e.g. esbuild) do not
+# trigger terminating NativeCommandError in Windows PowerShell 5.1; every step
+# checks $LASTEXITCODE explicitly.
+$ErrorActionPreference = "Continue"
 $exitCode = 0
 
 Write-Host "=== XML Visual Editor Quality Checks ===" -ForegroundColor Cyan
@@ -25,25 +28,53 @@ if (Get-Command clang-format -ErrorAction SilentlyContinue) {
 # CMake build + test
 if (Test-Path "build/debug") {
     Write-Host "`n--- C++ Build + Test ---" -ForegroundColor Yellow
-    cmake --build build/debug
-    if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
-    ctest --test-dir build/debug -V
-    if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    if (Get-Command cmake -ErrorAction SilentlyContinue) {
+        cmake --build build/debug
+        if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    }
+    if (Test-Path "build/debug/core/Debug/xve-tests.exe") {
+        & ".\build\debug\core\Debug\xve-tests.exe" --reporter compact
+        if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    } elseif (Get-Command ctest -ErrorAction SilentlyContinue) {
+        ctest --test-dir build/debug -V
+        if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    }
 } else {
     Write-Host "`n--- C++ Build: SKIPPED (no build/debug directory) ---" -ForegroundColor DarkYellow
 }
 
-# TypeScript checks
+# TypeScript + Preact Webview + Playwright checks
 if (Test-Path "vscode-extension/node_modules") {
-    Write-Host "`n--- TypeScript Checks ---" -ForegroundColor Yellow
+    Write-Host "`n--- TypeScript Compile, Bundle, Lint & Unit Tests ---" -ForegroundColor Yellow
     Push-Location vscode-extension
-    npm run lint 2>&1
+    npm run compile
     if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
-    npx tsc --noEmit 2>&1
+    npm run lint
+    if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    npm run test:unit
+    if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
+    Write-Host "`n--- Playwright Headless Chromium Webview Tests ---" -ForegroundColor Yellow
+    npm run test:webview
     if ($LASTEXITCODE -ne 0) { $exitCode = 1 }
     Pop-Location
 } else {
     Write-Host "`n--- TypeScript Checks: SKIPPED (no node_modules) ---" -ForegroundColor DarkYellow
+}
+
+# Production file size gate (<= 500 lines)
+Write-Host "`n--- Production File Size Gate ---" -ForegroundColor Yellow
+$oversized = Get-ChildItem core/include, core/src, vscode-extension/src -Recurse -Include *.cpp,*.h,*.ts,*.tsx |
+    Where-Object { $_.FullName -notmatch '[/\\]test[/\\]' } |
+    ForEach-Object {
+        $lines = (Get-Content $_.FullName | Measure-Object -Line).Lines
+        if ($lines -gt 500) { "$($_.FullName): $lines lines" }
+    }
+if ($oversized) {
+    Write-Host "File size gate: FAIL" -ForegroundColor Red
+    $oversized | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    $exitCode = 1
+} else {
+    Write-Host "File size gate: PASS (all production files <= 500 lines)" -ForegroundColor Green
 }
 
 # Annotation gate (process-historical tokens — see coding-standards SKILL §Annotation Style)

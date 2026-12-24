@@ -203,4 +203,32 @@ auto SchemaServiceImpl::GetTargetNamespace(const std::string& schema_id) -> std:
     return parser->GetTargetNamespace();
 }
 
+auto SchemaServiceImpl::GetDefaultPrefix(const std::string& schema_id) -> std::string {
+    auto* parser = FindSchema(schema_id);
+    if (!parser)
+        return {};
+    return parser->GetDefaultPrefix();
+}
+
+auto SchemaServiceImpl::GetLoadedFiles(const std::string& schema_id) -> std::vector<std::string> {
+    auto* parser = FindSchema(schema_id);
+    if (!parser)
+        return {};
+    return parser->GetLoadedFiles();
+}
+
+auto SchemaServiceImpl::GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> {
+    auto* parser = FindSchema(schema_id);
+    if (!parser)
+        return {};
+    return parser->GetGlobalComplexTypes();
+}
+
+auto SchemaServiceImpl::GetGlobalSimpleTypes(const std::string& schema_id) -> std::vector<std::string> {
+    auto* parser = FindSchema(schema_id);
+    if (!parser)
+        return {};
+    return parser->GetGlobalSimpleTypes();
+}
+
 }  // namespace xve

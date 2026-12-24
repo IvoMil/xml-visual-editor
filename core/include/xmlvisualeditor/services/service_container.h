@@ -6,9 +6,11 @@ namespace xve {
 
 class IDocumentService;
 class IFileService;
+class IGridEditService;
 class IGridViewService;
 class IValidationService;
 class ISchemaService;
+class ISchemaGraphService;
 class IHelperDataService;
 
 class ServiceContainer {
@@ -27,8 +29,10 @@ public:
     IFileService* GetFileService();
     IValidationService* GetValidationService();
     ISchemaService* GetSchemaService();
+    ISchemaGraphService* GetSchemaGraphService();
     IHelperDataService* GetHelperDataService();
     IGridViewService* GetGridViewService();
+    IGridEditService* GetGridEditService();
 
 private:
     struct Impl;

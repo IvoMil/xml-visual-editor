@@ -110,7 +110,7 @@ suite('GridRenderer — indent guide bar', () => {
       /\.g-row\.selected\s*>\s*\.g-indent\s*\{[^}]*\}/,
     );
     assert.ok(selectionRule, 'Expected a .g-row.selected > .g-indent rule');
-    const body = selectionRule![0];
+    const body = selectionRule[0];
     assert.ok(
       !/background-image\s*:\s*none/i.test(body),
       'Selection rule must not set background-image: none',
@@ -128,7 +128,7 @@ suite('GridRenderer — indent guide bar', () => {
     const rootRule = GRID_STATIC_CSS.match(/\.grid-root\s*\{[^}]*\}/);
     assert.ok(rootRule, 'Expected a .grid-root rule');
     assert.ok(
-      /row-gap\s*:\s*0\b/.test(rootRule![0]),
+      /row-gap\s*:\s*0\b/.test(rootRule[0]),
       '.grid-root must keep row-gap: 0',
     );
   });
@@ -143,7 +143,7 @@ suite('GridRenderer — indent guide bar', () => {
     );
     assert.ok(borderRule, 'Expected the shared border-bottom rule for cells');
     assert.ok(
-      !/\.g-indent/.test(borderRule![0]),
+      !/\.g-indent/.test(borderRule[0]),
       '.g-indent must be excluded from the border-bottom selector list',
     );
   });
@@ -163,15 +163,15 @@ suite('GridRenderer — indent guide bar', () => {
       /\.g-row\s*>\s*\.c-name\s*\{[^}]*\}/,
     );
     assert.ok(nameRule, 'Expected a .g-row > .c-name rule');
-    const paddingMatch = nameRule![0].match(/padding-left\s*:\s*(\d+)px/);
+    const paddingMatch = nameRule[0].match(/padding-left\s*:\s*(\d+)px/);
     assert.ok(paddingMatch, '.c-name must declare padding-left in px');
-    const paddingLeft = Number(paddingMatch![1]);
+    const paddingLeft = Number(paddingMatch[1]);
 
     const toggleRule = GRID_STATIC_CSS.match(/\.expand-toggle\s*\{[^}]*\}/);
     assert.ok(toggleRule, 'Expected an .expand-toggle rule');
-    const widthMatch = toggleRule![0].match(/width\s*:\s*(\d+)px/);
+    const widthMatch = toggleRule[0].match(/width\s*:\s*(\d+)px/);
     assert.ok(widthMatch, '.expand-toggle must declare width in px');
-    const toggleWidth = Number(widthMatch![1]);
+    const toggleWidth = Number(widthMatch[1]);
 
     const chevronCentre = paddingLeft + toggleWidth / 2;
     assert.equal(

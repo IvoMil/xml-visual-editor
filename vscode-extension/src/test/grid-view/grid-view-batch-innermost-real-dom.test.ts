@@ -174,14 +174,14 @@ suite('pickInnermostExpanded — verified against real GridRenderer DOM output t
     const groupId = '/root[1]/groupA[1]/item[1]#group';
     const groupRow = rows.find((r) => r.id === groupId);
     assert.ok(groupRow, `#group row missing in rendered HTML; got ids: ${rows.map((r) => r.id).join(', ')}`);
-    assert.equal(groupRow!.isExpanded, true, '#group must be expanded in user repro');
+    assert.equal(groupRow.isExpanded, true, '#group must be expanded in user repro');
 
     // Sanity: the expanded meta chevron must be detected on item[2].
     const item2 = rows.find((r) => r.id === '/root[1]/groupA[1]/item[2]');
     assert.ok(item2, 'item[2] r-trow row missing');
-    assert.equal(item2!.isTableRow, true);
+    assert.equal(item2.isTableRow, true);
     assert.ok(
-      item2!.cellChevrons && item2!.cellChevrons.some((c) => c.isExpanded),
+      item2.cellChevrons && item2.cellChevrons.some((c) => c.isExpanded),
       'item[2] must have an expanded cell-toggle for <meta>',
     );
 

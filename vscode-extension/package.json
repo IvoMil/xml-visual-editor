@@ -1,11 +1,10 @@
 {
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
-  "description": "Advanced XML editing with an XMLSpy-style hierarchical Grid View, XSD schema-aware validation, completions, and interactive helper panels",
-  "version": "0.6.0",
+  "description": "Advanced XSD schema-aware XML editing with an interactive XMLSpy-style Grid Editor, Interactive XSD Schema Viewer, validation, completions, and live helper panels",
+  "version": "1.0.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
-  "preview": true,
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
@@ -16,7 +15,23 @@
     "Linters",
     "Visualization"
   ],
-  "keywords": ["xml", "xsd", "schema", "validation", "editor", "formatting", "xpath", "intellisense", "grid", "grid-view", "tree-view", "xmlspy", "table"],
+  "keywords": [
+    "xml",
+    "xsd",
+    "schema",
+    "validation",
+    "editor",
+    "formatting",
+    "xpath",
+    "intellisense",
+    "grid",
+    "grid-view",
+    "grid-editor",
+    "schema-viewer",
+    "tree-view",
+    "xmlspy",
+    "table"
+  ],
   "galleryBanner": {
     "color": "#1e1e1e",
     "theme": "dark"
@@ -81,6 +96,19 @@
         "selector": [
           {
             "filenamePattern": "*.xml"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "xmlVisualEditor.schemaViewer",
+        "displayName": "XML Schema Viewer (new tab)",
+        "selector": [
+          {
+            "filenamePattern": "*.xml"
+          },
+          {
+            "filenamePattern": "*.xsd"
           }
         ],
         "priority": "option"
@@ -242,14 +270,151 @@
         "command": "xmlVisualEditor.toggleGridView",
         "title": "XML Visual Editor: Toggle Grid View",
         "icon": "$(table)"
+      },
+      {
+        "command": "xmlVisualEditor.gridCopyValues",
+        "title": "XML Visual Editor: Copy Values (CSV)"
+      },
+      {
+        "command": "xmlVisualEditor.gridInsertAfter",
+        "title": "XML Visual Editor: Grid Insert After"
+      },
+      {
+        "command": "xmlVisualEditor.gridInsertBefore",
+        "title": "XML Visual Editor: Grid Insert Before"
+      },
+      {
+        "command": "xmlVisualEditor.gridAppend",
+        "title": "XML Visual Editor: Grid Append"
+      },
+      {
+        "command": "xmlVisualEditor.gridAddChild",
+        "title": "XML Visual Editor: Grid Add Child"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveUp",
+        "title": "XML Visual Editor: Grid Move Up"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveDown",
+        "title": "XML Visual Editor: Grid Move Down"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveLeft",
+        "title": "XML Visual Editor: Grid Move Left"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveRight",
+        "title": "XML Visual Editor: Grid Move Right"
+      },
+      {
+        "command": "xmlVisualEditor.insertComment",
+        "title": "XML Visual Editor: Insert Comment"
+      },
+      {
+        "command": "xmlVisualEditor.openSchemaViewer",
+        "title": "XML Visual Editor: Open Schema Viewer",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "xmlVisualEditor.openTextView",
+        "title": "XML Visual Editor: Switch to Text View",
+        "icon": "$(code)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "xmlVisualEditor.gridCopyValues",
+        "key": "ctrl+shift+c",
+        "mac": "cmd+shift+c",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridInsertAfter",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridInsertBefore",
+        "key": "ctrl+shift+enter",
+        "mac": "cmd+shift+enter",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridAppend",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridAddChild",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveUp",
+        "key": "alt+up",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveDown",
+        "key": "alt+down",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveLeft",
+        "key": "alt+left",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.gridMoveRight",
+        "key": "alt+right",
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+      },
+      {
+        "command": "xmlVisualEditor.insertComment",
+        "key": "ctrl+k",
+        "mac": "cmd+k",
+        "when": "editorLangId == xml || activeCustomEditorId == 'xmlVisualEditor.gridView'"
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "xmlVisualEditor.toggleGridView",
+          "when": "editorLangId == xml && resourceExtname != .xsd",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xmlVisualEditor.openSchemaViewer",
+          "when": "editorLangId == xml || resourceExtname == .xsd || activeCustomEditorId == xmlVisualEditor.gridView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xmlVisualEditor.openTextView",
+          "when": "activeCustomEditorId == xmlVisualEditor.gridView || activeCustomEditorId == xmlVisualEditor.schemaViewer",
+          "group": "navigation@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "xmlVisualEditor.openSchemaViewer",
+          "when": "resourceExtname == .xsd || resourceExtname == .xml",
+          "group": "navigation@1"
+        }
+      ],
       "editor/context": [
         {
+          "command": "xmlVisualEditor.openSchemaViewer",
+          "when": "resourceExtname == .xsd",
+          "group": "1_modification@0"
+        },
+        {
           "submenu": "xmlVisualEditor.contextMenu",
-          "when": "editorLangId == xml",
-          "group": "1_modification"
+          "when": "editorLangId == xml || resourceExtname == .xsd",
+          "group": "1_modification@1"
         }
       ],
       "xmlVisualEditor.contextMenu": [
@@ -296,6 +461,10 @@
         {
           "command": "xmlVisualEditor.toggleGridView",
           "group": "5_gridview@1"
+        },
+        {
+          "command": "xmlVisualEditor.openSchemaViewer",
+          "group": "5_gridview@2"
         }
       ],
       "view/title": [
@@ -351,6 +520,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "xmlVisualEditor.gridCopyValues",
+          "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+        },
         {
           "command": "xmlVisualEditor.toggleFilter",
           "when": "false"
@@ -466,7 +639,12 @@
           },
           "xmlVisualEditor.indentation": {
             "type": "string",
-            "enum": ["editor", "2", "4", "tab"],
+            "enum": [
+              "editor",
+              "2",
+              "4",
+              "tab"
+            ],
             "enumDescriptions": [
               "Use VS Code editor indentation settings (tabSize / insertSpaces)",
               "2 spaces",
@@ -573,16 +751,25 @@
     }
   },
   "scripts": {
-    "compile": "tsc -p ./",
+    "compile": "tsc -p ./ && npm run typecheck:webview && npm run build:webviews",
+    "typecheck:webview": "tsc -p tsconfig.webview.json --noEmit",
+    "build:webviews": "node esbuild.config.mjs",
+    "watch:webviews": "node esbuild.config.mjs --watch",
     "watch": "tsc -watch -p ./",
-    "lint": "eslint src/ --ext .ts",
-    "lint:fix": "eslint src/ --ext .ts --fix",
-    "format": "prettier --write \"src/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\"",
+    "lint": "eslint src/ --ext .ts,.tsx",
+    "lint:fix": "eslint src/ --ext .ts,.tsx --fix",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "pretest": "npm run compile",
+    "test:unit:bdd": "mocha --ui bdd --require ./src/test/unit/mocha-setup.js \"out/test/unit/**/*.test.js\"",
+    "test:unit:grid": "mocha --ui tdd --require ./src/test/unit/mocha-setup.js \"out/test/grid-view/**/*.test.js\"",
+    "test:unit": "npm run test:unit:bdd && npm run test:unit:grid",
+    "test:webview": "playwright test",
+    "test:all": "npm run test:unit && npm run test:webview",
     "test": "node ./out/test/runTest.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/glob": "^8.1.0",
     "@types/mocha": "^10.0.0",
     "@types/node": "^20.0.0",
@@ -590,6 +777,7 @@
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
     "@vscode/test-electron": "^2.3.0",
+    "esbuild": "^0.28.2",
     "eslint": "^8.56.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-prettier": "^5.1.0",
@@ -598,5 +786,8 @@
     "prettier": "^3.2.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
   }
 }

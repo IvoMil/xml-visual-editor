@@ -1,8 +1,6 @@
 # XML Visual Editor
 
-Multi-platform toolkit for advanced XSD schema-aware XML editing, with an XMLSpy-style hierarchical Grid View for any XML document.
-
-> **Preview Release (v0.6.0)** — This extension is in active development. Features are functional but the API may change. Feedback and bug reports are welcome!
+Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid View**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
 
 ![XML Visual Editor overview](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/schema-aware-editing.gif)
 
@@ -10,34 +8,45 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, with an XMLSpy
 
 ### Core Features
 
-- **Grid View (Read-Only, new in 0.6.0)** — XMLSpy-style hierarchical grid view of the document (see section below)
+- **Interactive Grid View** — Full XMLSpy-style visual XML editor with auto-detected tables, inline editing, schema-aware autocomplete & enum pickers, Excel/CSV/XML clipboard, drag-and-drop, and live Helper Panel sync
+- **Interactive XSD Schema Viewer** — Dynamic, navigable XMLSpy-style SVG diagram of your XSD schemas with multi-file `xs:include`/`xs:import` support and live Helper Panel inspection
 - **Pretty-Print** — Reformat XML with configurable indentation (2/4 spaces, tab, or editor setting)
 - **Linearize** — Compact XML to a single line, removing unnecessary whitespace
 - **Strip Whitespace** — Remove all non-significant whitespace from the document
 - **Tag Autoclose** — Automatically insert `</tag>` when you type `>`
-- **Copy XML Path** — Copy the XPath of the element at the cursor to the clipboard
-- **Copy XML Path with Predicates** — Copy XPath with index-based predicates (e.g. `/root/item[2]`)
-- **Context Menu** — Right-click menu with formatting, validation, and navigation commands
-- **Select Current Element** — Select the entire element (open tag through close tag) at the cursor
-- **Go to Matching Tag** — Jump between opening and closing tags
-- **Expand Self-Closing Tag** — Convert `<tag/>` to `<tag></tag>`
+- **Insert Comment (`Ctrl+K`)** — Insert XML comments in both Text View and Grid View
+- **Copy XML Path** — Copy the XPath of the element at the cursor (plain or with index predicates, e.g. `/root/item[2]`)
+- **Context Menu & Navigation** — Select Current Element, Go to Matching Tag, Expand Self-Closing Tag, and in-place view switching between Text View, Grid View, and Schema Viewer (preserving unsaved edits and cursor position)
 
 ### Schema-Aware Features
 
-- **Real-Time XSD Validation** — Validates as you type (500ms debounce), on save, and on open; inline markers, gutter icons, and Problems panel integration
-- **Interactive Elements Panel** — Content model tree with compositor badges (sequence/choice/all), cardinality display, instance state styling, insert buttons, and focus algorithm
+- **Real-Time XSD Validation** — Validates on open, on save, and optionally as you type (500ms debounce); inline markers, gutter icons, Grid View cell badges, and Problems panel integration
+- **Interactive Elements Panel** — Content model tree with compositor badges (sequence/choice/all), cardinality display, instance state styling, insert buttons, and focus algorithm (works in both Text View and Grid View)
 - **Interactive Attributes Panel** — Editable form with enum dropdowns, fixed-value locks, required/optional indicators, add/remove buttons, and documentation tooltips
 - **Interactive Info Panel** — Collapsible sections with type info, documentation, compositor context, instance state, and enumeration values
-- **Schema-Aware Completions** — Context- and Scehma aware element, attribute name, attribute value, and text content completions with rich documentation popups and "Insert Required" mode
-- **Schema Management** — Auto-detection from `xsi:schemaLocation` / `xsi:noNamespaceSchemaLocation`, HTTP/HTTPS downloading with recursive import/include resolution, persistent local caching, and manual loading via file picker
+- **Schema-Aware Completions** — Context- and schema-aware element, attribute name, attribute value, and text content completions with rich documentation popups and "Insert Required" mode
+- **Schema Management** — Auto-detection from `xsi:schemaLocation` / `xsi:noNamespaceSchemaLocation`, HTTP/HTTPS downloading with recursive `xs:include`/`xs:import` resolution, persistent local caching, and manual loading via file picker
 
-## Grid View (Read-Only)
+## Interactive Grid View
 
-New in v0.6.0. The **Grid View** renders any XML document as an interactive hierarchical grid — inspired by XMLSpy's Grid/Table view — in the same tab as the text editor. Launch it via the `XML: Toggle Grid View` command, the XML Actions toolbar button, or the right-click context menu. Repeated-sibling groups are auto-detected as tables (including hybrid tables that mix scalar and sub-element columns), chevron cells drill down in place within their own column, sections can be flipped rows↔columns or toggled between tree and table mode, and rows/columns support multi-select with `+`/`-` batch expand/collapse. Grid state is preserved across tab switches.
+The **Grid View** lets you view and edit any XML document visually as an expandable hierarchical tree and spreadsheet-like tables — inspired by Altova XMLSpy's Grid View. Switch seamlessly between Text View and Grid View via the editor titlebar toggle, the right-click context menu, or **Reopen Editor With…** — unsaved edits and your focused element/attribute selection are preserved in both directions with no save prompt.
 
-**Read-only in this release.** Inline editing and bidirectional text↔grid sync are planned for the next release — for now, switch back to the text view to edit.
+- **Hierarchical & Hybrid Table Modes**: Repeated-sibling groups are auto-detected as tables with columns in XML document order (including inline green `<!--` comment columns). Toggle any container between Tree and Table mode (`F12` or `⊞`/`⊟`), flip rows↔columns (`⇆`), or drill down into nested complex cells in place.
+- **Schema-Aware Editing & Autocomplete**: Double-click any cell (or start typing directly on a focused cell) to edit; cells backed by XSD enumerations or `xs:boolean` open a filterable floating picker. Double-click any element/attribute name or column header to rename with schema autocomplete suggestions.
+- **Spreadsheet Selection, Clipboard & Drag-and-Drop**: Select individual cells, 2D cell blocks, full rows, or full columns (`Click`, `Shift+Click`, `Ctrl+Click`, `Ctrl+Shift+Arrow`, `Ctrl+A`). Copy full XML (`Ctrl+C`) or plain CSV values (`Ctrl+Shift+C`), paste from Excel/CSV/XML (`Ctrl+V` auto-creating rows/columns as needed), insert comments (`Ctrl+K`), insert/append/move rows & columns (`Ctrl+Enter`, `Ctrl+Shift+Enter`, `Ctrl+Alt+A`, `Ctrl+Alt+Enter`, `Alt+Arrows`), or drag-and-drop rows, columns, and cell blocks (`Ctrl+Drag` to copy).
+- **Toolbar & Live Helper Panel Sync**: Built-in toolbar with Find (`Ctrl+F`), Insert/Delete, Copy/Paste, **Expand Fully**, **Collapse Unselected**, **Optimal Widths** (plus draggable column borders), and inline validation badges. Selecting any cell syncs the Elements, Attributes, and Info sidebar panels live — and inserting elements or editing attributes from the Helper Panels updates the XML atomically with full `Ctrl+Z` / `Ctrl+Y` undo/redo.
 
-![Grid View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-view.gif)
+![Interactive Grid View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-view.png)
+
+## Interactive Schema Viewer
+
+The **Interactive Schema Viewer** renders any `.xsd` schema — or the XSD associated with your open `.xml` document — as a clean, navigable XMLSpy-style SVG diagram styled automatically to match your active VS Code theme. Open it from the editor titlebar button, the right-click menu (from Text View or Grid View), the Explorer context menu, or **Reopen Editor With… → XML Schema Viewer (new tab)**.
+
+- **Direct Element Jump**: Opening the Schema Viewer from an XML element in Text View or Grid View automatically resolves the schema (across multi-file `xs:include` and `xs:import` graphs) and expands the diagram directly to that element.
+- **Interactive Navigation & Search**: Expand or collapse complex types and compositors (`sequence`, `choice`, `all`) via mouse clicks or keyboard (`Arrow` keys + `+`/`-`), search symbols across all included XSD files, zoom/pan/fit, and export the diagram as SVG.
+- **Live Helper Panels & Source Jump**: Selecting any node in the diagram populates the existing Info, Attributes, and Elements sidebar panels with full documentation, types, cardinality, and enumerations. Right-click any node to **Copy XPath**, **Open XSD Source**, or **Switch to Text View** directly at that declaration.
+
+![Interactive XSD Schema Viewer](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/schema-viewer.png)
 
 ## Schema-Aware Editing
 
@@ -47,7 +56,7 @@ When an XSD schema is loaded — either auto-detected from the document or loade
 
 ## Interactive Helper Panels
 
-Three interactive sidebar panels provide contextual information and editing capabilities based on the cursor position in the XML document.
+Three interactive sidebar panels provide contextual information and editing capabilities based on the cursor position in either Text View or Grid View (and in read-only inspection mode for the Schema Viewer).
 
 ### Elements Panel
 
@@ -69,13 +78,13 @@ Displays detailed schema information for the element at the cursor. Includes col
 
 ## Schema-Aware Completions
 
-Context and Schema-aware completions appear as you type inside XML elements and attributes. Element completions show the content model tree with compositor structure. Attribute name completions list allowed attributes with required/optional indicators. Attribute value completions offer enum values and documentation. The "Insert Required" mode recursively inserts all required children and attributes in one action.
+Context- and schema-aware completions appear as you type inside XML elements and attributes. Element completions show the content model tree with compositor structure. Attribute name completions list allowed attributes with required/optional indicators. Attribute value completions offer enum values and documentation. The "Insert Required" mode recursively inserts all required children and attributes in one action.
 
 ![Schema-Aware Completions](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/completions.png)
 
 ## Validation
 
-Real-time XSD validation reports errors and warnings as you type. Validation runs automatically on open, on save, and while typing (with a configurable debounce delay). Results appear as inline squiggly underlines, gutter icons, and entries in the Problems panel with line/column positions and descriptive messages.
+Real-time XSD validation reports errors and warnings on open, on save, and optionally as you type (with a configurable debounce delay). Results appear as inline squiggly underlines, gutter icons, Grid View cell outlines, and entries in the Problems panel with line/column positions and descriptive messages.
 
 ![Validation](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/validation.png)
 
@@ -112,12 +121,9 @@ Format XML documents with Pretty-Print (configurable indentation), Linearize (co
 
 ## Known Limitations
 
-- **Preview/Beta release** — Features are stable but the extension is under active development. Feedback welcome!
-- **Grid View is read-only** in this release; editing and bidirectional sync are planned for the next phase.
-- **Platform support**: Windows x64 fully supported. Linux and macOS binaries coming soon.
-- **Schema support**: XSD (XML Schema 1.0) only. RelaxNG and DTD are not supported.
-- **No XML tree view / outline** — Planned for a future release.
-- **No code actions / quick fixes** for validation errors — Planned for a future release.
+- **Platform support**: Windows x64 bundled VSIX supported out of the box; Linux x64 and macOS can be built from source via CMake/vcpkg.
+- **Schema support**: W3C XML Schema 1.0 (XSD) only. RelaxNG and DTD are not supported.
+- **Validation quick fixes**: Automated code-action quick fixes for validation errors are planned for a future release.
 
 ## License
 
@@ -125,4 +131,4 @@ Format XML documents with Pretty-Print (configurable indentation), Linearize (co
 
 ## Third-Party Notices
 
-This extension uses [pugixml](https://pugixml.org/) and [nlohmann/json](https://github.com/nlohmann/json), both under the MIT License. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full license texts.
+This extension uses [pugixml](https://pugixml.org/), [nlohmann/json](https://github.com/nlohmann/json), and [Preact](https://preactjs.com/), all under the MIT License. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full license texts.

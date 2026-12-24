@@ -268,7 +268,7 @@ suite('GridRenderer — comment rows', () => {
        3);
       const firstRow = model.findNode('/t[1]/row[1]');
       assert.ok(firstRow, 'Test setup: first row must be locatable');
-      firstRow!.isExpanded = true;
+      firstRow.isExpanded = true;
       const html = renderer.render(model);
 
       // (a) Table header has exactly the `#`, `x`, `y` columns — no

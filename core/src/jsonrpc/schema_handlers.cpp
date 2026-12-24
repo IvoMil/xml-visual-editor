@@ -1,5 +1,6 @@
 #include "xmlvisualeditor/jsonrpc/jsonrpc_server.h"
 #include "xmlvisualeditor/jsonrpc/method_handlers.h"
+#include "xmlvisualeditor/services/schema_graph_service.h"
 #include "xmlvisualeditor/services/schema_service.h"
 #include "xmlvisualeditor/services/service_container.h"
 
@@ -127,6 +128,61 @@ void RegisterSchemaHandlers(JsonRpcServer& server) {
                               auto values = container.GetSchemaService()->GetEnumerationValues(
                                   params["schema_id"].get<std::string>(), params["type_name"].get<std::string>());
                               return {{"values", values}};
+                          });
+
+    server.RegisterMethod("schema.getGraphOverview",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              std::string root_symbol = params.value("root_symbol", std::string{});
+                              std::string symbol_kind = params.value("symbol_kind", std::string{"element"});
+                              std::string target_type = params.value("target_type", std::string{});
+                              std::string target_element = params.value("target_element", std::string{});
+                              std::vector<std::string> element_path;
+                              if (params.contains("element_path") && params["element_path"].is_array()) {
+                                  for (const auto& item : params["element_path"]) {
+                                      if (item.is_string())
+                                          element_path.push_back(item.get<std::string>());
+                                  }
+                              }
+                              return container.GetSchemaGraphService()->GetGraphOverview(
+                                  params["schema_id"].get<std::string>(), root_symbol, symbol_kind, element_path,
+                                  target_type, target_element);
+                          });
+
+    server.RegisterMethod("schema.expandGraphNode",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              if (!params.contains("node_id") || !params["node_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: node_id");
+                              }
+                              if (!params.contains("element_name") || !params["element_name"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: element_name");
+                              }
+                              std::string type_name = params.value("type_name", std::string{});
+                              std::vector<std::string> ancestor_types;
+                              if (params.contains("ancestor_types") && params["ancestor_types"].is_array()) {
+                                  for (const auto& item : params["ancestor_types"]) {
+                                      if (item.is_string())
+                                          ancestor_types.push_back(item.get<std::string>());
+                                  }
+                              }
+                              return container.GetSchemaGraphService()->ExpandGraphNode(
+                                  params["schema_id"].get<std::string>(), params["node_id"].get<std::string>(),
+                                  params["element_name"].get<std::string>(), type_name, ancestor_types);
+                          });
+
+    server.RegisterMethod("schema.searchGraphSymbols",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              std::string query = params.value("query", std::string{});
+                              return container.GetSchemaGraphService()->SearchGraphSymbols(
+                                  params["schema_id"].get<std::string>(), query);
                           });
 }
 

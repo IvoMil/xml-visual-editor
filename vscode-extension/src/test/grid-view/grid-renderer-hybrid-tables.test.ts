@@ -226,13 +226,13 @@ suite('GridRenderer — hybrid table rendering with chevron-bearing cells', () =
       /<div class="g-drill-box"[^>]*data-parent-row-id="([^"]+)"[^>]*style="([^"]+)"/,
     );
     assert.ok(m, 'drill-box wrapper with data-parent-row-id + style');
-    assert.strictEqual(m![1], '/root[1]/groupA[1]/item[1]', 'parent row id points to the data row');
+    assert.strictEqual(m[1], '/root[1]/groupA[1]/item[1]', 'parent row id points to the data row');
     // Wrapper column must be bounded — not the former full-width `1 / -1` span.
     assert.ok(
-      /grid-column:\s*\d+\s*\/\s*\d+/.test(m![2]),
-      `drill-box wrapper must carry a finite grid-column; got: ${m![2]}`,
+      /grid-column:\s*\d+\s*\/\s*\d+/.test(m[2]),
+      `drill-box wrapper must carry a finite grid-column; got: ${m[2]}`,
     );
-    assert.ok(!/\/\s*-1/.test(m![2]), 'drill-box wrapper must NOT stretch to -1');
+    assert.ok(!/\/\s*-1/.test(m[2]), 'drill-box wrapper must NOT stretch to -1');
   });
 
   test('H9. drill-box wrapper contains the expanded host attribute rows (rendered at drill-box local depth 0)', () => {

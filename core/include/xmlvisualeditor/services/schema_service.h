@@ -62,6 +62,10 @@ public:
 
     // Schema info
     virtual auto GetTargetNamespace(const std::string& schema_id) -> std::string = 0;
+    virtual auto GetDefaultPrefix(const std::string& schema_id) -> std::string = 0;
+    virtual auto GetLoadedFiles(const std::string& schema_id) -> std::vector<std::string> = 0;
+    virtual auto GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> = 0;
+    virtual auto GetGlobalSimpleTypes(const std::string& schema_id) -> std::vector<std::string> = 0;
 };
 
 }  // namespace xve

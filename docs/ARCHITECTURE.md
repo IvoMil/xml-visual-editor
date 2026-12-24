@@ -25,6 +25,7 @@ frontends for VS Code, Notepad++, and command-line use.
 │  │  │              Service Layer                       │    │ │
 │  │  │  DocumentService │ SchemaService │ ValidationSvc │    │ │
 │  │  │  FileService     │ HelperDataService             │    │ │
+│  │  │  GridViewService │ GridEditService │ SchemaGraph │    │ │
 │  │  └──────────────┬──────────────────────────────────┘    │ │
 │  │                  │                                       │ │
 │  │  ┌───────────────┴──────────────────────────────────┐   │ │
@@ -53,8 +54,10 @@ Platform-independent shared library providing all XML/XSD processing logic.
 - `services/validation_service.h` — XML validation
 - `services/file_service.h` — File I/O abstraction
 - `services/helper_data_service.h` — Cursor-context-aware panel data
-- `services/grid_view_service.h` — Grid view tree/table data computation
-- `json_rpc/server.h` — JSON-RPC 2.0 server (stdin/stdout)
+- `services/grid_view_service.h` — Grid view tree/table data computation (direct-to-string JSON)
+- `services/grid_edit_service.h` — Atomic Grid View mutations (cell edits, renames, comments, paste, drag-move, schema hints)
+- `services/schema_graph_service.h` — Lazy interactive XSD schema diagram graph & multi-file symbol search
+- `jsonrpc/jsonrpc_server.h` — JSON-RPC 2.0 server (stdin/stdout)
 
 **Key types** (namespace `xve`):
 - `Document` — parsed XML document handle
@@ -83,10 +86,8 @@ over stdin/stdout. Methods mirror the Service Layer API.
   insertElement, insertRequiredChildren — combines schema + document state for
   panel-ready data, schema-aware insertion, and recursive required subtree generation
 
-- **Grid View**: getTreeData, getTableRegions, updateCell, insertRow, deleteRow,
-  getNodeAtLine — structured grid data, edit operations, and focus sync
-
-**Total: 27 JSON-RPC methods.**
+- **Grid View & Grid Edit (`gridView.*`, `gridEdit.*`)**: `gridView.getTreeData`, `gridEdit.setCellValue`, `renameNode`, `insertElement`, `setAttribute`, `insertRow`, `insertComment`, `deleteNodes`, `pasteXml`, `pasteTsv`, `pasteColumns`, `moveNodes`, `moveColumns`, `moveCellBlock`, `sortTableColumn`, `getCellSchemaHints`, `getRenameSchemaHints`
+- **Schema Graph (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`
 
 ### 3. VS Code Extension (`vscode-extension/`)
 
@@ -104,8 +105,8 @@ TypeScript extension spawning the engine binary and providing:
 - Multi-category settings (16 settings: General, Helper Panels, Validation)
 - Gutter decorations (error/warning icons) with CodeActionProvider fix suggestions
 - Font customization for panels and completion dropdown
-- Schema tree viewer (planned)
-- **Document Grid View** (XMLSpy-style) — Custom Editor for visual XML editing (toggle with Text View)
+- **Interactive XSD Schema Viewer** (`vscode-extension/src/schema-viewer/`) — Custom Editor (`xmlVisualEditor.schemaViewer`) rendering `esbuild`-bundled Preact SVG diagrams (`dist/webviews/schema-viewer.js`) with multi-file `xs:include`/`xs:import` resolution, keyboard navigation, and live read-only Helper Panel sync
+- **Interactive Grid View** (`vscode-extension/src/grid-view/`) — Custom Editor (`xmlVisualEditor.gridView`) bundled with Preact + `esbuild` (`dist/webviews/grid-view.js`), per-URI session isolation (`GridSessionRegistry`), typed JSON contracts (`shared-protocol/`), and atomic `WorkspaceEdit` mutations via `IGridEditService`
 - Commands (validate, insert element, format, etc.)
 
 **Cursor context classification stays client-side** in TypeScript — it is pure text

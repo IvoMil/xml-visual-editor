@@ -35,6 +35,8 @@ struct ElementInfo {
     std::string namespace_constraint;        // xs:any "namespace" attribute (e.g., "##any", specific URI)
     std::string process_contents;            // xs:any "processContents" attribute ("strict", "lax", "skip")
     std::string choice_path;         // Groups elements in choice branches (empty = not in choice)
+    std::string source_file;         // XSD source file path (empty when parsed from string)
+    int source_line = 0;             // 1-indexed line in source_file (0 if unknown)
 
     bool operator==(const ElementInfo&) const = default;
 };
@@ -54,6 +56,8 @@ struct AttributeInfo {
     bool is_wildcard = false;                // true for xs:anyAttribute
     std::string namespace_constraint;        // xs:anyAttribute "namespace" attribute
     std::string process_contents;            // xs:anyAttribute "processContents" attribute
+    std::string source_file;
+    int source_line = 0;
 
     bool operator==(const AttributeInfo&) const = default;
 };
@@ -71,6 +75,8 @@ struct TypeInfo {
     std::vector<std::string> member_types;  // resolved union member type names
     std::string documentation;
     std::string appinfo;
+    std::string source_file;
+    int source_line = 0;
 
     // Restriction facets (XSD simple-type restrictions).
     struct Restrictions {

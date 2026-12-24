@@ -3,10 +3,10 @@ import { GridTreeNodeData, GridNodeAttribute, GridTableRunUnion } from '../grid-
 /** A node in the grid view tree. Wraps engine data with UI state. */
 export class GridNode {
   readonly nodeId: string;
-  readonly name: string;
+  name: string;
   /** 'element' for regular elements, 'comment' for comment pseudo-nodes. */
   readonly type: 'element' | 'comment';
-  readonly value: string;
+  value: string;
   readonly line: number;
   readonly attributes: readonly GridNodeAttribute[];
   readonly children: GridNode[];
@@ -82,13 +82,23 @@ export class GridNode {
     return this.attributes.length > 0;
   }
 
-  /** True iff the engine flagged this node as either a pure (scalar-only)
-   *  OR a hybrid (same-shape) table candidate. The renderer uses this
-   *  to decide whether to dispatch into the table rendering path, while
-   *  internal engine-level checks keep using `isTableCandidate` directly
-   *  to preserve the pure/hybrid distinction. */
+  /** True iff this node actually contains a repeated-sibling table run.
+   *  Note: the engine also stamps `isHybridTableCandidate` on individual
+   *  run MEMBERS (including text-only leaves like `<modifierId>`), so a
+   *  node without repeated element children must never be treated as a
+   *  table container. */
   get isTableLike(): boolean {
-    return this.isTableCandidate || this.isHybridTableCandidate;
+    if (this.children.length < 2) return false;
+    if (this.isTableCandidate || this.tableRuns.length > 0) return true;
+    if (!this.isHybridTableCandidate) return false;
+    for (let i = 1; i < this.children.length; i++) {
+      const prev = this.children[i - 1];
+      const cur = this.children[i];
+      if (prev.type === 'element' && cur.type === 'element' && prev.name === cur.name) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Toggle expand/collapse */

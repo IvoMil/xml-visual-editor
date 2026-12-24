@@ -58,6 +58,10 @@ public:
 
     // Schema info
     auto GetTargetNamespace(const std::string& schema_id) -> std::string override;
+    auto GetDefaultPrefix(const std::string& schema_id) -> std::string override;
+    auto GetLoadedFiles(const std::string& schema_id) -> std::vector<std::string> override;
+    auto GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> override;
+    auto GetGlobalSimpleTypes(const std::string& schema_id) -> std::vector<std::string> override;
 
 private:
     auto FindSchema(const std::string& schema_id) -> SchemaParser*;

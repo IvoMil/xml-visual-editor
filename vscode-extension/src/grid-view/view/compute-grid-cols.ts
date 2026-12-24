@@ -46,6 +46,19 @@ function walkForCols(
   if (!node.isExpanded) return;
 
   const childDepth = depth + 1 + bodyDepthShift;
+  // Single non-table container explicitly toggled into 1-row table mode ON.
+  if (!node.isTableLike && ctx.isTableModeOn(node)) {
+    const flipped = ctx.isFlipped(node);
+    const attrCount = node.attributes.length;
+    const elemNames = new Set<string>();
+    for (const c of node.children) {
+      if (c.type === 'element') elemNames.add(c.name);
+    }
+    const dataCols = Math.max(1, attrCount + elemNames.size);
+    const effectiveDataCols = flipped ? 1 : dataCols;
+    acc.maxCols = Math.max(acc.maxCols, depth + 3 + effectiveDataCols);
+    return;
+  }
   if (node.isTableLike) {
     const tableOn = ctx.isTableModeOn(node);
     if (!tableOn) {

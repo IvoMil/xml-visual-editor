@@ -15,12 +15,16 @@ import { resolveThemeColors, invalidateThemeColorCache } from './shared/panel-ut
 import { TagAutoCloseService } from './services/tag-autoclose';
 import { registerElementInsertionCommands } from './commands/element-insertion-commands';
 import { registerXmlCommands } from './commands/xml-commands';
+import { registerViewSwitchCommands } from './commands/view-switch-commands';
 import { GridViewPanel } from './grid-view/grid-view-panel';
+import { SchemaViewerPanel } from './schema-viewer/schema-viewer-panel';
+import { ActiveElementTracker } from './services/active-element-tracker';
 import {
   handleDocumentOpen,
   updateStatusBar,
   type DocumentHandlerDeps,
 } from './extension/document-handlers';
+import { registerCustomEditorHelperBridge } from './extension/grid-helper-bridge';
 
 let engineClient: EngineClient | undefined;
 let gutterService: GutterDecorationService | undefined;
@@ -53,11 +57,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     () => insertRequiredMode,
     () => autoCloseService,
   );
+  const gridProviderHolder: { current?: GridViewPanel } = {};
   elementsPanelProvider = new ElementsPanelProvider(engineClient);
-  attributesPanelProvider = new AttributesPanelProvider(
-    engineClient,
-    editorOps.applyAttributeEdit.bind(editorOps),
-  );
+  attributesPanelProvider = new AttributesPanelProvider(engineClient, async (name, value, remove) => {
+    if (gridProviderHolder.current?.isGridViewTabActive()) {
+      await gridProviderHolder.current.setAttributeFromHelperPanel(name, value, remove);
+    } else if (vscode.window.activeTextEditor?.document.languageId === 'xml') {
+      await editorOps.applyAttributeEdit(name, value, remove);
+    } else if (gridProviderHolder.current?.getActiveGridTarget()) {
+      await gridProviderHolder.current.setAttributeFromHelperPanel(name, value, remove);
+    }
+  });
   infoPanelProvider = new InfoPanelProvider(engineClient);
   xmlActionsProvider = new XmlActionsProvider();
   autoCloseService = new TagAutoCloseService();
@@ -97,14 +107,49 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
 
-  // Register Grid View custom editor
-  const gridViewProvider = new GridViewPanel(context, engineClient);
+  // Register Grid View and Schema Viewer custom editors (both appear in VS Code's
+  // "Reopen Editor With..." dropdown and share ActiveElementTracker for level sync).
+  const activeElementTracker = new ActiveElementTracker();
+  const gridViewProvider = new GridViewPanel(
+    context,
+    engineClient,
+    activeElementTracker,
+    schemaService,
+    validationService,
+  );
+  gridProviderHolder.current = gridViewProvider;
+  const schemaViewerProvider = new SchemaViewerPanel(
+    context,
+    engineClient,
+    schemaService,
+    activeElementTracker,
+  );
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(GridViewPanel.viewType, gridViewProvider, {
       supportsMultipleEditorsPerDocument: true,
       webviewOptions: { retainContextWhenHidden: true },
     }),
+    vscode.window.registerCustomEditorProvider(SchemaViewerPanel.viewType, schemaViewerProvider, {
+      supportsMultipleEditorsPerDocument: true,
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
   );
+  registerCustomEditorHelperBridge(context, {
+    gridViewProvider,
+    schemaViewerProvider,
+    schemaService,
+    cursorTrackingService,
+    editorOps,
+    elementsPanelProvider,
+    attributesPanelProvider,
+    infoPanelProvider,
+    xmlActionsProvider,
+    getLastCursorContext: () => lastCursorContext,
+    getInsertRequiredMode: () => insertRequiredMode,
+    onCursorContextUpdated: (ctx) => {
+      lastCursorContext = ctx;
+    },
+  });
 
   // Configuration change handler
   context.subscriptions.push(
@@ -153,6 +198,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Panel synchronization
   cursorTrackingService.onCursorContextChanged((ctx) => {
     lastCursorContext = ctx;
+    if (ctx.documentUri && ctx.elementPath.length > 0) {
+      activeElementTracker.setPath(ctx.documentUri, ctx.elementPath);
+    }
     if (ctx.documentText && ctx.documentUri && engineClient?.isReady()) {
       void engineClient
         .sendRequest('document.update', {
@@ -166,32 +214,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void elementsPanelProvider?.update(ctx);
     void attributesPanelProvider?.update(ctx);
     void infoPanelProvider?.update(ctx);
-  });
-
-  elementsPanelProvider.onElementSelected((selection) => {
-    void infoPanelProvider?.showElementInfo(selection.name, selection.schemaId);
-    if (lastCursorContext?.elementPath) {
-      void attributesPanelProvider?.showElementAttributes(selection.name, selection.schemaId, [
-        ...lastCursorContext.elementPath,
-        selection.name,
-      ]);
-    }
-  });
-  elementsPanelProvider.onInsertElement((data) => {
-    void editorOps.handleInsertElement(data.name, data.compositorInsert);
-  });
-  elementsPanelProvider.onFocusedChildChanged((focusedChild) => {
-    if (focusedChild) {
-      void infoPanelProvider?.showElementInfo(focusedChild.name, focusedChild.schemaId);
-      void attributesPanelProvider?.showElementAttributes(
-        focusedChild.name,
-        focusedChild.schemaId,
-        [...focusedChild.parentPath, focusedChild.name],
-      );
-    }
-  });
-  elementsPanelProvider.onRequestRefresh(() => {
-    cursorTrackingService?.forceRefresh();
   });
 
   // Register completion provider
@@ -312,6 +334,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     () => insertRequiredMode,
     () => autoCloseService,
   );
+  registerViewSwitchCommands(context, {
+    activeElementTracker,
+    getLastCursorContext: () => lastCursorContext,
+    gridViewProvider,
+    schemaViewerProvider,
+    schemaService,
+  });
   context.subscriptions.push(
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequired', toggleInsertRequired),
     vscode.commands.registerCommand(
@@ -327,16 +356,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       setTimeout(() => {
         suppressAutoReveal = false;
       }, 1000);
-    }),
-    vscode.commands.registerCommand('xmlVisualEditor.toggleGridView', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.document.languageId !== 'xml') {
-        return;
-      }
-      const uri = editor.document.uri;
-      const column = editor.viewColumn;
-      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
-      await vscode.commands.executeCommand('vscode.openWith', uri, GridViewPanel.viewType, column);
     }),
   );
 
@@ -446,9 +465,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
 
-  // Refresh gutter decorations when diagnostics change
+  // Refresh gutter decorations & Grid View validation badges when diagnostics change
   context.subscriptions.push(
     vscode.languages.onDidChangeDiagnostics((e) => {
+      for (const uri of e.uris) {
+        gridViewProvider.pushDiagnosticsForDocument(uri);
+      }
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       if (e.uris.some((uri) => uri.toString() === editor.document.uri.toString())) {

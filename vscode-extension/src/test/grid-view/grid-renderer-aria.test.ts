@@ -50,7 +50,7 @@ suite('GridRenderer — ARIA attributes', () => {
       /<div class="g-row r-tree(?:\s[^"]*)?"[^>]*data-node-id="\/root\[1\]"[^>]*/,
     );
     assert.ok(rootRow, 'Should find root r-tree row');
-    assert.ok(rootRow![0].includes('role="treeitem"'), 'Tree element row should have role="treeitem"');
+    assert.ok(rootRow[0].includes('role="treeitem"'), 'Tree element row should have role="treeitem"');
   });
 
   test('nested tree element rows have role="treeitem"', () => {
@@ -73,7 +73,7 @@ suite('GridRenderer — ARIA attributes', () => {
       /<div class="g-row r-tree(?:\s[^"]*)?"[^>]*data-node-id="\/root\[1\]\/a\[1\]"[^>]*/,
     );
     assert.ok(aRow, 'Should find child r-tree row');
-    assert.ok(aRow![0].includes('role="treeitem"'), 'Child tree row should have role="treeitem"');
+    assert.ok(aRow[0].includes('role="treeitem"'), 'Child tree row should have role="treeitem"');
   });
 
   // ── 3. aria-level matches depth + 1 ───────────────────────────────────
@@ -86,7 +86,7 @@ suite('GridRenderer — ARIA attributes', () => {
       /<div class="g-row r-tree(?:\s[^"]*)?"[^>]*data-node-id="\/root\[1\]"[^>]*/,
     );
     assert.ok(rootRow, 'Should find root row');
-    assert.ok(rootRow![0].includes('aria-level="1"'), 'Root should have aria-level="1"');
+    assert.ok(rootRow[0].includes('aria-level="1"'), 'Root should have aria-level="1"');
   });
 
   test('depth-1 element has aria-level="2"', () => {
@@ -109,7 +109,7 @@ suite('GridRenderer — ARIA attributes', () => {
       /<div class="g-row r-tree(?:\s[^"]*)?"[^>]*data-node-id="\/root\[1\]\/child\[1\]"[^>]*/,
     );
     assert.ok(childRow, 'Should find child row');
-    assert.ok(childRow![0].includes('aria-level="2"'), 'Depth-1 element should have aria-level="2"');
+    assert.ok(childRow[0].includes('aria-level="2"'), 'Depth-1 element should have aria-level="2"');
   });
 
   test('depth-2 element has aria-level="3"', () => {
@@ -139,7 +139,7 @@ suite('GridRenderer — ARIA attributes', () => {
       /<div class="g-row r-tree(?:\s[^"]*)?"[^>]*data-node-id="\/root\[1\]\/a\[1\]\/b\[1\]"[^>]*/,
     );
     assert.ok(bRow, 'Should find depth-2 row');
-    assert.ok(bRow![0].includes('aria-level="3"'), 'Depth-2 element should have aria-level="3"');
+    assert.ok(bRow[0].includes('aria-level="3"'), 'Depth-2 element should have aria-level="3"');
   });
 
   // ── 4. aria-expanded on nodes with children ────────────────────────────
@@ -158,7 +158,7 @@ suite('GridRenderer — ARIA attributes', () => {
     );
     assert.ok(rootRow, 'Should find root row');
     assert.ok(
-      rootRow![0].includes('aria-expanded="true"'),
+      rootRow[0].includes('aria-expanded="true"'),
       'Expanded node with children should have aria-expanded="true"',
     );
   });
@@ -201,7 +201,7 @@ suite('GridRenderer — ARIA attributes', () => {
     );
     assert.ok(deepRow, 'Should find collapsed deep node row');
     assert.ok(
-      deepRow![0].includes('aria-expanded="false"'),
+      deepRow[0].includes('aria-expanded="false"'),
       'Collapsed node with children should have aria-expanded="false"',
     );
   });
@@ -215,7 +215,7 @@ suite('GridRenderer — ARIA attributes', () => {
     );
     assert.ok(rootRow, 'Should find root row');
     assert.ok(
-      !rootRow![0].includes('aria-expanded'),
+      !rootRow[0].includes('aria-expanded'),
       'Leaf node should NOT have aria-expanded attribute',
     );
   });
@@ -233,7 +233,7 @@ suite('GridRenderer — ARIA attributes', () => {
     const attrRow = html.match(/<div class="g-row r-attr(?:\s[^"]*)?"[^>]*/);
     assert.ok(attrRow, 'Should find attribute row');
     assert.ok(
-      !attrRow![0].includes('role="treeitem"'),
+      !attrRow[0].includes('role="treeitem"'),
       'Attribute row should NOT have role="treeitem"',
     );
   });

@@ -1,0 +1,241 @@
+#include "xmlvisualeditor/jsonrpc/jsonrpc_server.h"
+#include "xmlvisualeditor/jsonrpc/method_handlers.h"
+#include "xmlvisualeditor/services/grid_edit_service.h"
+#include "xmlvisualeditor/services/service_container.h"
+
+#include <nlohmann/json.hpp>
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace xve {
+
+namespace {
+
+auto RequireString(const nlohmann::json& params, const char* key) -> std::string {
+    if (!params.contains(key) || !params[key].is_string()) {
+        throw std::invalid_argument(std::string("Missing required string parameter: ") + key);
+    }
+    return params[key].get<std::string>();
+}
+
+auto OptionalString(const nlohmann::json& params, const char* key, const std::string& def = {}) -> std::string {
+    if (params.contains(key) && params[key].is_string()) {
+        return params[key].get<std::string>();
+    }
+    return def;
+}
+
+auto OptionalStringList(const nlohmann::json& params, const char* key) -> std::vector<std::string> {
+    std::vector<std::string> out;
+    if (params.contains(key) && params[key].is_array()) {
+        for (const auto& item : params[key]) {
+            if (item.is_string()) out.push_back(item.get<std::string>());
+        }
+    }
+    return out;
+}
+
+auto ResultToJson(const GridEditResult& r) -> nlohmann::json {
+    nlohmann::json out = {{"success", r.success}, {"content", r.content}};
+    if (!r.error.empty()) out["error"] = r.error;
+    return out;
+}
+
+}  // namespace
+
+void RegisterGridEditHandlers(JsonRpcServer& server) {
+    server.RegisterMethod(
+        "gridEdit.setCellValue", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->SetCellValue(
+                RequireString(params, "documentId"),
+                RequireString(params, "rowNodeId"),
+                OptionalString(params, "columnId"),
+                RequireString(params, "value")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.renameNode", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->RenameNode(
+                RequireString(params, "documentId"),
+                RequireString(params, "rowNodeId"),
+                OptionalString(params, "columnId"),
+                OptionalString(params, "oldName"),
+                RequireString(params, "newName")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.insertElement", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool insert_required = params.contains("insertRequired") && params["insertRequired"].is_boolean()
+                                             ? params["insertRequired"].get<bool>()
+                                             : true;
+            return ResultToJson(container.GetGridEditService()->InsertElement(
+                RequireString(params, "documentId"),
+                OptionalString(params, "schemaId"),
+                RequireString(params, "parentNodeId"),
+                RequireString(params, "elementName"),
+                OptionalString(params, "position", "child"),
+                insert_required));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.setAttribute", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool remove = params.contains("remove") && params["remove"].is_boolean()
+                                    ? params["remove"].get<bool>()
+                                    : false;
+            return ResultToJson(container.GetGridEditService()->SetAttribute(
+                RequireString(params, "documentId"),
+                RequireString(params, "nodeId"),
+                RequireString(params, "attrName"),
+                OptionalString(params, "value"),
+                remove));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.insertRow", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->InsertRow(
+                RequireString(params, "documentId"),
+                RequireString(params, "referenceRowNodeId"),
+                OptionalString(params, "position", "after")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.insertComment", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->InsertComment(
+                RequireString(params, "documentId"),
+                RequireString(params, "targetRowNodeId"),
+                OptionalString(params, "targetColumnId"),
+                OptionalString(params, "text", "comment")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.deleteNodes", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            GridDeleteTarget target;
+            target.row_node_ids = OptionalStringList(params, "rowNodeIds");
+            target.column_ids = OptionalStringList(params, "columnIds");
+            if (params.contains("cellRange") && params["cellRange"].is_object()) {
+                target.cell_range_rows = OptionalStringList(params["cellRange"], "rowNodeIds");
+                target.cell_range_cols = OptionalStringList(params["cellRange"], "columnIds");
+            }
+            return ResultToJson(container.GetGridEditService()->DeleteNodes(
+                RequireString(params, "documentId"), target));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.pasteXml", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->PasteXml(
+                RequireString(params, "documentId"),
+                RequireString(params, "xmlText"),
+                OptionalString(params, "targetRowNodeId"),
+                OptionalString(params, "targetColumnId"),
+                OptionalString(params, "position", "before")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.pasteTsv", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            return ResultToJson(container.GetGridEditService()->PasteTsv(
+                RequireString(params, "documentId"),
+                RequireString(params, "tsvText"),
+                OptionalString(params, "tableParentId"),
+                RequireString(params, "anchorRowNodeId"),
+                OptionalString(params, "anchorColumnId"),
+                OptionalStringList(params, "columnOrder")));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.pasteColumns", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            std::vector<GridColumnPayload> cols;
+            if (params.contains("columns") && params["columns"].is_array()) {
+                for (const auto& item : params["columns"]) {
+                    if (!item.is_object()) continue;
+                    GridColumnPayload p;
+                    p.name = OptionalString(item, "name");
+                    p.is_attr = item.contains("isAttr") && item["isAttr"].is_boolean() && item["isAttr"].get<bool>();
+                    p.values = OptionalStringList(item, "values");
+                    cols.push_back(std::move(p));
+                }
+            }
+            return ResultToJson(container.GetGridEditService()->PasteColumns(
+                RequireString(params, "documentId"),
+                RequireString(params, "tableParentId"),
+                RequireString(params, "targetColumnId"),
+                OptionalString(params, "position", "before"),
+                cols));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.moveNodes", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool copy_mode = params.contains("copyMode") && params["copyMode"].is_boolean() &&
+                                   params["copyMode"].get<bool>();
+            return ResultToJson(container.GetGridEditService()->MoveNodes(
+                RequireString(params, "documentId"),
+                OptionalStringList(params, "sourceNodeIds"),
+                RequireString(params, "targetNodeId"),
+                OptionalString(params, "position", "before"),
+                copy_mode));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.moveColumns", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool copy_mode = params.contains("copyMode") && params["copyMode"].is_boolean() &&
+                                   params["copyMode"].get<bool>();
+            return ResultToJson(container.GetGridEditService()->MoveColumns(
+                RequireString(params, "documentId"),
+                RequireString(params, "tableParentId"),
+                OptionalStringList(params, "sourceColumnIds"),
+                RequireString(params, "targetColumnId"),
+                OptionalString(params, "position", "before"),
+                copy_mode));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.moveCellBlock", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool copy_mode = params.contains("copyMode") && params["copyMode"].is_boolean() &&
+                                   params["copyMode"].get<bool>();
+            return ResultToJson(container.GetGridEditService()->MoveCellBlock(
+                RequireString(params, "documentId"),
+                OptionalString(params, "tableParentId"),
+                OptionalStringList(params, "srcRowIds"),
+                OptionalStringList(params, "srcColIds"),
+                RequireString(params, "dstRowId"),
+                RequireString(params, "dstColId"),
+                OptionalStringList(params, "columnOrder"),
+                copy_mode));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.sortTableColumn", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const std::string dir = OptionalString(params, "direction", "asc");
+            return ResultToJson(container.GetGridEditService()->SortTableColumn(
+                RequireString(params, "documentId"),
+                RequireString(params, "tableParentId"),
+                RequireString(params, "columnId"),
+                dir != "desc"));
+        });
+
+    server.RegisterMethod(
+        "gridEdit.getCellSchemaHints", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const auto hints = container.GetGridEditService()->GetCellSchemaHints(
+                RequireString(params, "schemaId"),
+                OptionalStringList(params, "elementPath"),
+                OptionalString(params, "attrName"));
+            return {{"typeName", hints.type_name},
+                    {"enumValues", hints.enum_values},
+                    {"isBoolean", hints.is_boolean},
+                    {"defaultValue", hints.default_value}};
+        });
+
+    server.RegisterMethod(
+        "gridEdit.getRenameSchemaHints", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool is_attr = params.contains("isAttr") && params["isAttr"].is_boolean() &&
+                                 params["isAttr"].get<bool>();
+            const auto suggestions = container.GetGridEditService()->GetRenameSchemaHints(
+                RequireString(params, "schemaId"),
+                OptionalStringList(params, "parentPath"),
+                is_attr);
+            return {{"suggestions", suggestions}};
+        });
+}
+
+}  // namespace xve

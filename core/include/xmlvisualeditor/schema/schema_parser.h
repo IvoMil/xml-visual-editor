@@ -65,6 +65,18 @@ public:
     /// Returns the schema's targetNamespace (empty string if none declared).
     auto GetTargetNamespace() const -> std::string;
 
+    /// Returns the namespace prefix bound to targetNamespace on the root schema element (e.g. "fews").
+    auto GetDefaultPrefix() const -> std::string;
+
+    /// Returns all loaded XSD file paths (root schema first, followed by included/imported files).
+    auto GetLoadedFiles() const -> std::vector<std::string>;
+
+    /// Returns names of all global xs:complexType definitions across root + included/imported files.
+    auto GetGlobalComplexTypes() const -> std::vector<std::string>;
+
+    /// Returns names of all global xs:simpleType definitions across root + included/imported files.
+    auto GetGlobalSimpleTypes() const -> std::vector<std::string>;
+
     /// Resolve element type by walking a path from a root element through content models.
     /// Returns the type_name of the final element in the path, or empty string if not found.
     auto ResolveElementTypeByPath(const std::vector<std::string>& element_path) const -> std::string;
@@ -76,8 +88,23 @@ public:
 private:
     SchemaParser() = default;
 
+    struct LoadedSchemaDoc {
+        std::string file_path;
+        std::string content;
+        std::vector<size_t> line_starts;
+        std::unique_ptr<pugi::xml_document> doc;
+        std::string xsd_prefix;
+    };
+
     // Schema traversal
     void ParseSchema(pugi::xml_node schema_node);
+    void IndexSchemaFileRecursive(pugi::xml_node schema_node,
+                                  const std::filesystem::path& current_dir,
+                                  const std::string& xsd_prefix,
+                                  std::unordered_set<std::string>& visited_files);
+    void RegisterLoadedDoc(std::unique_ptr<LoadedSchemaDoc> loaded);
+    auto ResolveSourceLocation(pugi::xml_node node) const -> std::pair<std::string, int>;
+    auto XsdNameFor(pugi::xml_node node, std::string_view local_name) const -> std::string;
     void EnsureTypeProcessed(const std::string& type_name);
     void EnsureElementProcessed(const std::string& element_name);
 
@@ -107,19 +134,23 @@ private:
 
     // Cached / indexed state (mutable for on-demand lazy resolution from const query methods)
     std::string target_namespace_;
+    std::string default_prefix_;
     std::string xsd_prefix_ = "xs";
-    std::unordered_map<std::string, pugi::xml_node> type_nodes_;     // name -> XSD node (for on-demand processing)
-    std::unordered_map<std::string, pugi::xml_node> element_nodes_;  // name -> XSD node
-    std::unordered_map<std::string, pugi::xml_node> group_nodes_;    // xs:group name -> XSD node
+    std::unordered_map<std::string, pugi::xml_node> type_nodes_;            // name -> XSD node
+    std::unordered_map<std::string, pugi::xml_node> element_nodes_;         // name -> XSD node
+    std::unordered_map<std::string, pugi::xml_node> group_nodes_;           // xs:group name -> XSD node
+    std::unordered_map<std::string, pugi::xml_node> attribute_group_nodes_; // xs:attributeGroup name -> XSD node
+    std::vector<std::string> global_complex_types_;
+    std::vector<std::string> global_simple_types_;
     mutable std::unordered_map<std::string, ElementInfo> element_cache_;
     mutable std::unordered_map<std::string, TypeInfo> type_cache_;
     mutable std::unordered_map<std::string, ContentModelInfo> content_model_cache_;
     mutable std::unordered_map<std::string, std::unordered_map<std::string, AttributeInfo>> attribute_cache_;
     std::vector<std::string> root_elements_;
     mutable std::unordered_set<std::string> processing_types_;        // circular reference guard
-    std::unique_ptr<pugi::xml_document> doc_;                         // keeps parsed XSD tree alive
-    std::filesystem::path base_dir_;                                  // base directory for resolving xs:include paths
-    std::vector<std::unique_ptr<pugi::xml_document>> included_docs_;  // keeps included XSD docs alive
+    std::filesystem::path base_dir_;                                  // base directory for resolving includes/imports
+    std::vector<std::unique_ptr<LoadedSchemaDoc>> loaded_docs_;       // owns root + included/imported XSD docs
+    std::unordered_map<const void*, const LoadedSchemaDoc*> doc_lookup_;  // pugi root ptr -> owning doc
 };
 
 }  // namespace xve

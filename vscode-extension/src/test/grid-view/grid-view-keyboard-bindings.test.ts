@@ -248,7 +248,7 @@ suite('GridMouseController — keyboard multi-select bindings', () => {
     ctrl.selectAllVisible(['R1', 'R2', 'R3', 'R4']);
     const changed = host.messages.find((m) => m.type === 'selectionChanged');
     assert.ok(changed, 'expected selectionChanged broadcast');
-    const snap = changed!.selection as GridSelectionSnapshot;
+    const snap = changed.selection as GridSelectionSnapshot;
     assert.equal(snap.nodeIds.length, 4);
     assert.ok(snap.activeCursor !== null);
   });

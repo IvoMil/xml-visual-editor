@@ -1,6 +1,9 @@
 #include "xmlvisualeditor/schema/schema_parser.h"
 
+#include <algorithm>
 #include <charconv>
+#include <fstream>
+#include <iterator>
 
 namespace xve {
 
@@ -18,6 +21,47 @@ int ParseOccurs(pugi::xml_attribute attr, int default_val) {
     int result = default_val;
     std::from_chars(value.data(), value.data() + value.size(), result);
     return result;
+}
+
+auto ComputeLineStarts(const std::string& text) -> std::vector<size_t> {
+    std::vector<size_t> starts;
+    starts.push_back(0);
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\n') {
+            starts.push_back(i + 1);
+        }
+    }
+    return starts;
+}
+
+auto FindTargetNamespacePrefix(pugi::xml_node schema_node, std::string_view target_ns) -> std::string {
+    if (target_ns.empty())
+        return {};
+    for (auto attr : schema_node.attributes()) {
+        std::string_view attr_name = attr.name();
+        if (attr_name.starts_with("xmlns:") && std::string_view(attr.value()) == target_ns) {
+            return std::string(attr_name.substr(6));
+        }
+    }
+    return {};
+}
+
+auto MakePrefixedName(std::string_view prefix, std::string_view local) -> std::string {
+    if (prefix.empty())
+        return std::string(local);
+    std::string result;
+    result.reserve(prefix.size() + 1 + local.size());
+    result += prefix;
+    result += ':';
+    result += local;
+    return result;
+}
+
+auto ReadFileBytes(const std::filesystem::path& path) -> std::optional<std::string> {
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs)
+        return std::nullopt;
+    return std::string((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
 }
 
 }  // namespace
@@ -41,15 +85,36 @@ auto SchemaParser::FindXsdPrefix(pugi::xml_node schema_node) -> std::string {
 }
 
 auto SchemaParser::XsdName(std::string_view local_name) const -> std::string {
-    if (xsd_prefix_.empty()) {
-        return std::string(local_name);
+    return MakePrefixedName(xsd_prefix_, local_name);
+}
+
+auto SchemaParser::XsdNameFor(pugi::xml_node node, std::string_view local_name) const -> std::string {
+    auto root = node.root();
+    if (auto it = doc_lookup_.find(root.internal_object()); it != doc_lookup_.end()) {
+        return MakePrefixedName(it->second->xsd_prefix, local_name);
     }
-    std::string result;
-    result.reserve(xsd_prefix_.size() + 1 + local_name.size());
-    result += xsd_prefix_;
-    result += ':';
-    result += local_name;
-    return result;
+    return MakePrefixedName(xsd_prefix_, local_name);
+}
+
+auto SchemaParser::ResolveSourceLocation(pugi::xml_node node) const -> std::pair<std::string, int> {
+    auto root = node.root();
+    auto it = doc_lookup_.find(root.internal_object());
+    if (it == doc_lookup_.end())
+        return {{}, 0};
+    const auto* loaded = it->second;
+    ptrdiff_t offset = node.offset_debug();
+    if (offset < 0 || loaded->line_starts.empty())
+        return {loaded->file_path, 0};
+    auto pos = std::upper_bound(loaded->line_starts.begin(), loaded->line_starts.end(), static_cast<size_t>(offset));
+    int line = static_cast<int>(std::distance(loaded->line_starts.begin(), pos));
+    return {loaded->file_path, std::max(1, line)};
+}
+
+void SchemaParser::RegisterLoadedDoc(std::unique_ptr<LoadedSchemaDoc> loaded) {
+    const void* key = loaded->doc->internal_object();
+    const LoadedSchemaDoc* raw = loaded.get();
+    loaded_docs_.push_back(std::move(loaded));
+    doc_lookup_[key] = raw;
 }
 
 auto SchemaParser::StripPrefix(std::string_view qualified_name) const -> std::string {
@@ -63,20 +128,20 @@ auto SchemaParser::StripPrefix(std::string_view qualified_name) const -> std::st
 }
 
 auto SchemaParser::ExtractDocumentation(pugi::xml_node node) const -> std::string {
-    auto annotation = node.child(XsdName("annotation").c_str());
+    auto annotation = node.child(XsdNameFor(node, "annotation").c_str());
     if (!annotation)
         return {};
-    auto documentation = annotation.child(XsdName("documentation").c_str());
+    auto documentation = annotation.child(XsdNameFor(node, "documentation").c_str());
     if (!documentation)
         return {};
     return documentation.text().as_string();
 }
 
 auto SchemaParser::ExtractAppinfo(pugi::xml_node node) const -> std::string {
-    auto annotation = node.child(XsdName("annotation").c_str());
+    auto annotation = node.child(XsdNameFor(node, "annotation").c_str());
     if (!annotation)
         return {};
-    auto appinfo = annotation.child(XsdName("appinfo").c_str());
+    auto appinfo = annotation.child(XsdNameFor(node, "appinfo").c_str());
     if (!appinfo)
         return {};
     return appinfo.text().as_string();
@@ -88,107 +153,150 @@ auto SchemaParser::ExtractAppinfo(pugi::xml_node node) const -> std::string {
 
 auto SchemaParser::ParseString(std::string_view xsd_content) -> std::expected<SchemaParser, std::string> {
     SchemaParser parser;
-    parser.doc_ = std::make_unique<pugi::xml_document>();
-    auto result = parser.doc_->load_buffer(xsd_content.data(), xsd_content.size());
+    auto loaded = std::make_unique<LoadedSchemaDoc>();
+    loaded->content.assign(xsd_content);
+    loaded->line_starts = ComputeLineStarts(loaded->content);
+    loaded->doc = std::make_unique<pugi::xml_document>();
+    auto result = loaded->doc->load_buffer(loaded->content.data(), loaded->content.size());
     if (!result) {
         return std::unexpected(std::string("Failed to parse XSD: ") + result.description());
     }
-    auto schema_node = parser.doc_->first_child();
+    auto schema_node = loaded->doc->first_child();
     if (!schema_node) {
         return std::unexpected(std::string("XSD document has no root element"));
     }
-    parser.xsd_prefix_ = FindXsdPrefix(schema_node);
+    loaded->xsd_prefix = FindXsdPrefix(schema_node);
+    parser.xsd_prefix_ = loaded->xsd_prefix;
     parser.target_namespace_ = schema_node.attribute("targetNamespace").as_string();
+    parser.default_prefix_ = FindTargetNamespacePrefix(schema_node, parser.target_namespace_);
+    parser.RegisterLoadedDoc(std::move(loaded));
     parser.ParseSchema(schema_node);
     return parser;
 }
 
 auto SchemaParser::ParseFile(const std::filesystem::path& path) -> std::expected<SchemaParser, std::string> {
     SchemaParser parser;
-    parser.doc_ = std::make_unique<pugi::xml_document>();
-    auto result = parser.doc_->load_file(path.string().c_str());
+    auto content = ReadFileBytes(path);
+    if (!content.has_value()) {
+        return std::unexpected(std::string("Failed to load XSD file '") + path.string() + "': file not found");
+    }
+    auto loaded = std::make_unique<LoadedSchemaDoc>();
+    loaded->file_path = path.string();
+    loaded->content = std::move(*content);
+    loaded->line_starts = ComputeLineStarts(loaded->content);
+    loaded->doc = std::make_unique<pugi::xml_document>();
+    auto result = loaded->doc->load_buffer(loaded->content.data(), loaded->content.size());
     if (!result) {
         return std::unexpected(std::string("Failed to load XSD file '") + path.string() + "': " + result.description());
     }
-    auto schema_node = parser.doc_->first_child();
+    auto schema_node = loaded->doc->first_child();
     if (!schema_node) {
         return std::unexpected(std::string("XSD document has no root element"));
     }
-    parser.xsd_prefix_ = FindXsdPrefix(schema_node);
+    loaded->xsd_prefix = FindXsdPrefix(schema_node);
+    parser.xsd_prefix_ = loaded->xsd_prefix;
     parser.target_namespace_ = schema_node.attribute("targetNamespace").as_string();
+    parser.default_prefix_ = FindTargetNamespacePrefix(schema_node, parser.target_namespace_);
     parser.base_dir_ = path.parent_path();
+    parser.RegisterLoadedDoc(std::move(loaded));
     parser.ParseSchema(schema_node);
     return parser;
 }
 
 // ============================================================================
-// Schema traversal
+// Schema traversal (recursive xs:include & xs:import with cycle protection)
 // ============================================================================
 
-void SchemaParser::ParseSchema(pugi::xml_node schema_node) {
-    // Stage 1: Process xs:include directives — merge definitions from included schemas.
-    if (!base_dir_.empty()) {
+void SchemaParser::IndexSchemaFileRecursive(pugi::xml_node schema_node,
+                                            const std::filesystem::path& current_dir,
+                                            const std::string& xsd_prefix,
+                                            std::unordered_set<std::string>& visited_files) {
+    // Stage 1: Recursively load xs:include and xs:import referenced schemas first.
+    if (!current_dir.empty()) {
+        const std::string include_tag = MakePrefixedName(xsd_prefix, "include");
+        const std::string import_tag = MakePrefixedName(xsd_prefix, "import");
         for (auto child : schema_node.children()) {
             std::string_view child_name = child.name();
-            if (child_name != XsdName("include"))
+            if (child_name != include_tag && child_name != import_tag)
                 continue;
             std::string schema_location = child.attribute("schemaLocation").as_string();
-            if (schema_location.empty())
+            if (schema_location.empty() || schema_location.starts_with("http://") ||
+                schema_location.starts_with("https://")) {
                 continue;
-            auto include_path = base_dir_ / schema_location;
-            auto inc_doc = std::make_unique<pugi::xml_document>();
-            auto load_result = inc_doc->load_file(include_path.string().c_str());
-            if (!load_result)
+            }
+            auto include_path = (current_dir / schema_location).lexically_normal();
+            std::error_code ec;
+            auto canonical = std::filesystem::weakly_canonical(include_path, ec);
+            std::string visit_key = ec ? include_path.string() : canonical.string();
+            if (visited_files.contains(visit_key))
                 continue;
-            auto inc_schema = inc_doc->first_child();
+            visited_files.insert(visit_key);
+
+            auto bytes = ReadFileBytes(include_path);
+            if (!bytes.has_value())
+                continue;
+            auto inc_loaded = std::make_unique<LoadedSchemaDoc>();
+            inc_loaded->file_path = include_path.string();
+            inc_loaded->content = std::move(*bytes);
+            inc_loaded->line_starts = ComputeLineStarts(inc_loaded->content);
+            inc_loaded->doc = std::make_unique<pugi::xml_document>();
+            if (!inc_loaded->doc->load_buffer(inc_loaded->content.data(), inc_loaded->content.size()))
+                continue;
+            auto inc_schema = inc_loaded->doc->first_child();
             if (!inc_schema)
                 continue;
-            std::string inc_prefix = FindXsdPrefix(inc_schema);
-            auto inc_xsd_name = [&inc_prefix](std::string_view local) -> std::string {
-                if (inc_prefix.empty())
-                    return std::string(local);
-                std::string r;
-                r.reserve(inc_prefix.size() + 1 + local.size());
-                r += inc_prefix;
-                r += ':';
-                r += local;
-                return r;
-            };
-            for (auto inc_child : inc_schema.children()) {
-                std::string name = inc_child.attribute("name").as_string();
-                if (name.empty())
-                    continue;
-                std::string_view inc_child_name = inc_child.name();
-                if (inc_child_name == inc_xsd_name("complexType") || inc_child_name == inc_xsd_name("simpleType")) {
-                    type_nodes_[name] = inc_child;
-                } else if (inc_child_name == inc_xsd_name("element")) {
-                    element_nodes_[name] = inc_child;
-                    root_elements_.push_back(name);
-                } else if (inc_child_name == inc_xsd_name("group")) {
-                    group_nodes_[name] = inc_child;
-                }
-            }
-            included_docs_.push_back(std::move(inc_doc));
+            inc_loaded->xsd_prefix = FindXsdPrefix(inc_schema);
+            std::string inc_prefix = inc_loaded->xsd_prefix;
+            RegisterLoadedDoc(std::move(inc_loaded));
+            IndexSchemaFileRecursive(inc_schema, include_path.parent_path(), inc_prefix, visited_files);
         }
     }
 
-    // Stage 2: Index all named types and global elements by name (no processing yet).
+    // Stage 2: Index global symbols in this schema document.
+    const std::string ct_tag = MakePrefixedName(xsd_prefix, "complexType");
+    const std::string st_tag = MakePrefixedName(xsd_prefix, "simpleType");
+    const std::string el_tag = MakePrefixedName(xsd_prefix, "element");
+    const std::string grp_tag = MakePrefixedName(xsd_prefix, "group");
+    const std::string agrp_tag = MakePrefixedName(xsd_prefix, "attributeGroup");
+
     for (auto child : schema_node.children()) {
         std::string name = child.attribute("name").as_string();
         if (name.empty())
             continue;
         std::string_view child_name = child.name();
-        if (child_name == XsdName("complexType") || child_name == XsdName("simpleType")) {
+        if (child_name == ct_tag) {
+            if (!type_nodes_.contains(name)) {
+                global_complex_types_.push_back(name);
+            }
             type_nodes_[name] = child;
-        } else if (child_name == XsdName("element")) {
+        } else if (child_name == st_tag) {
+            if (!type_nodes_.contains(name)) {
+                global_simple_types_.push_back(name);
+            }
+            type_nodes_[name] = child;
+        } else if (child_name == el_tag) {
+            if (!element_nodes_.contains(name)) {
+                root_elements_.push_back(name);
+            }
             element_nodes_[name] = child;
-            root_elements_.push_back(name);
-        } else if (child_name == XsdName("group")) {
+        } else if (child_name == grp_tag) {
             group_nodes_[name] = child;
+        } else if (child_name == agrp_tag) {
+            attribute_group_nodes_[name] = child;
         }
     }
+}
 
-    // Stage 3: Process all global elements (types are resolved on demand).
+void SchemaParser::ParseSchema(pugi::xml_node schema_node) {
+    std::unordered_set<std::string> visited;
+    if (!loaded_docs_.empty() && !loaded_docs_[0]->file_path.empty()) {
+        std::error_code ec;
+        auto canonical = std::filesystem::weakly_canonical(loaded_docs_[0]->file_path, ec);
+        visited.insert(ec ? loaded_docs_[0]->file_path : canonical.string());
+    }
+    IndexSchemaFileRecursive(schema_node, base_dir_, xsd_prefix_, visited);
+
+    // Process all global elements (referenced types are resolved on demand).
     for (const auto& name : root_elements_) {
         EnsureElementProcessed(name);
     }
@@ -201,7 +309,7 @@ void SchemaParser::EnsureTypeProcessed(const std::string& type_name) {
     if (it == type_nodes_.end())
         return;
     auto node = it->second;
-    if (std::string_view(node.name()) == XsdName("complexType")) {
+    if (std::string_view(node.name()) == XsdNameFor(node, "complexType")) {
         ProcessComplexType(node, type_name);
     } else {
         ProcessSimpleType(node, type_name);
@@ -224,6 +332,9 @@ void SchemaParser::EnsureElementProcessed(const std::string& element_name) {
 
 auto SchemaParser::ProcessElement(pugi::xml_node elem_node) -> ElementInfo {
     ElementInfo info;
+    auto [src_file, src_line] = ResolveSourceLocation(elem_node);
+    info.source_file = src_file;
+    info.source_line = src_line;
 
     // Handle ref attribute (e.g. <xs:element ref="otherElement"/>).
     auto ref_attr = elem_node.attribute("ref");
@@ -259,7 +370,7 @@ auto SchemaParser::ProcessElement(pugi::xml_node elem_node) -> ElementInfo {
     }
 
     // Inline complex type definition.
-    auto inline_ct = elem_node.child(XsdName("complexType").c_str());
+    auto inline_ct = elem_node.child(XsdNameFor(elem_node, "complexType").c_str());
     if (inline_ct) {
         ProcessComplexType(inline_ct, info.name);
         if (info.type_name.empty())
@@ -267,7 +378,7 @@ auto SchemaParser::ProcessElement(pugi::xml_node elem_node) -> ElementInfo {
     }
 
     // Inline simple type definition.
-    auto inline_st = elem_node.child(XsdName("simpleType").c_str());
+    auto inline_st = elem_node.child(XsdNameFor(elem_node, "simpleType").c_str());
     if (inline_st) {
         ProcessSimpleType(inline_st, info.name);
         if (info.type_name.empty())

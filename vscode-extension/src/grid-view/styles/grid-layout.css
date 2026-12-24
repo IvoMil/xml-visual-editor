@@ -1,30 +1,30 @@
-/* === Body === */
-body {
+/* Canonical Grid View layout & styling (bundled into dist/webviews/grid-view.css). */
+html, body {
+  height: 100%;
   padding: 0;
   margin: 0;
+  overflow: hidden;
   background: var(--grid-bg);
   color: var(--grid-fg);
   font-family: var(--grid-font-family);
   font-size: var(--grid-font-size);
 }
 
-/* === Grid Root — single CSS Grid container === */
-/* grid-template-columns is set inline by the renderer based on document depth */
 .grid-root {
   display: grid;
   row-gap: 0;
   column-gap: 0;
   align-content: start;
+  background-color: var(--grid-bg);
   --indent: 20px;
-  padding: 4px 8px;
+  padding: 0;
+  margin: 4px 6px;
+  border-bottom: 1px solid var(--grid-border);
+  border-right: 1px solid var(--grid-border);
   user-select: none;
-  border: 1px solid var(--grid-border);
-  /* Allow root to grow beyond viewport so wide table regions trigger horizontal
-     scrolling on the body, instead of collapsing their columns. */
   min-width: min-content;
 }
 
-/* === Empty state === */
 .grid-empty {
   display: flex;
   align-items: center;
@@ -33,126 +33,258 @@ body {
   opacity: 0.6;
 }
 
-/* === Row wrapper — display:contents so children become grid items === */
 .g-row {
   display: contents;
 }
 
-/* === Cell placement in global grid (grid-column set inline by renderer) === */
-.g-row > .c-name {
-  padding-left: calc(var(--depth, 0) * var(--indent) + 4px);
-  padding-right: 4px;
-  padding-top: 2px;
+/* XMLSpy-style slim vertical rail bars in expanded ancestor gutters */
+.g-indent {
+  background-color: var(--grid-bg);
+  min-width: var(--indent);
+}
+
+.g-indent[data-ancestor-expanded="1"] {
+  background-color: var(--grid-bg);
+  border-left: 1px solid var(--grid-border);
+  box-sizing: border-box;
+  background-image: linear-gradient(
+    to right,
+    transparent 0,
+    transparent 4px,
+    var(--grid-border) 4px,
+    var(--grid-border) 5px,
+    var(--grid-header-bg) 5px,
+    var(--grid-header-bg) 13px,
+    var(--grid-border) 13px,
+    var(--grid-border) 14px,
+    transparent 14px,
+    transparent 100%
+  );
+}
+
+.g-row > .g-indent:first-child[data-ancestor-expanded="1"] {
+  border-left: none;
+}
+
+/* Crisp raster borders on leaf key/value rows and table cells,
+   clean borderless headers on expanded container rows (XMLSpy style) */
+.g-row.r-attr > .c-name,
+.g-row.r-elem > .c-name,
+.g-row.r-text > .c-name,
+.g-row.r-tree:not([aria-expanded="true"]) > .c-name {
+  border-top: 1px solid var(--grid-border);
+  border-left: 1px solid var(--grid-border);
+  border-right: 1px solid var(--grid-border);
+  border-bottom: 1px solid var(--grid-border);
+  margin-top: -1px;
+}
+
+.g-row.r-attr > .c-value,
+.g-row.r-elem > .c-value,
+.g-row.r-text > .c-value,
+.g-row.r-tree:not([aria-expanded="true"]) > .c-value {
+  border-top: 1px solid var(--grid-border);
+  border-right: 1px solid var(--grid-border);
+  border-bottom: 1px solid var(--grid-border);
+  margin-top: -1px;
+}
+
+.g-row.r-tree[aria-expanded="true"] > .c-name,
+.g-row.r-tregion-label > .c-name {
+  background-color: var(--grid-bg);
+  border: none;
+  padding-top: 3px;
   padding-bottom: 2px;
+}
+
+.g-row.r-tree[aria-expanded="true"]:not(.d-0) > .c-name,
+.g-row.r-tregion-label > .c-name {
+  border-top: 1px solid var(--grid-border);
+  border-left: 1px solid var(--grid-border);
+  border-right: 1px solid var(--grid-border);
+  margin-top: -1px;
+}
+
+.t-cell,
+.t-rowid {
+  border-bottom: 1px solid var(--grid-border);
+}
+
+.g-row > .c-name {
+  background-color: var(--grid-structural-bg);
+  padding: 2px 4px 2px 3px;
   display: flex;
   align-items: center;
   white-space: nowrap;
   cursor: default;
-  border-bottom: 1px solid var(--grid-border);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .g-row > .c-value {
+  background-color: var(--grid-structural-bg);
   padding: 2px 8px;
   white-space: nowrap;
   cursor: default;
-  border-bottom: 1px solid var(--grid-border);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* === Hover and selection (child selectors — display:contents has no box) === */
-.g-row:hover > * {
+.g-row > .c-value.g-editable {
+  background-color: var(--grid-bg);
+}
+
+.g-row > .c-name:has(.expand-toggle) {
+  cursor: pointer;
+}
+
+.g-row > .c-name:has(.expand-toggle):hover {
+  background-color: var(--grid-structural-hover-bg);
+}
+
+.g-row:hover > .c-name,
+.g-row:hover > .c-value,
+.g-row:hover > .c-value.g-editable,
+.g-row:hover > .t-cell,
+.g-row:hover > .t-cell.g-editable,
+.g-row:hover > .t-rowid,
+.g-row:hover > .c-comment,
+.g-row:hover > .c-comment-icon,
+.g-row:hover > .c-comment-text {
   background-color: var(--grid-hover-bg);
 }
-.g-row.selected > * {
-  background-color: var(--grid-selection-bg);
+
+.g-row.selected > .c-name,
+.g-row.selected:hover > .c-name,
+.g-row.r-tree.selected > .c-name,
+.g-row.r-tree.selected:hover > .c-name,
+.g-row.r-tregion-label.selected > .c-name,
+.g-row.r-tregion-label.selected:hover > .c-name,
+.g-row.selected > .c-value,
+.g-row.selected > .c-value.g-editable,
+.g-row.selected > .t-cell,
+.g-row.selected > .t-cell.g-editable,
+.g-row.selected > .t-rowid,
+.g-row.r-comment.selected > .c-comment,
+.g-row.r-comment.selected > .c-comment-icon,
+.g-row.r-comment.selected > .c-comment-text {
+  background-color: var(--grid-selection-bg) !important;
+  color: var(--grid-selection-fg) !important;
+}
+
+.g-row.selected > .c-name .node-name,
+.g-row.selected > .c-name .child-count,
+.g-row.selected > .c-name .sibling-index,
+.g-row.selected > .c-name .expand-toggle {
   color: var(--grid-selection-fg);
 }
 
-/* === Depth class fallbacks (d-0..d-30) ===
-   CSP-safe alternative to inline `style="--depth: N"`. If the webview CSP blocks
-   element-level inline style attributes (when 'unsafe-inline' is absent from style-src),
-   these class-based rules still apply the correct depth via the --depth custom property. */
-.g-row.d-0 { --depth: 0; }
-.g-row.d-1 { --depth: 1; }
-.g-row.d-2 { --depth: 2; }
-.g-row.d-3 { --depth: 3; }
-.g-row.d-4 { --depth: 4; }
-.g-row.d-5 { --depth: 5; }
-.g-row.d-6 { --depth: 6; }
-.g-row.d-7 { --depth: 7; }
-.g-row.d-8 { --depth: 8; }
-.g-row.d-9 { --depth: 9; }
-.g-row.d-10 { --depth: 10; }
-.g-row.d-11 { --depth: 11; }
-.g-row.d-12 { --depth: 12; }
-.g-row.d-13 { --depth: 13; }
-.g-row.d-14 { --depth: 14; }
-.g-row.d-15 { --depth: 15; }
-.g-row.d-16 { --depth: 16; }
-.g-row.d-17 { --depth: 17; }
-.g-row.d-18 { --depth: 18; }
-.g-row.d-19 { --depth: 19; }
-.g-row.d-20 { --depth: 20; }
-.g-row.d-21 { --depth: 21; }
-.g-row.d-22 { --depth: 22; }
-.g-row.d-23 { --depth: 23; }
-.g-row.d-24 { --depth: 24; }
-.g-row.d-25 { --depth: 25; }
-.g-row.d-26 { --depth: 26; }
-.g-row.d-27 { --depth: 27; }
-.g-row.d-28 { --depth: 28; }
-.g-row.d-29 { --depth: 29; }
-.g-row.d-30 { --depth: 30; }
-
-/* === Row type variants === */
-.g-row.r-attr > .c-value {
-  opacity: 0.7;
+.g-row.selected > .g-indent {
+  background-color: var(--grid-bg);
+  color: inherit;
 }
+
+.g-row.r-attr > .c-value {
+  opacity: 0.85;
+}
+
 .g-row.r-elem > .c-value,
 .g-row.r-tree > .c-value {
-  opacity: 0.8;
+  opacity: 0.9;
 }
+
 .g-row.r-tregion-label > .c-name {
   font-weight: 600;
 }
 
-/* === Indent guide lines (vertical depth indicators) === */
-.g-row > .c-name {
-  background-image:
-    repeating-linear-gradient(
-      to right,
-      transparent 0,
-      transparent calc(var(--indent) - 1px),
-      var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, 0.3)) calc(var(--indent) - 1px),
-      var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, 0.3)) var(--indent)
-    );
-  background-size: calc(var(--depth, 0) * var(--indent)) 100%;
-  background-repeat: no-repeat;
-  background-position: left top;
+.g-row.r-text > .c-name {
+  opacity: 0.8;
 }
 
-/* === Expand/collapse toggle === */
+.g-row.r-comment > .c-comment {
+  background-color: var(--grid-structural-bg);
+  border-top: 1px solid var(--grid-border);
+  border-left: 1px solid var(--grid-border);
+  border-bottom: 1px solid var(--grid-border);
+  margin-top: -1px;
+  display: flex;
+  align-items: center;
+  padding: 2px 8px 2px 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-charts-green, #388a34);
+  font-style: italic;
+}
+
+.g-row.r-comment .comment-icon {
+  opacity: 0.85;
+  width: auto;
+  margin-right: 6px;
+  color: var(--vscode-charts-green, #388a34);
+}
+
+.comment-col-header {
+  color: var(--vscode-charts-green, #388a34);
+}
+
+.t-cell-comment {
+  color: var(--vscode-charts-green, #388a34);
+}
+
 .expand-toggle {
   display: inline-flex;
-  width: 16px;
-  height: 16px;
+  width: 10px;
+  height: 13px;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  margin: 0 5px 0 1px;
+  font-size: 8px;
+  line-height: 11px;
+  border: 1px solid var(--grid-border);
+  background-color: var(--grid-header-bg);
+  border-radius: 1px;
+}
+
+.expand-toggle.cell-toggle {
+  width: 13px;
+  height: 14px;
+  border: none;
+  background-color: transparent;
+  margin: 0 2px 0 0;
+  font-size: 10px;
 }
 
 .expand-spacer {
   display: inline-block;
-  width: 16px;
-  height: 16px;
+  width: 18px;
   flex-shrink: 0;
 }
 
-/* === Node icons === */
+.mixed-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.85;
+}
+
+.mixed-summary .ms-attr {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.mixed-summary .ms-attr-name {
+  font-style: italic;
+  color: var(--grid-attribute-icon-color);
+}
+
+.mixed-summary .ms-attr-value {
+  opacity: 0.8;
+}
+
 .node-icon {
   display: inline-flex;
   width: 16px;
@@ -165,108 +297,538 @@ body {
   border-radius: 2px;
   flex-shrink: 0;
 }
+
 .element-icon {
   color: var(--grid-element-icon-color);
 }
+
 .attribute-icon {
   color: var(--grid-attribute-icon-color);
 }
 
-/* === Text styles === */
+.text-icon {
+  color: var(--grid-fg);
+  opacity: 0.7;
+  font-style: italic;
+  width: auto;
+  min-width: 20px;
+  padding: 0 2px;
+}
+
 .node-name {
   margin-right: 8px;
   font-weight: 500;
 }
+
 .attr-name {
   font-style: italic;
 }
+
 .node-value {
-  opacity: 0.8;
+  opacity: 0.85;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sibling-index {
-  opacity: 0.5;
-  font-size: 0.85em;
-}
+
+.sibling-index,
 .child-count {
   opacity: 0.5;
   font-size: 0.85em;
 }
 
-/* === Table cells in global grid ===
-   Table rows are .g-row.r-trow elements with display:contents.
-   Table cells use explicit grid-column placement set inline by the renderer.
-   Filler cells draw indent guides. */
 .t-cell {
+  background-color: var(--grid-structural-bg);
   padding: 2px 8px;
-  border-right: 1px solid var(--grid-border);
-  border-bottom: 1px solid var(--grid-border);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.t-filler {
-  border-right: none;
-  padding: 0;
-  /* Draw indent guides in the filler cell so the table region visually reflects its depth. */
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(var(--indent) - 1px),
-    var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, 0.3)) calc(var(--indent) - 1px),
-    var(--vscode-tree-indentGuidesStroke, rgba(128, 128, 128, 0.3)) var(--indent)
-  );
-  background-size: calc(var(--depth, 0) * var(--indent)) 100%;
-  background-repeat: no-repeat;
-  background-position: left top;
+
+.t-cell.g-editable {
+  background-color: var(--grid-bg);
 }
+
 .t-header > .t-th {
   font-weight: 600;
-  background: var(--grid-header-bg);
+  border-top: 1px solid var(--grid-border);
+  background-color: color-mix(
+    in srgb,
+    var(--grid-element-icon-color) 16%,
+    var(--grid-header-bg)
+  );
 }
+
+.t-header > .g-flip-corner {
+  border-top: 1px solid var(--grid-border);
+}
+
 .t-rowid {
-  background: var(--grid-header-bg);
+  background-color: color-mix(
+    in srgb,
+    var(--grid-element-icon-color) 16%,
+    var(--grid-header-bg)
+  );
+  border-left: 1px solid var(--grid-border);
   font-weight: 600;
   text-align: right;
   padding-right: 6px;
+  min-width: 28px;
 }
+
+.g-table-box > .g-row > .t-cell:last-child {
+  border-right: 1px solid var(--grid-border);
+}
+
+.text-col-header {
+  color: var(--grid-attribute-icon-color);
+  font-style: italic;
+}
+
+.g-table-box {
+  background-color: var(--grid-border);
+  column-gap: 1px;
+  row-gap: 0;
+  align-content: start;
+  border-bottom: 1px solid var(--grid-border);
+}
+
+.g-table-box > .g-row > .g-indent {
+  background-color: var(--grid-bg);
+  border-left: 1px solid var(--grid-border);
+}
+
+.g-tree-ladder {
+  background-color: var(--grid-bg);
+  column-gap: 0;
+  row-gap: 0;
+  align-content: start;
+}
+
 .attr-col-header {
   color: var(--grid-attribute-icon-color);
 }
+
 .elem-col-header {
   color: var(--grid-element-icon-color);
 }
 
-/* === Expandable attribute-only cell in table regions === */
+.g-col-header {
+  cursor: pointer;
+}
+
+.g-col-header.column-selected {
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
+.t-cell.column-selected {
+  background-color: var(--vscode-editor-selectionHighlightBackground, var(--grid-selection-bg));
+}
+
+.g-drill-box {
+  background-color: var(--grid-bg);
+  border-left: 1px solid var(--grid-border);
+  align-content: start;
+  row-gap: 0;
+  padding: 0;
+}
+
+.g-drill-box.column-selected,
+.g-drill-box.column-selected .g-cell,
+.g-drill-box.column-selected .t-cell,
+.g-drill-box.column-selected .t-rowid,
+.g-drill-box.column-selected .g-indent {
+  background-color: var(--vscode-editor-selectionHighlightBackground, var(--grid-selection-bg));
+}
+
+.t-cell.selected {
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
 .cell-toggle {
   font-size: 10px;
   cursor: pointer;
   margin-right: 2px;
 }
+
 .cell-elem-name {
   font-weight: 500;
   margin-right: 4px;
   color: var(--grid-element-icon-color);
 }
-.cell-attr-summary {
+
+.cell-attr-summary,
+.cell-hybrid-summary {
   opacity: 0.6;
 }
-.cell-nv {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 4px;
-  margin-top: 2px;
-}
-.cell-nv-name {
-  opacity: 0.8;
-}
-.cell-nv-value {
-  opacity: 0.7;
+
+.g-icon {
+  cursor: pointer;
+  user-select: none;
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+  line-height: 1;
+  padding: 0 2px;
 }
 
-/* === Complex content placeholder === */
-.complex-content {
-  opacity: 0.5;
+.g-tm-on,
+.g-tm-off {
+  color: var(--vscode-icon-foreground, currentColor);
+}
+
+.g-tm-on-gutter,
+.g-tm-off-gutter {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 2px 3px 0 15px;
+  min-width: 38px;
+}
+
+.g-tm-on-gutter .toggle-icon,
+.g-tm-off-gutter .toggle-icon {
+  background-color: var(--grid-bg);
+}
+
+.ladder-abc {
+  color: var(--grid-attribute-icon-color);
+  opacity: 1;
+  margin-right: 6px;
+}
+
+.g-flip-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-icon {
+  background: transparent;
+  color: var(--grid-fg);
+  border: 1px solid var(--grid-border);
+  border-radius: 3px;
+  padding: 0 6px;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 16px;
+  height: 18px;
+  opacity: 0.75;
+}
+
+.toggle-icon:hover {
+  opacity: 1;
+  background-color: var(--grid-hover-bg);
+}
+
+.toggle-icon[aria-pressed="true"] {
+  opacity: 1;
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
+/* Focused individual cell/element highlight & 2D rectangular cell block selection */
+.cell-in-range {
+  background-color: rgba(0, 127, 212, 0.24) !important;
+}
+
+.cell-focused {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: -2px;
+}
+
+/* Inline cell editor & floating schema enum pop-up */
+.g-inline-editor-wrap {
+  position: fixed;
+  z-index: 950;
+}
+
+.g-inline-editor {
+  display: block;
+  padding: 1px 6px;
+  border: 2px solid var(--vscode-focusBorder, #007fd4);
+  background: var(--vscode-input-background, #1e1e1e);
+  color: var(--vscode-input-foreground, #e4e4e4);
+  font-family: inherit;
+  font-size: inherit;
+  outline: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.g-inline-editor::selection {
+  background: var(--vscode-editor-selectionBackground, #264f78);
+  color: var(--vscode-editor-foreground, #ffffff);
+}
+
+.g-enum-popup {
+  margin-top: 2px;
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--vscode-dropdown-background, #252526);
+  border: 1px solid var(--vscode-focusBorder, #007fd4);
+  border-radius: 3px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.g-enum-option {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--vscode-dropdown-foreground, #cccccc);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.g-enum-option.active,
+.g-enum-option:hover {
+  background: var(--vscode-list-activeSelectionBackground, #094771);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.g-enum-empty {
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground, #999999);
   font-style: italic;
+}
+
+.g-context-shortcut {
+  margin-left: auto;
+  padding-left: 14px;
+  font-size: 10.5px;
+  opacity: 0.65;
+}
+
+/* Grid View floating right-click context menu */
+.g-context-menu {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  min-width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--vscode-menu-background, #252526);
+  color: var(--vscode-menu-foreground, #cccccc);
+  border: 1px solid var(--vscode-menu-border, #454545);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  font-size: 12px;
+}
+
+.g-context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.g-context-item:hover {
+  background: var(--vscode-menu-selectionBackground, #094771);
+  color: var(--vscode-menu-selectionForeground, #ffffff);
+}
+
+.g-context-icon {
+  display: inline-block;
+  width: 16px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.g-context-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--vscode-menu-separatorBackground, #454545);
+}
+
+/* Compact Grid View Toolbar (Altova XMLSpy actions, VS Code native theme) */
+.g-toolbar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  margin: -8px -8px 6px -8px;
+  background: var(--vscode-editorWidget-background, #252526);
+  border-bottom: 1px solid var(--vscode-editorWidget-border, #3c3c3c);
+  font-size: 11px;
+}
+
+.g-tb-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--vscode-input-background, #1e1e1e);
+  border: 1px solid var(--vscode-input-border, #3c3c3c);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.g-tb-search-input {
+  width: 148px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-input-foreground, #e4e4e4);
+  font: inherit;
+}
+
+.g-tb-match-count {
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground, #999);
+  padding: 0 2px;
+}
+
+.g-tb-clear {
+  border: none;
+  background: transparent;
+  color: var(--vscode-descriptionForeground, #999);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.g-tb-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--vscode-editorWidget-border, #454545);
+}
+
+.g-tb-btn {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--vscode-foreground, #cccccc);
+  cursor: pointer;
+  font: inherit;
+  line-height: 16px;
+}
+
+.g-tb-btn:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.22));
+  border-color: var(--vscode-editorWidget-border, #454545);
+}
+
+.g-tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.g-tb-btn.g-tb-active {
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+.g-tb-btn.g-tb-ok {
+  color: var(--vscode-testing-iconPassed, #8ddb8f);
+}
+
+.g-tb-btn.g-tb-warn {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.g-tb-btn.g-tb-err {
+  color: var(--vscode-editorError-foreground, #f44747);
+  font-weight: 600;
+}
+
+/* Column header resize handle */
+.g-col-header {
+  position: relative;
+  padding-right: 12px;
+}
+
+.g-col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.g-col-resizer:hover {
+  background: var(--vscode-focusBorder, #007fd4);
+  opacity: 0.55;
+}
+
+/* Search & drag-fill highlights */
+.g-search-match {
+  background-color: rgba(234, 179, 8, 0.25) !important;
+}
+
+.g-search-active {
+  background-color: rgba(234, 179, 8, 0.52) !important;
+  outline: 1px solid #eab308;
+}
+
+.g-drag-source {
+  opacity: 0.65;
+  outline: 1px dashed var(--vscode-focusBorder, #007fd4);
+}
+
+.g-drag-target {
+  outline: 2px solid var(--vscode-charts-green, #4ec9b0) !important;
+  outline-offset: -2px;
+}
+
+.g-drop-before > .g-cell,
+.g-drop-before > .t-cell {
+  box-shadow: inset 0 2px 0 0 var(--vscode-focusBorder, #007fd4);
+}
+
+.g-drop-after > .g-cell,
+.g-drop-after > .t-cell {
+  box-shadow: inset 0 -2px 0 0 var(--vscode-focusBorder, #007fd4);
+}
+
+.g-drop-col-before {
+  box-shadow: inset 3px 0 0 0 var(--vscode-focusBorder, #007fd4) !important;
+}
+
+.g-drop-col-after {
+  box-shadow: inset -3px 0 0 0 var(--vscode-focusBorder, #007fd4) !important;
+}
+
+/* Inline validation error / warning cell borders */
+.g-invalid-error {
+  box-shadow: inset 0 0 0 1.5px var(--vscode-editorError-foreground, #f44747);
+}
+
+.g-invalid-warning {
+  box-shadow: inset 0 0 0 1.5px var(--vscode-editorWarning-foreground, #cca700);
+}
+
+#grid-container {
+  position: absolute;
+  inset: 0;
+  padding: 8px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  opacity: 0.6;
 }

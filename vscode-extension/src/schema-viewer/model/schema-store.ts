@@ -1,0 +1,418 @@
+import {
+  HostToSchemaViewerMessage,
+  SchemaChildItem,
+  SchemaElementNode,
+  SchemaOverview,
+  SchemaViewerToHostMessage,
+} from '../../shared-protocol/schema-viewer-protocol';
+import { WebviewTransport } from '../../shared-protocol/webview-transport';
+import { computeSchemaLayout, SchemaLayoutResult } from './schema-layout';
+import {
+  collectExpandIdsToDepth,
+  collectSearchHits,
+  createNavIndex,
+  indexElements,
+  NavIndex,
+  SchemaSearchHit,
+} from './schema-nav-index';
+
+export type { SchemaSearchHit } from './schema-nav-index';
+
+export interface SchemaViewerSnapshot {
+  overview: SchemaOverview | null;
+  rootNode: SchemaElementNode | null;
+  layout: SchemaLayoutResult | null;
+  selectedNodeId: string | null;
+  selectedNode: SchemaElementNode | null;
+  breadcrumb: SchemaElementNode[];
+  expandedIds: ReadonlySet<string>;
+  showInlineDocs: boolean;
+  showAttributes: boolean;
+  zoom: number;
+  searchQuery: string;
+  searchHits: SchemaSearchHit[];
+  emptyMessage: string | null;
+  canLoadSchema: boolean;
+  version: number;
+}
+
+type Listener = () => void;
+
+export class SchemaViewerStore {
+  private overview: SchemaOverview | null = null;
+  private rootNode: SchemaElementNode | null = null;
+  private nav: NavIndex = createNavIndex();
+  private expandedIds = new Set<string>();
+  private selectedNodeId: string | null = null;
+  private showInlineDocs = true;
+  private showAttributes = true;
+  private zoom = 1;
+  private searchQuery = '';
+  private emptyMessage: string | null = null;
+  private canLoadSchema = false;
+  private version = 0;
+  private listeners = new Set<Listener>();
+  private cachedSnapshot: SchemaViewerSnapshot | null = null;
+
+  constructor(
+    private readonly transport: WebviewTransport<
+      SchemaViewerToHostMessage,
+      HostToSchemaViewerMessage
+    >,
+  ) {}
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private notify(): void {
+    this.version++;
+    this.cachedSnapshot = null;
+    for (const fn of this.listeners) fn();
+  }
+
+  private reindex(): void {
+    this.nav = createNavIndex();
+    if (this.rootNode) {
+      indexElements(this.rootNode, [], null, this.showAttributes, this.nav);
+    }
+  }
+
+  private resolveElementForNavId(navId: string | null): SchemaElementNode | null {
+    if (!navId) return null;
+    const direct = this.nav.byId.get(navId);
+    if (direct) return direct;
+    const attrOwner = this.nav.attrOwnerById.get(navId);
+    if (attrOwner) return this.nav.byId.get(attrOwner) ?? null;
+    // Compositor selected: resolve nearest ancestor element for Helper Panel context
+    let cur: string | undefined = this.nav.navParentById.get(navId);
+    while (cur) {
+      const el = this.nav.byId.get(cur);
+      if (el) return el;
+      cur = this.nav.navParentById.get(cur);
+    }
+    return null;
+  }
+
+  private emitSelection(): void {
+    const elem = this.resolveElementForNavId(this.selectedNodeId);
+    if (!elem) return;
+    const elementPath = this.getElementPath(elem.id);
+    this.transport.postMessage({
+      type: 'elementSelected',
+      nodeId: elem.id,
+      elementName: elem.name,
+      typeName: elem.typeName,
+      elementPath,
+      source: elem.source,
+    });
+  }
+
+  getElementPath(nodeId: string): string[] {
+    const elem = this.resolveElementForNavId(nodeId);
+    if (!elem) return [];
+    const pathNodes = this.nav.pathById.get(elem.id) ?? [];
+    return pathNodes.map((n) => n.name);
+  }
+
+  getXPath(nodeId: string): string {
+    const segs = this.getElementPath(nodeId);
+    return segs.length > 0 ? `/${segs.join('/')}` : '/';
+  }
+
+  getSnapshot(): SchemaViewerSnapshot {
+    if (this.cachedSnapshot) return this.cachedSnapshot;
+    const layout = this.rootNode
+      ? computeSchemaLayout(this.rootNode, {
+          expandedIds: this.expandedIds,
+          showInlineDocs: this.showInlineDocs,
+          showAttributes: this.showAttributes,
+        })
+      : null;
+
+    const selectedNode = this.resolveElementForNavId(this.selectedNodeId);
+    const breadcrumb = selectedNode ? this.nav.pathById.get(selectedNode.id) ?? [] : [];
+    const searchHits: SchemaSearchHit[] = [];
+    const q = this.searchQuery.trim().toLowerCase();
+    if (q && this.rootNode) {
+      collectSearchHits(this.rootNode, [], q, searchHits);
+    }
+
+    this.cachedSnapshot = {
+      overview: this.overview,
+      rootNode: this.rootNode,
+      layout,
+      selectedNodeId: this.selectedNodeId,
+      selectedNode,
+      breadcrumb,
+      expandedIds: new Set(this.expandedIds),
+      showInlineDocs: this.showInlineDocs,
+      showAttributes: this.showAttributes,
+      zoom: this.zoom,
+      searchQuery: this.searchQuery,
+      searchHits,
+      emptyMessage: this.emptyMessage,
+      canLoadSchema: this.canLoadSchema,
+      version: this.version,
+    };
+    return this.cachedSnapshot;
+  }
+
+  handleHostMessage(msg: HostToSchemaViewerMessage): void {
+    if (msg.type === 'showMessage') {
+      this.overview = null;
+      this.rootNode = null;
+      this.emptyMessage = msg.message;
+      this.canLoadSchema = Boolean(msg.canLoadSchema);
+      this.notify();
+      return;
+    }
+
+    if (msg.type === 'loadSchema') {
+      this.emptyMessage = null;
+      this.canLoadSchema = false;
+      this.overview = msg.overview;
+      this.rootNode = msg.rootNode;
+      this.reindex();
+      this.expandedIds = new Set<string>();
+      if (msg.initialExpandedIds && msg.initialExpandedIds.length > 0) {
+        for (const id of msg.initialExpandedIds) this.expandedIds.add(id);
+      } else {
+        collectExpandIdsToDepth(msg.rootNode, 2, 0, this.expandedIds);
+      }
+      this.selectedNodeId =
+        msg.selectedNodeId && this.nav.byId.has(msg.selectedNodeId)
+          ? msg.selectedNodeId
+          : msg.rootNode.id;
+      this.notify();
+      this.emitSelection();
+      return;
+    }
+
+    if (msg.type === 'expandNodeResult') {
+      const target = this.nav.byId.get(msg.nodeId);
+      if (target) {
+        target.compositor = msg.compositor;
+        target.attributes = msg.attributes;
+        if (msg.enclosureTypeName) target.enclosureTypeName = msg.enclosureTypeName;
+        this.expandedIds.add(msg.nodeId);
+        if (msg.compositor) this.expandedIds.add(msg.compositor.id);
+        this.reindex();
+        this.notify();
+      }
+    }
+  }
+
+  selectNode(navId: string): void {
+    const valid =
+      this.nav.byId.has(navId) ||
+      this.nav.compositorById.has(navId) ||
+      this.nav.attrOwnerById.has(navId);
+    if (this.selectedNodeId === navId || !valid) return;
+    this.selectedNodeId = navId;
+    this.notify();
+    this.emitSelection();
+  }
+
+  expandAtId(navId: string): void {
+    if (this.nav.compositorById.has(navId)) {
+      if (!this.expandedIds.has(navId)) {
+        this.expandedIds.add(navId);
+        this.notify();
+      }
+      return;
+    }
+    this.expandElement(navId);
+  }
+
+  expandElement(nodeId: string): void {
+    const node = this.nav.byId.get(nodeId);
+    if (!node || node.isRecursive) return;
+    if (node.compositor || (node.attributes && node.attributes.length > 0)) {
+      this.expandedIds.add(nodeId);
+      if (node.compositor) this.expandedIds.add(node.compositor.id);
+      this.notify();
+    } else if (node.hasChildren) {
+      const pathNodes = this.nav.pathById.get(nodeId) ?? [];
+      const ancestorTypes = pathNodes
+        .slice(0, -1)
+        .map((n) => n.typeName)
+        .filter((t): t is string => Boolean(t));
+      this.transport.postMessage({
+        type: 'requestExpand',
+        nodeId,
+        elementName: node.name,
+        typeName: node.typeName,
+        ancestorTypes,
+      });
+    }
+  }
+
+  collapseElement(nodeId: string): boolean {
+    if (!this.expandedIds.has(nodeId)) return false;
+    this.expandedIds.delete(nodeId);
+    this.notify();
+    return true;
+  }
+
+  toggleExpandElement(nodeId: string): void {
+    if (this.expandedIds.has(nodeId)) {
+      this.collapseElement(nodeId);
+    } else {
+      this.expandElement(nodeId);
+    }
+  }
+
+  toggleExpandCompositor(compositorId: string): void {
+    if (this.expandedIds.has(compositorId)) {
+      this.expandedIds.delete(compositorId);
+    } else {
+      this.expandedIds.add(compositorId);
+    }
+    this.notify();
+  }
+
+  /** Keyboard navigation across elements, attributes boxes, and nested compositors */
+  navigate(direction: 'up' | 'down' | 'left' | 'right'): void {
+    const curId = this.selectedNodeId;
+    if (!curId) {
+      if (this.rootNode) this.selectNode(this.rootNode.id);
+      return;
+    }
+
+    const parentId = this.nav.navParentById.get(curId);
+
+    if (direction === 'left') {
+      if (parentId) this.selectNode(parentId);
+      return;
+    }
+
+    if (direction === 'right') {
+      // Nested compositor (e.g. choice): expand if collapsed, otherwise enter first child
+      if (this.nav.compositorById.has(curId)) {
+        if (!this.expandedIds.has(curId)) {
+          this.expandedIds.add(curId);
+          this.notify();
+          return;
+        }
+        const compChildren = this.nav.navChildrenById.get(curId) ?? [];
+        if (compChildren.length > 0) {
+          this.selectNode(compChildren[0]);
+        }
+        return;
+      }
+
+      const node = this.nav.byId.get(curId);
+      if (!node || !node.hasChildren || node.isRecursive) return;
+      if (!this.expandedIds.has(curId)) {
+        this.expandElement(curId);
+        return;
+      }
+      if (node.compositor && !this.expandedIds.has(node.compositor.id)) {
+        this.expandedIds.add(node.compositor.id);
+        this.notify();
+      }
+      const children = this.nav.navChildrenById.get(curId) ?? [];
+      if (children.length > 0) {
+        this.selectNode(children[0]);
+      }
+      return;
+    }
+
+    // ArrowUp / ArrowDown: step across ALL siblings in the same spine (attributes, elements, compositors)
+    if (parentId) {
+      const siblings = this.nav.navChildrenById.get(parentId) ?? [];
+      const idx = siblings.indexOf(curId);
+      if (idx !== -1) {
+        const nextIdx = direction === 'down' ? idx + 1 : idx - 1;
+        if (nextIdx >= 0 && nextIdx < siblings.length) {
+          this.selectNode(siblings[nextIdx]);
+        }
+      }
+    }
+  }
+
+  /** Keyboard `-`: collapse selected element or compositor, otherwise collapse parent. */
+  collapseAtCursor(): void {
+    const curId = this.selectedNodeId;
+    if (!curId) return;
+    if (this.collapseElement(curId)) return;
+    const parentId = this.nav.navParentById.get(curId);
+    if (parentId) {
+      this.selectNode(parentId);
+      this.collapseElement(parentId);
+    }
+  }
+
+  toggleInlineDocs(): void {
+    this.showInlineDocs = !this.showInlineDocs;
+    this.notify();
+  }
+
+  toggleAttributes(): void {
+    this.showAttributes = !this.showAttributes;
+    this.reindex();
+    if (this.selectedNodeId && this.selectedNodeId.startsWith('attrs-') && !this.showAttributes) {
+      const owner = this.selectedNodeId.slice('attrs-'.length);
+      this.selectedNodeId = this.nav.byId.has(owner) ? owner : this.rootNode?.id ?? null;
+    }
+    this.notify();
+  }
+
+  setZoom(nextZoom: number): void {
+    this.zoom = Math.max(0.35, Math.min(2.5, Math.round(nextZoom * 100) / 100));
+    this.notify();
+  }
+
+  setSearchQuery(q: string): void {
+    this.searchQuery = q;
+    this.notify();
+  }
+
+  jumpToSearchHit(hit: SchemaSearchHit): void {
+    for (const id of hit.pathIds) {
+      if (id !== hit.nodeId) this.expandedIds.add(id);
+    }
+    this.selectedNodeId = hit.nodeId;
+    this.notify();
+    this.emitSelection();
+  }
+
+  selectRootSymbol(symbolId: string, kind: 'element' | 'complexType' | 'simpleType' | 'group'): void {
+    this.transport.postMessage({ type: 'selectRootSymbol', symbolId, kind });
+  }
+
+  copyXPath(nodeId: string): void {
+    this.transport.postMessage({ type: 'copyXPath', xpath: this.getXPath(nodeId) });
+  }
+
+  openSource(file: string, line: number, fullPath?: string): void {
+    this.transport.postMessage({ type: 'openSourceLocation', file, line, fullPath });
+  }
+
+  switchToTextView(node?: SchemaElementNode | null): void {
+    const resolved = node ?? this.resolveElementForNavId(this.selectedNodeId);
+    this.transport.postMessage({
+      type: 'switchToTextView',
+      file: resolved?.source?.file,
+      line: resolved?.source?.line,
+      fullPath: resolved?.source?.fullPath,
+    });
+  }
+
+  requestLoadSchema(): void {
+    this.transport.postMessage({ type: 'requestLoadSchema' });
+  }
+
+  exportSvg(svgContent: string): void {
+    const name = this.rootNode ? `${this.rootNode.name}.svg` : 'schema.svg';
+    this.transport.postMessage({ type: 'exportSvg', svgContent, suggestedFilename: name });
+  }
+
+  findElement(id: string): SchemaElementNode | undefined {
+    return this.resolveElementForNavId(id) ?? undefined;
+  }
+}
+
+export type { SchemaChildItem };

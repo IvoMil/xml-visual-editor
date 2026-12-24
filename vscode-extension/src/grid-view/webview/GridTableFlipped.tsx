@@ -1,0 +1,239 @@
+import { JSX } from 'preact';
+import { GridNode } from '../model/grid-node';
+import { GridSelectionModel } from '../model/grid-selection';
+import { attrColumnId, elemColumnId } from '../model/grid-selection-entry';
+import { HybridColumn, resolveCell } from '../view/emit-hybrid-helpers';
+import {
+  FlipIcon,
+  IndentCells,
+  StyleObj,
+  TableModeOnIcon,
+  axisClass,
+} from './grid-table-shared';
+
+export interface FlippedTableProps {
+  nodes: readonly GridNode[];
+  cols: readonly HybridColumn[];
+  textOnlyValueCol: boolean;
+  depth: number;
+  parentNodeId: string;
+  iconKey: string;
+  selection: GridSelectionModel;
+  externalGutter?: boolean;
+  renderDrillBox: (
+    host: GridNode,
+    gridColumn: string,
+    parentRowId: string,
+    hostColumnId: string,
+    key: string,
+  ) => JSX.Element;
+}
+
+export function FlippedTableRegion({
+  nodes,
+  cols,
+  textOnlyValueCol,
+  depth,
+  parentNodeId,
+  iconKey,
+  selection,
+  externalGutter = false,
+  renderDrillBox,
+}: FlippedTableProps): JSX.Element {
+  const colOffset = externalGutter ? 0 : 1;
+  const labelCol = `${1 + colOffset} / ${2 + colOffset}`;
+  const dataPrefix = externalGutter ? 'max-content' : '28px max-content';
+  const colTracks =
+    nodes.length <= 1
+      ? `${dataPrefix} minmax(max-content, 1fr)`
+      : `${dataPrefix} repeat(${nodes.length - 1}, max-content) minmax(max-content, 1fr)`;
+  const out: JSX.Element[] = [];
+
+  out.push(
+    <div
+      key={`fhdr-${iconKey}`}
+      class="g-row r-trow t-header r-flipped g-col-headers d-0"
+      data-depth={0}
+      style={{ '--depth': 0 } as StyleObj}
+    >
+      {externalGutter ? null : (
+        <span
+          class="g-indent g-tm-on-gutter"
+          data-ancestor-expanded="1"
+          style={{ gridColumn: '1 / 2' }}
+        >
+          {iconKey ? <TableModeOnIcon nodeId={iconKey} /> : null}
+        </span>
+      )}
+      <span class="t-cell t-rowid g-flip-corner" style={{ gridColumn: labelCol }}>
+        {iconKey ? <FlipIcon nodeId={iconKey} flipped={true} /> : '#'}
+      </span>
+      {nodes.map((n, i) => {
+        const isOrigRowSel = selection.hasRow(n.nodeId);
+        return (
+          <span
+            key={n.nodeId}
+            class={`t-cell t-th g-col-header${isOrigRowSel ? ' selected' : ''}`}
+            data-row-click-id={n.nodeId}
+            style={{ gridColumn: `${2 + colOffset + i} / ${3 + colOffset + i}` }}
+          >
+            {i + 1}
+          </span>
+        );
+      })}
+    </div>,
+  );
+
+  for (const col of cols) {
+    const cid =
+      col.kind === 'attr'
+        ? attrColumnId(parentNodeId, col.name)
+        : elemColumnId(parentNodeId, col.name);
+    const isColSel = selection.hasColumn(cid);
+    const label = textOnlyValueCol
+      ? 'Abc'
+      : col.kind === 'comment'
+        ? '<!--'
+        : `${col.kind === 'attr' ? '=' : '<>'} ${col.name}`;
+
+    const expandedDrills: Array<{ host: GridNode; gc: string; rowId: string }> = [];
+    for (let i = 0; i < nodes.length; i++) {
+      if (col.kind !== 'elem-chevron') continue;
+      const { child } = resolveCell(nodes[i], col);
+      if (child && child.isExpanded) {
+        expandedDrills.push({
+          host: child,
+          gc: `${2 + colOffset + i} / ${3 + colOffset + i}`,
+          rowId: nodes[i].nodeId,
+        });
+      }
+    }
+    const hasDrills = expandedDrills.length > 0;
+    const spanCount = hasDrills ? 2 : 1;
+
+    out.push(
+      <div
+        key={`frow-${cid}`}
+        class={`g-row r-trow r-flipped d-0${isColSel ? ' selected column-selected' : ''}`}
+        data-column-id={cid}
+        data-depth={0}
+        style={{ '--depth': 0 } as StyleObj}
+      >
+        {externalGutter ? null : <IndentCells count={1} gridRowSpan={spanCount} />}
+        <span
+          class={`t-cell t-rowid g-col-header${isColSel ? ' selected column-selected' : ''}`}
+          data-column-id={cid}
+          style={{
+            gridColumn: labelCol,
+            ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}),
+          }}
+        >
+          {label}
+        </span>
+        {nodes.map((n, i) => {
+          const gc = `${2 + colOffset + i} / ${3 + colOffset + i}`;
+          const selCls = axisClass(n.nodeId, cid, selection);
+          if (textOnlyValueCol) {
+            return (
+              <span
+                key={`${n.nodeId}-fv`}
+                class={`t-cell g-editable${selCls}`}
+                data-flip-row-id={n.nodeId}
+                style={{ gridColumn: gc }}
+              >
+                {n.value}
+              </span>
+            );
+          }
+          const { text, child } = resolveCell(n, col);
+          if (col.kind === 'elem-chevron') {
+            const isHostExpanded = Boolean(child && child.isExpanded);
+            const cellStyle: StyleObj = {
+              gridColumn: gc,
+              ...(hasDrills && !isHostExpanded ? { gridRow: `span ${spanCount}` } : {}),
+            };
+            if (!child) {
+              return (
+                <span
+                  key={n.nodeId}
+                  class={`t-cell g-editable${selCls}`}
+                  data-flip-row-id={n.nodeId}
+                  style={cellStyle}
+                />
+              );
+            }
+            const summary = child.siblingCount > 1 ? `(${child.siblingCount})` : '\u2026';
+            return (
+              <span
+                key={n.nodeId}
+                class={`t-cell t-cell-hybrid g-editable${selCls}`}
+                data-flip-row-id={n.nodeId}
+                style={cellStyle}
+              >
+                <span
+                  class="expand-toggle cell-toggle"
+                  data-node-id={child.nodeId}
+                  data-expanded={child.isExpanded ? 'true' : 'false'}
+                >
+                  {child.isExpanded ? '\u25bc' : '\u25b6'}
+                </span>
+                <span class="cell-elem-name">{child.name}</span>{' '}
+                <span class="cell-hybrid-summary">{summary}</span>
+              </span>
+            );
+          }
+          return (
+            <span
+              key={n.nodeId}
+              class={`t-cell g-editable${selCls}`}
+              data-flip-row-id={n.nodeId}
+              style={{
+                gridColumn: gc,
+                ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}),
+              }}
+            >
+              {text}
+            </span>
+          );
+        })}
+      </div>,
+    );
+
+    for (const drill of expandedDrills) {
+      out.push(
+        renderDrillBox(
+          drill.host,
+          drill.gc,
+          drill.rowId,
+          cid,
+          `fdrill-${cid}-${drill.host.nodeId}`,
+        ),
+      );
+    }
+  }
+
+  return (
+    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth } as StyleObj}>
+      <IndentCells count={depth} />
+      {externalGutter ? (
+        <span
+          class="g-indent g-tm-on-gutter g-tm-external"
+          data-ancestor-expanded="1"
+          style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}
+        >
+          {iconKey ? <TableModeOnIcon nodeId={iconKey} /> : null}
+        </span>
+      ) : null}
+      <div
+        class="g-table-box"
+        style={{
+          gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,
+          display: 'grid',
+          gridTemplateColumns: colTracks,
+        }}
+      >
+        {out}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XML Visual Editor — Grid View Standalone Test Harness</title>
+  <link rel="stylesheet" href="../dist/webviews/grid-view.css" />
+  <style>
+    /* Deterministic VS Code Dark+ theme tokens for Playwright visual/geometry tests */
+    :root[data-theme="dark"] {
+      --vscode-editor-background: #1e1e1e;
+      --vscode-editor-foreground: #d4d4d4;
+      --vscode-panel-border: #3c3c3c;
+      --vscode-editorGroupHeader-tabsBackground: #252526;
+      --vscode-editorWidget-background: #252526;
+      --vscode-list-hoverBackground: #2a2d2e;
+      --vscode-list-activeSelectionBackground: #094771;
+      --vscode-list-activeSelectionForeground: #ffffff;
+      --vscode-focusBorder: #007fd4;
+      --vscode-symbolIcon-classForeground: #ee9d28;
+      --vscode-symbolIcon-fieldForeground: #75beff;
+      --vscode-tree-indentGuidesStroke: #585858;
+      --vscode-descriptionForeground: #9d9d9d;
+      --vscode-font-family: "Segoe UI", Arial, sans-serif;
+      --vscode-font-size: 13px;
+    }
+    :root[data-theme="light"] {
+      --vscode-editor-background: #ffffff;
+      --vscode-editor-foreground: #333333;
+      --vscode-panel-border: #d4d4d4;
+      --vscode-editorGroupHeader-tabsBackground: #f3f3f3;
+      --vscode-editorWidget-background: #f3f3f3;
+      --vscode-list-hoverBackground: #e8e8e8;
+      --vscode-list-activeSelectionBackground: #0060c0;
+      --vscode-list-activeSelectionForeground: #ffffff;
+      --vscode-focusBorder: #0090f1;
+      --vscode-symbolIcon-classForeground: #d67e00;
+      --vscode-symbolIcon-fieldForeground: #007acc;
+      --vscode-tree-indentGuidesStroke: #c4c4c4;
+      --vscode-descriptionForeground: #717171;
+      --vscode-font-family: "Segoe UI", Arial, sans-serif;
+      --vscode-font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div id="grid-root-mount"></div>
+  <script src="../dist/webviews/grid-view.js"></script>
+  <script>
+    (function () {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      const sentToHost = [];
+      const handlers = new Set();
+      let revision = 0;
+
+      const transport = {
+        postMessage(msg) {
+          sentToHost.push(msg);
+        },
+        onMessage(handler) {
+          handlers.add(handler);
+          return () => handlers.delete(handler);
+        },
+      };
+
+      const mount = window.__xveMountGridView(
+        document.getElementById('grid-root-mount'),
+        transport,
+      );
+
+      function deliver(msg) {
+        for (const h of Array.from(handlers)) {
+          h(msg);
+        }
+      }
+
+      window.__harness = {
+        loadTree(tree, documentUri = 'file:///harness/sample.xml') {
+          revision += 1;
+          deliver({ type: 'setTreeData', tree, documentUri, revision });
+        },
+        clearTree() {
+          deliver({ type: 'clearTree' });
+        },
+        selectNode(nodeId) {
+          deliver({ type: 'selectNode', nodeId });
+        },
+        setCellSchemaHints(rowNodeId, columnId, enumValues) {
+          deliver({ type: 'cellSchemaHints', rowNodeId, columnId, enumValues });
+        },
+        setRenameSchemaHints(rowNodeId, columnId, suggestions) {
+          deliver({ type: 'renameSchemaHints', rowNodeId, columnId, suggestions });
+        },
+        setDiagnostics(diagnostics) {
+          deliver({ type: 'validationDiagnostics', diagnostics });
+        },
+        setTheme(theme) {
+          document.documentElement.setAttribute('data-theme', theme);
+        },
+        getMessages() {
+          return sentToHost.slice();
+        },
+        clearMessages() {
+          sentToHost.length = 0;
+        },
+        getSelectionSnapshot() {
+          return mount.store.getSelectionSnapshot();
+        },
+      };
+    })();
+  </script>
+</body>
+</html>

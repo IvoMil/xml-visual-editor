@@ -129,7 +129,7 @@ suite('Tree-ladder body indent for run members of a hybrid-candidate parent', ()
     const headerRow = rowContaining(html, 'data-node-id="/root[1]/groupA[1]/item[1]"');
     assert.ok(headerRow, 'item[1] element row emitted');
     assert.ok(
-      headerRow!.includes('class="g-cell c-name" style="grid-column: 3 / -1;"'),
+      headerRow.includes('class="g-cell c-name" style="grid-column: 3 / -1;"'),
       'item[1] header name cell at default non-leaf placement 3 / -1',
     );
 
@@ -140,7 +140,7 @@ suite('Tree-ladder body indent for run members of a hybrid-candidate parent', ()
       const row = rowContaining(html, `data-node-id="/root[1]/groupA[1]/item[1]/@${a}"`);
       assert.ok(row, `@${a} attribute row emitted`);
       assert.ok(
-        row!.includes('class="g-cell c-name" style="grid-column: 4 /'),
+        row.includes('class="g-cell c-name" style="grid-column: 4 /'),
         `@${a} row name cell at grid-column 4 (childDepth+2, natural depth)`,
       );
     }
@@ -157,7 +157,7 @@ suite('Tree-ladder body indent for run members of a hybrid-candidate parent', ()
     // meta is a non-leaf (has attributes) → name at (D+1)/-1 where
     // D = childDepth + 1 = 3.
     assert.ok(
-      metaRow!.includes('class="g-cell c-name" style="grid-column: 4 /'),
+      metaRow.includes('class="g-cell c-name" style="grid-column: 4 /'),
       'meta<1> row name cell starts at grid-column 4 (natural depth)',
     );
   });
@@ -172,7 +172,7 @@ suite('Tree-ladder body indent for run members of a hybrid-candidate parent', ()
       const row = rowContaining(html, `data-node-id="/root[1]/groupA[1]/item[${i}]/@id"`);
       assert.ok(row, `item[${i}]/@id row emitted`);
       assert.ok(
-        row!.includes('class="g-cell c-name" style="grid-column: 4 /'),
+        row.includes('class="g-cell c-name" style="grid-column: 4 /'),
         `item[${i}]/@id name cell at natural column 4`,
       );
     }
@@ -225,7 +225,7 @@ suite('Tree-ladder body indent for run members of a hybrid-candidate parent', ()
     assert.ok(row, 'singleton attr row emitted');
     // wrap at depth 1, only at depth 2, its @a at depth 3 → name col 4.
     assert.ok(
-      row!.includes('class="g-cell c-name" style="grid-column: 4 /'),
+      row.includes('class="g-cell c-name" style="grid-column: 4 /'),
       'singleton parent: no shift, attr row name cell at childDepth+2 = 4',
     );
   });
@@ -371,7 +371,7 @@ suite('Hybrid table columns derived from the engine tableRuns union descriptor',
     // empty cell at the priority grid-track. We verify by counting:
     // item[1] has only 2 attributes but header has 3 → the row MUST
     // carry 5 data cells (3 attr + 2 elem).
-    const cellCount = count(row1!, '<span class="t-cell');
+    const cellCount = count(row1, '<span class="t-cell');
     // 1 (tableIndent absent — it's pre-split, but tableIndent/rowid are
     // always present). Count t-cell entries: rowid + 5 data cells = 6.
     assert.strictEqual(
@@ -383,7 +383,7 @@ suite('Hybrid table columns derived from the engine tableRuns union descriptor',
     const row2 = rowContaining(html, 'data-node-id="/root[1]/diffAttrs[1]/item[2]"');
     assert.ok(row2, 'item[2] row emitted');
     assert.strictEqual(
-      count(row2!, '<span class="t-cell'),
+      count(row2, '<span class="t-cell'),
       6,
       'item[2] row carries 6 t-cell entries',
     );
@@ -391,7 +391,7 @@ suite('Hybrid table columns derived from the engine tableRuns union descriptor',
     const row3 = rowContaining(html, 'data-node-id="/root[1]/diffAttrs[1]/item[3]"');
     assert.ok(row3, 'item[3] row emitted');
     assert.strictEqual(
-      count(row3!, '<span class="t-cell'),
+      count(row3, '<span class="t-cell'),
       6,
       'item[3] row carries 6 t-cell entries',
     );
@@ -402,7 +402,7 @@ suite('Hybrid table columns derived from the engine tableRuns union descriptor',
     const html = renderer.render(buildUnionShapeModel());
     const row2 = rowContaining(html, 'data-node-id="/root[1]/diffAttrs[1]/item[2]"');
     assert.ok(row2, 'item[2] row emitted');
-    assert.ok(row2!.includes('urgent'), 'item[2] renders urgent in priority column');
+    assert.ok(row2.includes('urgent'), 'item[2] renders urgent in priority column');
   });
 
   test('backward compat: when tableRuns is empty, the emitter falls back to per-member derivation without throwing', () => {

@@ -196,16 +196,16 @@ suite('flipped-selection — renderer DOM contract for click dispatch', () => {
     );
     assert.ok(attrWrapperMatch, 'attr wrapper tag rendered');
     assert.ok(
-      attrWrapperMatch![0].includes(`data-column-id="${attrCid}"`),
-      `attr wrapper carries data-column-id: ${attrWrapperMatch![0]}`,
+      attrWrapperMatch[0].includes(`data-column-id="${attrCid}"`),
+      `attr wrapper carries data-column-id: ${attrWrapperMatch[0]}`,
     );
     const elemWrapperMatch = html.match(
       /<div class="g-row r-trow r-flipped[^"]*"[^>]*data-flip-col-name="name"[^>]*>/,
     );
     assert.ok(elemWrapperMatch);
     assert.ok(
-      elemWrapperMatch![0].includes(`data-column-id="${elemCid}"`),
-      `elem wrapper carries data-column-id: ${elemWrapperMatch![0]}`,
+      elemWrapperMatch[0].includes(`data-column-id="${elemCid}"`),
+      `elem wrapper carries data-column-id: ${elemWrapperMatch[0]}`,
     );
   });
 
@@ -236,12 +236,12 @@ suite('flipped-selection — renderer DOM contract for click dispatch', () => {
       /<div class="g-row r-trow r-flipped[^"]*"[^>]*data-flip-col-name="id"[^>]*>/,
     );
     assert.ok(attrWrapperMatch);
-    assert.ok(attrWrapperMatch![0].includes(`data-column-id="${attrCid}"`));
+    assert.ok(attrWrapperMatch[0].includes(`data-column-id="${attrCid}"`));
     const elemWrapperMatch = html.match(
       /<div class="g-row r-trow r-flipped[^"]*"[^>]*data-flip-col-name="name"[^>]*>/,
     );
     assert.ok(elemWrapperMatch);
-    assert.ok(elemWrapperMatch![0].includes(`data-column-id="${elemCid}"`));
+    assert.ok(elemWrapperMatch[0].includes(`data-column-id="${elemCid}"`));
   });
 });
 

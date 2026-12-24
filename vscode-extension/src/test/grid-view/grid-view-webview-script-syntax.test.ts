@@ -1,23 +1,31 @@
-// Smoke test: the inline JS body that ships in the grid-view webview is
-// assembled as a TypeScript template string, so `tsc` cannot catch JS
-// syntax errors inside it. If the script body fails to parse at runtime,
-// the webview renders only the static "Grid View loading..." placeholder
-// and never wires up `window.addEventListener('message', ...)` — leaving
-// the grid permanently blank. This test compiles the emitted script body
-// with `vm.compileFunction` (same parser V8 uses for the webview) so any
-// regression in the concatenated template is caught at CI time instead
-// of user verification.
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vm from 'vm';
-import { GRID_VIEW_WEBVIEW_SCRIPT } from '../../grid-view/scripts/grid-view-webview-script';
 
-suite('grid-view webview script', () => {
-  test('GRID_VIEW_WEBVIEW_SCRIPT parses as valid JavaScript', () => {
-    assert.ok(GRID_VIEW_WEBVIEW_SCRIPT.length > 0, 'script body must not be empty');
+/**
+ * Smoke test: verifies the esbuild-compiled Grid View webview bundle
+ * (`dist/webviews/grid-view.js` + `.css`) exists, is non-empty, and parses
+ * cleanly as valid browser JavaScript.
+ */
+suite('grid-view compiled webview bundle', () => {
+  const distDir = path.resolve(__dirname, '..', '..', '..', 'dist', 'webviews');
+  const jsBundlePath = path.join(distDir, 'grid-view.js');
+  const cssBundlePath = path.join(distDir, 'grid-view.css');
+
+  test('dist/webviews/grid-view.js exists and parses cleanly', () => {
+    assert.ok(fs.existsSync(jsBundlePath), `Missing webview bundle at ${jsBundlePath}`);
+    const code = fs.readFileSync(jsBundlePath, 'utf8');
+    assert.ok(code.length > 0, 'Webview JS bundle must not be empty');
     assert.doesNotThrow(() => {
-      vm.compileFunction(GRID_VIEW_WEBVIEW_SCRIPT, [], {
-        filename: 'grid-view-webview-script.js',
-      });
-    }, 'Inline webview script must be valid JavaScript');
+      new vm.Script(code, { filename: 'grid-view.js' });
+    }, 'Compiled webview bundle must be valid JavaScript');
+  });
+
+  test('dist/webviews/grid-view.css exists and includes theme & grid-root rules', () => {
+    assert.ok(fs.existsSync(cssBundlePath), `Missing webview stylesheet at ${cssBundlePath}`);
+    const css = fs.readFileSync(cssBundlePath, 'utf8');
+    assert.ok(css.includes('--grid-bg'), 'CSS bundle must contain theme custom properties');
+    assert.ok(css.includes('.grid-root'), 'CSS bundle must contain grid-root layout rules');
   });
 });

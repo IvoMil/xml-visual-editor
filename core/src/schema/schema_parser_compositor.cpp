@@ -32,10 +32,10 @@ auto SchemaParser::ProcessCompositor(pugi::xml_node compositor_node) -> ContentM
     model.max_occurs = ParseOccurs(compositor_node.attribute("maxOccurs"), 1);
 
     std::string_view node_name = compositor_node.name();
-    if (node_name == XsdName("sequence")) {
+    if (node_name == XsdNameFor(compositor_node, "sequence")) {
         model.model_type = "sequence";
         ProcessSequenceChildren(compositor_node, model);
-    } else if (node_name == XsdName("choice")) {
+    } else if (node_name == XsdNameFor(compositor_node, "choice")) {
         model.model_type = "choice";
         ProcessChoiceChildren(compositor_node, model);
         // Populate choice_groups_occurrences for each group added by ProcessChoiceChildren.
@@ -43,7 +43,7 @@ auto SchemaParser::ProcessCompositor(pugi::xml_node compositor_node) -> ContentM
         while (model.choice_groups_occurrences.size() < model.choice_groups.size()) {
             model.choice_groups_occurrences.emplace_back(model.min_occurs, model.max_occurs);
         }
-    } else if (node_name == XsdName("all")) {
+    } else if (node_name == XsdNameFor(compositor_node, "all")) {
         model.model_type = "all";
         ProcessAllChildren(compositor_node, model);
     }
@@ -75,9 +75,9 @@ auto SchemaParser::ProcessCompositor(pugi::xml_node compositor_node) -> ContentM
 void SchemaParser::ProcessSequenceChildren(pugi::xml_node seq_node, ContentModelInfo& model) {
     for (auto child : seq_node.children()) {
         std::string_view child_name = child.name();
-        if (child_name == XsdName("element")) {
+        if (child_name == XsdNameFor(child, "element")) {
             model.elements.push_back(ProcessElement(child));
-        } else if (child_name == XsdName("choice")) {
+        } else if (child_name == XsdNameFor(child, "choice")) {
             int choice_min = ParseOccurs(child.attribute("minOccurs"), 1);
             int choice_max = ParseOccurs(child.attribute("maxOccurs"), 1);
             size_t before = model.elements.size();
@@ -89,7 +89,7 @@ void SchemaParser::ProcessSequenceChildren(pugi::xml_node seq_node, ContentModel
                 model.choice_groups_occurrences.emplace_back(1, 1);
             }
             model.choice_groups_occurrences.emplace_back(choice_min, choice_max);
-        } else if (child_name == XsdName("sequence")) {
+        } else if (child_name == XsdNameFor(child, "sequence")) {
             // Nested sequence within sequence: flatten into parent model.
             // If the nested sequence has minOccurs="0", all its children become effectively optional.
             int nested_min = ParseOccurs(child.attribute("minOccurs"), 1);
@@ -112,7 +112,7 @@ void SchemaParser::ProcessSequenceChildren(pugi::xml_node seq_node, ContentModel
                     }
                 }
             }
-        } else if (child_name == XsdName("any")) {
+        } else if (child_name == XsdNameFor(child, "any")) {
             ElementInfo any_elem;
             any_elem.name = "*";
             any_elem.type_name = "any";
@@ -129,7 +129,7 @@ void SchemaParser::ProcessSequenceChildren(pugi::xml_node seq_node, ContentModel
             }
             any_elem.documentation = ExtractDocumentation(child);
             model.elements.push_back(std::move(any_elem));
-        } else if (child_name == XsdName("group")) {
+        } else if (child_name == XsdNameFor(child, "group")) {
             int group_min = ParseOccurs(child.attribute("minOccurs"), 1);
             int group_max = ParseOccurs(child.attribute("maxOccurs"), 1);
             ProcessGroupRef(child, model);
@@ -151,7 +151,7 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
     for (auto branch : choice_node.children()) {
         std::string_view branch_name = branch.name();
 
-        if (branch_name == XsdName("element")) {
+        if (branch_name == XsdNameFor(branch, "element")) {
             // Single-element branch.
             auto elem = ProcessElement(branch);
             elem.choice_path = elem.name;
@@ -171,7 +171,7 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
             }
             model.elements.push_back(std::move(elem));
 
-        } else if (branch_name == XsdName("sequence")) {
+        } else if (branch_name == XsdNameFor(branch, "sequence")) {
             // Sequence-within-choice: delegate to ProcessSequenceChildren for full handling
             // (elements, group refs, nested compositors), then post-process with choice_path.
             std::string first_name;
@@ -228,7 +228,7 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
                 model.sequence_groups.push_back(std::move(seq_group));
             }
 
-        } else if (branch_name == XsdName("choice")) {
+        } else if (branch_name == XsdNameFor(branch, "choice")) {
             // Nested choice: merge its alternatives into the outer choice_group.
             size_t cg_before = model.choice_groups.size();
             size_t cgo_before = model.choice_groups_occurrences.size();
@@ -254,7 +254,7 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
                         model.choice_groups_documentation.end());
                 }
             }
-        } else if (branch_name == XsdName("group")) {
+        } else if (branch_name == XsdNameFor(branch, "group")) {
             // Group reference as a choice branch — inline its compositor content.
             // Merge any new choice_groups created by the group ref into the outer choice_group.
             size_t cg_before = model.choice_groups.size();
@@ -359,13 +359,13 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
 void SchemaParser::ProcessAllChildren(pugi::xml_node all_node, ContentModelInfo& model) {
     for (auto child : all_node.children()) {
         std::string_view child_name = child.name();
-        if (child_name == XsdName("element")) {
+        if (child_name == XsdNameFor(child, "element")) {
             auto elem = ProcessElement(child);
             if (elem.max_occurs > 1 || elem.max_occurs == kUnbounded) {
                 elem.max_occurs = 1;
             }
             model.elements.push_back(std::move(elem));
-        } else if (child_name == XsdName("group")) {
+        } else if (child_name == XsdNameFor(child, "group")) {
             ProcessGroupRef(child, model);
         }
     }
@@ -393,13 +393,13 @@ void SchemaParser::ProcessGroupRef(pugi::xml_node group_ref_node, ContentModelIn
     // A named group has exactly one child compositor (sequence, choice, or all).
     for (auto child : group_node.children()) {
         std::string_view child_name = child.name();
-        if (child_name == XsdName("sequence")) {
+        if (child_name == XsdNameFor(child, "sequence")) {
             ProcessSequenceChildren(child, model);
             break;
-        } else if (child_name == XsdName("choice")) {
+        } else if (child_name == XsdNameFor(child, "choice")) {
             ProcessChoiceChildren(child, model);
             break;
-        } else if (child_name == XsdName("all")) {
+        } else if (child_name == XsdNameFor(child, "all")) {
             ProcessAllChildren(child, model);
             break;
         }

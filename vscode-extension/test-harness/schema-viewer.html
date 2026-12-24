@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XML Visual Editor — Interactive XSD Schema Viewer</title>
+  <link rel="stylesheet" href="../dist/webviews/schema-viewer.css" />
+</head>
+<body>
+  <div id="schema-viewer-root"></div>
+  <script src="../dist/webviews/schema-viewer.js"></script>
+  <script>
+    (function () {
+      const listeners = new Set();
+      const outgoing = [];
+      const transport = {
+        postMessage(msg) {
+          outgoing.push(msg);
+          if (msg.type === 'exportSvg') {
+            const blob = new Blob([msg.svgContent], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = msg.suggestedFilename || 'schema.svg';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          if (msg.type === 'selectRootSymbol' && window.__svHarness && window.__svHarness.onSelectSymbol) {
+            window.__svHarness.onSelectSymbol(msg.symbolId, msg.kind);
+          }
+        },
+        onMessage(handler) {
+          listeners.add(handler);
+          return () => listeners.delete(handler);
+        },
+      };
+
+      const dispatch = (msg) => {
+        for (const fn of listeners) fn(msg);
+      };
+
+      const container = document.getElementById('schema-viewer-root');
+      const mounted = window.__xveMountSchemaViewer(container, transport);
+
+      window.__svHarness = {
+        loadSchema(overview, rootNode, initialExpandedIds, selectedNodeId) {
+          dispatch({
+            type: 'loadSchema',
+            overview,
+            rootNode,
+            initialExpandedIds,
+            selectedNodeId,
+          });
+        },
+        expandNodeResult(nodeId, compositor, attributes, enclosureTypeName) {
+          dispatch({ type: 'expandNodeResult', nodeId, compositor, attributes, enclosureTypeName });
+        },
+        getOutgoingMessages() {
+          return outgoing.slice();
+        },
+        clearOutgoingMessages() {
+          outgoing.length = 0;
+        },
+        getSnapshot() {
+          return mounted.store.getSnapshot();
+        },
+        store: mounted.store,
+      };
+    })();
+  </script>
+</body>
+</html>

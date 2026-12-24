@@ -35,41 +35,26 @@ interface ElementsPanelData {
 }
 
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export class ElementsPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastContext: CursorContext | undefined;
+  private readOnlyMode = false;
+  private schemaModeSchemaId: string | undefined;
   private updateGeneration = 0;
 
-  private readonly _onElementSelected = new vscode.EventEmitter<{
-    name: string;
-    schemaId: string;
-  }>();
-  readonly onElementSelected: vscode.Event<{ name: string; schemaId: string }> =
-    this._onElementSelected.event;
-
-  private readonly _onInsertElement = new vscode.EventEmitter<{
-    name: string;
-    compositorInsert: boolean;
-  }>();
-  readonly onInsertElement: vscode.Event<{ name: string; compositorInsert: boolean }> =
-    this._onInsertElement.event;
-
-  private readonly _onFocusedChildChanged = new vscode.EventEmitter<{
-    name: string;
-    schemaId: string;
-    parentPath: string[];
-  } | null>();
+  private readonly _onElementSelected = new vscode.EventEmitter<{ name: string; schemaId: string }>();
+  readonly onElementSelected = this._onElementSelected.event;
+  private readonly _onInsertElement = new vscode.EventEmitter<{ name: string; compositorInsert: boolean }>();
+  readonly onInsertElement = this._onInsertElement.event;
+  private readonly _onFocusedChildChanged = new vscode.EventEmitter<{ name: string; schemaId: string; parentPath: string[] } | null>();
   readonly onFocusedChildChanged = this._onFocusedChildChanged.event;
-
   private readonly _onRequestRefresh = new vscode.EventEmitter<void>();
-  readonly onRequestRefresh: vscode.Event<void> = this._onRequestRefresh.event;
+  readonly onRequestRefresh = this._onRequestRefresh.event;
+  private readonly _onSelectEnumValue = new vscode.EventEmitter<string>();
+  readonly onSelectEnumValue = this._onSelectEnumValue.event;
 
   constructor(private readonly engineClient: EngineClient) {}
 
@@ -96,16 +81,20 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         compositorInsert?: boolean;
       }) => {
         switch (message.type) {
-          case 'selectNode':
-            if (message.name && message.nodeType === 'element' && this.lastContext?.schemaId) {
+          case 'selectNode': {
+            const activeSchemaId = this.readOnlyMode
+              ? this.schemaModeSchemaId
+              : this.lastContext?.schemaId;
+            if (message.name && message.nodeType === 'element' && activeSchemaId) {
               this._onElementSelected.fire({
                 name: message.name,
-                schemaId: this.lastContext.schemaId,
+                schemaId: activeSchemaId,
               });
             }
             break;
+          }
           case 'insertElement':
-            if (message.name) {
+            if (!this.readOnlyMode && message.name) {
               this._onInsertElement.fire({
                 name: message.name,
                 compositorInsert: !!message.compositorInsert,
@@ -113,8 +102,14 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
             }
             break;
           case 'selectEnumValue':
-            if (message.value !== undefined) {
-              void this.applyEnumValueEdit(message.value);
+            if (!this.readOnlyMode && message.value !== undefined) {
+              const isCustomTab =
+                vscode.window.tabGroups.activeTabGroup?.activeTab?.input instanceof vscode.TabInputCustom;
+              if (!isCustomTab && vscode.window.activeTextEditor?.document.languageId === 'xml') {
+                void this.applyEnumValueEdit(message.value);
+              } else {
+                this._onSelectEnumValue.fire(message.value);
+              }
             }
             break;
         }
@@ -133,9 +128,82 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  /** Show read-only schema structure & enumerations for an element selected in Schema Viewer. */
+  async showSchemaElement(
+    elementName: string,
+    schemaId: string,
+    elementPath: string[],
+  ): Promise<void> {
+    const generation = ++this.updateGeneration;
+    this.readOnlyMode = true;
+    this.schemaModeSchemaId = schemaId;
+
+    if (!this.view || !this.engineClient.isReady()) return;
+
+    void this.view.webview.postMessage({
+      type: 'updateContent',
+      html: '<div class="empty-state"><span class="loading">Loading schema structure...</span></div>',
+    });
+
+    try {
+      const result = (await this.engineClient.sendRequest(
+        'helper.getElementsPanelData',
+        {
+          schema_id: schemaId,
+          element_name: elementName,
+          element_path: elementPath,
+        },
+        30000,
+      )) as ElementsPanelData;
+
+      if (generation !== this.updateGeneration) return;
+
+      if (!result?.content_model || result.content_model.length === 0) {
+        const fakeCtx: CursorContext = {
+          elementName,
+          elementPath,
+          cursorContext: 'E',
+          currentAttribute: null,
+          schemaId,
+          documentUri: '',
+          documentText: '',
+          cursorOffset: 0,
+          precedingSiblingName: null,
+        };
+        const enumHtml = await this.getEnumValuesHtml(fakeCtx);
+        if (generation !== this.updateGeneration) return;
+        if (enumHtml) {
+          void this.view.webview.postMessage({ type: 'updateContent', html: enumHtml });
+          return;
+        }
+        void this.view.webview.postMessage({
+          type: 'updateContent',
+          html: `<div class="empty-state">&lt;${escapeHtml(elementName)}&gt; has simple content (no child elements).</div>`,
+        });
+        return;
+      }
+
+      const state: RowBuilderState = { rowIndex: 0 };
+      let rows = '';
+      for (const entry of result.content_model) {
+        rows += buildContentModelRows(entry, 0, state, 10, true, undefined, undefined);
+      }
+      const html = getTableHtml(rows, { v2Mode: true, showFilter: true });
+      void this.view.webview.postMessage({ type: 'updateContent', html });
+    } catch (err) {
+      if (generation !== this.updateGeneration) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      void this.view.webview.postMessage({
+        type: 'updateContent',
+        html: `<div class="empty-state">${escapeHtml(msg)}</div>`,
+      });
+    }
+  }
+
   async update(context: CursorContext): Promise<void> {
     const generation = ++this.updateGeneration;
     this.lastContext = context;
+    this.readOnlyMode = false;
 
     if (!this.view) {
       return;
@@ -391,6 +459,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     this._onInsertElement.dispose();
     this._onFocusedChildChanged.dispose();
     this._onRequestRefresh.dispose();
+    this._onSelectEnumValue.dispose();
   }
 
   private getSkeletonHtml(): string {

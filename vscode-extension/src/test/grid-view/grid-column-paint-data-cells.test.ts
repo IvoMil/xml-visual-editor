@@ -200,11 +200,11 @@ suite('data-cell paint attributes for Bug 2 and Bug 4', () => {
     const m = /<div class="g-drill-box"[^>]*data-cell-column-id="([^"]+)"[^>]*data-parent-row-id="([^"]+)"/.exec(html);
     assert.ok(m, 'drill-box wrapper must be emitted');
     assert.ok(
-      /#col\/alpha$/.test(m![1]),
-      `drill-box must carry data-cell-column-id for the alpha column; got: ${m![1]}`,
+      /#col\/alpha$/.test(m[1]),
+      `drill-box must carry data-cell-column-id for the alpha column; got: ${m[1]}`,
     );
     assert.strictEqual(
-      m![2],
+      m[2],
       `${GROUP}/entry[1]`,
       'drill-box parent-row-id must reference entry[1]',
     );

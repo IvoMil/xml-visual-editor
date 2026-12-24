@@ -17,13 +17,12 @@ env:
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
 
 jobs:
-  build-and-test:
-    name: Build (${{ matrix.os }})
+  cpp-build-and-test:
+    name: C++ Core Build & Catch2 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # TODO: Re-enable ubuntu-latest and macos-latest when platform builds are fixed
         os: [windows-latest]
         include:
           - os: windows-latest
@@ -32,45 +31,109 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgGitCommitId: 'b322364f06308bdd24823f9d8f03fe0cc86fd46f'
+      - name: Setup vcpkg (pre-installed runner image)
+        shell: pwsh
+        run: |
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { 'C:\vcpkg' }
+          if (-not (Test-Path "$vcpkgRoot\vcpkg.exe")) {
+            throw "Pre-installed vcpkg not found at $vcpkgRoot"
+          }
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using pre-installed vcpkg at $vcpkgRoot"
+          & "$vcpkgRoot\vcpkg.exe" version
 
       - name: Export GitHub Actions cache variables
         uses: actions/github-script@v7
         with:
           script: |
-            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
-            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+            const cacheUrl = process.env.ACTIONS_CACHE_URL || '';
+            const runtimeToken = process.env.ACTIONS_RUNTIME_TOKEN || '';
+            if (cacheUrl && runtimeToken) {
+              core.exportVariable('ACTIONS_CACHE_URL', cacheUrl);
+              core.exportVariable('ACTIONS_RUNTIME_TOKEN', runtimeToken);
+              core.exportVariable('VCPKG_BINARY_SOURCES', 'clear;x-gha,readwrite');
+            } else {
+              core.exportVariable('VCPKG_BINARY_SOURCES', 'clear');
+            }
 
       - name: Configure CMake
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          VCPKG_KEEP_ENV_VARS: "CMAKE_POLICY_VERSION_MINIMUM"
         run: cmake --preset ${{ matrix.preset }}
 
       - name: Build
         run: cmake --build build/${{ matrix.preset }} --config Release
 
-      - name: Test
+      - name: Test (Catch2)
         run: ctest --test-dir build/${{ matrix.preset }} --build-config Release -V
 
-  format-check:
-    name: Format Check
+  vscode-extension-checks:
+    name: VS Code Extension (Compile, Lint, Unit & Playwright Chromium)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check C++ formatting
-        run: |
-          find core/ cli/ notepad-plus-plus/ -name '*.cpp' -o -name '*.h' | \
-            xargs clang-format-17 --dry-run -Werror 2>&1 || true
-        continue-on-error: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: vscode-extension/package-lock.json
 
-      - name: Check TypeScript formatting
-        if: hashFiles('vscode-extension/package.json') != ''
+      - name: Install extension dependencies
+        working-directory: vscode-extension
+        run: npm ci
+
+      - name: Compile Host TS, Typecheck Webview TS, and Bundle with esbuild
+        working-directory: vscode-extension
+        run: npm run compile
+
+      - name: ESLint (.ts and .tsx)
+        working-directory: vscode-extension
+        run: npm run lint
+
+      - name: Run L2 Node Unit & Grid View Tests
+        working-directory: vscode-extension
+        run: npm run test:unit
+
+      - name: Install Playwright Chromium
+        working-directory: vscode-extension
+        run: npx playwright install --with-deps chromium
+
+      - name: Run L3 Playwright Headless Chromium Webview Tests
+        working-directory: vscode-extension
+        run: npm run test:webview
+
+      - name: Upload Playwright Failure Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: vscode-extension/test-results/
+          retention-days: 7
+
+  quality-gates:
+    name: Quality Gates (Annotations & 500-Line Ceiling)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Annotation Gate (no process-historical tokens)
+        shell: pwsh
+        run: ./scripts/check-annotations.ps1
+
+      - name: Production File Size Gate (<= 500 lines)
+        shell: pwsh
         run: |
-          cd vscode-extension
-          if [ -f package-lock.json ]; then
-            npm ci
-            npx prettier --check "src/**/*.ts" || true
-          fi
-        continue-on-error: true
+          $oversized = Get-ChildItem core/include, core/src, vscode-extension/src -Recurse -Include *.cpp,*.h,*.ts,*.tsx |
+            Where-Object { $_.FullName -notmatch '[/\\]test[/\\]' } |
+            ForEach-Object {
+              $lines = (Get-Content $_.FullName | Measure-Object -Line).Lines
+              if ($lines -gt 500) { "$($_.FullName): $lines lines" }
+            }
+          if ($oversized) {
+            Write-Host "Production files exceeding 500-line limit:" -ForegroundColor Red
+            $oversized | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+            exit 1
+          }
+          Write-Host "File size gate: PASS (all production files <= 500 lines)" -ForegroundColor Green

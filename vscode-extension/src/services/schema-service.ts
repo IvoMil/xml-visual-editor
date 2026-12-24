@@ -17,6 +17,10 @@ export type SchemaLoadResult = 'loaded' | 'no-reference' | 'load-failed';
 export class SchemaService implements vscode.Disposable {
   /** Maps document URI → schema_id used by the engine */
   private readonly documentSchemas = new Map<string, string>();
+  /** Maps document URI → resolved local schema file path */
+  private readonly documentSchemaPaths = new Map<string, string>();
+  /** Maps schema_id → resolved local schema file path */
+  private readonly schemaIdToFilePath = new Map<string, string>();
   /** Tracks which schema files have been loaded (by file_path → schema_id) */
   private readonly loadedSchemaFiles = new Map<string, string>();
   private nextSchemaId = 1;
@@ -57,6 +61,7 @@ export class SchemaService implements vscode.Disposable {
       }
       const schemaId = await this.ensureSchemaLoaded(localPath);
       this.documentSchemas.set(document.uri.toString(), schemaId);
+      this.documentSchemaPaths.set(document.uri.toString(), localPath);
       return 'loaded';
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -84,12 +89,46 @@ export class SchemaService implements vscode.Disposable {
     return this.documentSchemas.get(documentUri);
   }
 
+  getSchemaFilePathForDocument(documentUri: string): string | undefined {
+    const direct = this.documentSchemaPaths.get(documentUri);
+    if (direct) return direct;
+    const schemaId = this.documentSchemas.get(documentUri);
+    return schemaId ? this.schemaIdToFilePath.get(schemaId) : undefined;
+  }
+
+  getSchemaFilePathForId(schemaId: string): string | undefined {
+    return this.schemaIdToFilePath.get(schemaId);
+  }
+
+  async resolveSchemaFilePathForDocument(
+    document: vscode.TextDocument,
+  ): Promise<string | undefined> {
+    if (document.uri.fsPath.toLowerCase().endsWith('.xsd')) {
+      return document.uri.fsPath;
+    }
+    const existing = this.getSchemaFilePathForDocument(document.uri.toString());
+    if (existing && fs.existsSync(existing)) {
+      return existing;
+    }
+    const status = await this.loadSchemaForDocument(document);
+    if (status === 'loaded') {
+      return this.getSchemaFilePathForDocument(document.uri.toString());
+    }
+    return undefined;
+  }
+
   associateSchemaWithDocument(documentUri: string, schemaId: string): void {
     this.documentSchemas.set(documentUri, schemaId);
+    const filePath = this.schemaIdToFilePath.get(schemaId);
+    if (filePath) {
+      this.documentSchemaPaths.set(documentUri, filePath);
+    }
   }
 
   dispose(): void {
     this.documentSchemas.clear();
+    this.documentSchemaPaths.clear();
+    this.schemaIdToFilePath.clear();
     this.loadedSchemaFiles.clear();
     for (const d of this.disposables) {
       d.dispose();
@@ -118,6 +157,7 @@ export class SchemaService implements vscode.Disposable {
     }
 
     this.loadedSchemaFiles.set(filePath, schemaId);
+    this.schemaIdToFilePath.set(schemaId, filePath);
     return schemaId;
   }
 

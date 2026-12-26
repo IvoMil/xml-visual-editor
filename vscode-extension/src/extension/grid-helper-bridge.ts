@@ -8,11 +8,16 @@ import { InfoPanelProvider } from '../panels/info-panel';
 import { XmlActionsProvider } from '../panels/xml-actions-provider';
 import { GridViewPanel } from '../grid-view/grid-view-panel';
 import { SchemaViewerPanel } from '../schema-viewer/schema-viewer-panel';
+import { EngineClient } from '../engine/engine-client';
 import { buildGridCursorContext } from './grid-cursor-context';
+import { isXsdDocumentUri, syncXsdHelperPanels } from './xsd-helper-sync';
+import { findXmlNodeOffset } from '../utils/xml-node-locator';
+import { openGenerateSampleXmlDialog } from '../sample-xml/sample-xml-controller';
 
 export { buildGridCursorContext } from './grid-cursor-context';
 
 export interface GridHelperBridgeDeps {
+  engineClient: EngineClient;
   gridViewProvider: GridViewPanel;
   schemaViewerProvider: SchemaViewerPanel;
   schemaService: SchemaService;
@@ -37,6 +42,7 @@ export function registerCustomEditorHelperBridge(
   deps: GridHelperBridgeDeps,
 ): void {
   const {
+    engineClient,
     gridViewProvider,
     schemaViewerProvider,
     schemaService,
@@ -71,6 +77,21 @@ export function registerCustomEditorHelperBridge(
 
     gridViewProvider.onDidChangeGridSelection(async (sel) => {
       const uriKey = sel.document.uri.toString();
+      if (isXsdDocumentUri(sel.document.uri.fsPath)) {
+        const text = sel.document.getText();
+        const span = findXmlNodeOffset(text, sel.nodeId, sel.elementPath);
+        const tag = sel.elementPath[sel.elementPath.length - 1] ?? 'schema';
+        await syncXsdHelperPanels(sel.document.uri, text, span?.startOffset ?? 0, tag, {
+          engineClient,
+          schemaService,
+          elementsPanelProvider,
+          attributesPanelProvider,
+          infoPanelProvider,
+          xmlActionsProvider,
+        });
+        return;
+      }
+
       void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
       xmlActionsProvider.setActiveFile(sel.document.uri.fsPath);
 
@@ -166,6 +187,17 @@ export function registerCustomEditorHelperBridge(
     ),
     vscode.commands.registerCommand('xmlVisualEditor.gridMoveRight', () =>
       gridViewProvider.postActionToActivePanel('moveRight'),
+    ),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.generateSampleXml',
+      (uri?: vscode.Uri, preferredRoot?: string) =>
+        openGenerateSampleXmlDialog(
+          context.extensionUri,
+          engineClient,
+          schemaService,
+          uri,
+          preferredRoot,
+        ),
     ),
     vscode.commands.registerCommand('xmlVisualEditor.insertComment', async () => {
       if (gridViewProvider.isGridViewTabActive()) {

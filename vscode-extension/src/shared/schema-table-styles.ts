@@ -124,5 +124,16 @@ tr.schema-row.selected .cardinality-chip {
 .enum-value.selected { background: var(--vscode-list-activeSelectionBackground, #094771);
   color: var(--vscode-list-activeSelectionForeground, #fff); font-weight: 600; }
 .enum-ind-set { color: var(--vscode-testing-iconPassed, #73c991); font-size: 10px; }
-.enum-ind { color: var(--vscode-descriptionForeground, #888); font-size: 10px; }`;
+.enum-ind { color: var(--vscode-descriptionForeground, #888); font-size: 10px; }
+.doc-tooltip {
+  display: none; position: fixed; z-index: 100; max-width: 320px; padding: 6px 9px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-editor-foreground, #ccc));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-editorWidget-border, #454545));
+  border-radius: 3px; box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+  font-size: 11.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
+  pointer-events: none;
+}
+.doc-tooltip.visible { display: block; }
+.doc-tooltip-title { font-weight: 600; margin-bottom: 3px; color: var(--xve-tag-color, #4EC9B0); }`;
 }

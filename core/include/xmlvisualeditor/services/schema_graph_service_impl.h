@@ -24,6 +24,8 @@ public:
 
     auto SearchGraphSymbols(const std::string& schema_id, const std::string& query) -> nlohmann::json override;
 
+    auto GenerateSampleXml(const std::string& schema_id, const nlohmann::json& options) -> nlohmann::json override;
+
 private:
     ISchemaService* schema_service_;
 };

@@ -55,8 +55,14 @@ export function focusNodeByIdInStore(
     const m = /^([^[]+)(?:\[(\d+)\])?$/.exec(seg);
     return { name: m ? m[1] : seg, ord: m && m[2] ? Math.max(1, parseInt(m[2], 10)) : 1 };
   };
+  const sameTag = (a: string, b: string): boolean => {
+    if (a === b) return true;
+    const la = a.includes(':') ? a.slice(a.indexOf(':') + 1) : a;
+    const lb = b.includes(':') ? b.slice(b.indexOf(':') + 1) : b;
+    return la === lb;
+  };
   const rootSeg = parseSeg(parts[0]);
-  if (rootSeg.name !== root.name) return null;
+  if (!sameTag(rootSeg.name, root.name)) return null;
 
   const chain: GridNode[] = [root];
   let cur = root;
@@ -69,7 +75,7 @@ export function focusNodeByIdInStore(
         if (ch.type !== 'comment') continue;
         if (++seen === ord) { next = ch; break; }
       } else {
-        if (ch.type !== 'element' || ch.name !== name) continue;
+        if (ch.type !== 'element' || !sameTag(ch.name, name)) continue;
         if (++seen === ord) { next = ch; break; }
       }
     }
@@ -78,7 +84,7 @@ export function focusNodeByIdInStore(
     cur = next;
   }
 
-  // Expand every ancestor along the chain (and table-group representative for table runs!)
+  // Expand every ancestor along the chain (and exact contiguous table-group representative!)
   for (let i = 0; i < chain.length - 1; i++) {
     const anc = chain[i];
     if (anc.type !== 'comment' && (anc.hasChildren || anc.hasAttributes || anc.isTableLike)) {
@@ -86,13 +92,21 @@ export function focusNodeByIdInStore(
     }
     const child = chain[i + 1];
     if (child.siblingCount > 1 && child.type === 'element') {
-      const firstOfRun = anc.children.find(
-        (c) => c.type === 'element' && c.name === child.name && c.siblingIndex === 1,
-      );
-      if (firstOfRun) firstOfRun.isExpanded = true;
+      let runStartIdx = anc.children.indexOf(child);
+      while (
+        runStartIdx > 0 &&
+        anc.children[runStartIdx - 1].type === 'element' &&
+        anc.children[runStartIdx - 1].name === child.name
+      ) {
+        runStartIdx--;
+      }
+      if (runStartIdx >= 0) anc.children[runStartIdx].isExpanded = true;
     }
   }
-  if (attrName && cur.hasAttributes) {
+  if (
+    cur.type === 'element' &&
+    (cur.hasChildren || cur.hasAttributes || cur.isTableLike)
+  ) {
     cur.isExpanded = true;
   }
 
@@ -117,12 +131,14 @@ export function focusNodeByIdInStore(
     return resolveGridElementPath(cur.nodeId, colId);
   }
 
-  // Case 2: Direct child element or comment inside a table row (e.g. `/grids/regular[2]/description`)
+  // Case 2: Direct single-child element or comment inside a table row (e.g. `/grids/regular[2]/description`)
+  // Note: repeated-sibling elements (`cur.siblingCount > 1`) render as rows inside their own nested table!
   if (
     !attrName &&
     parent &&
     grand &&
     parent.siblingCount > 1 &&
+    (cur.type === 'comment' || cur.siblingCount <= 1) &&
     toggleState.isTableModeOn(grand.nodeId, grand.isTableLike)
   ) {
     let colId: string | null = null;

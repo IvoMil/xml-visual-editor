@@ -22,6 +22,13 @@ const webviewEntries = [
     cssSources: ['src/schema-viewer/styles/schema-viewer.css'],
     outCss: 'dist/webviews/schema-viewer.css',
   },
+  {
+    name: 'sample-xml-dialog',
+    entry: 'src/sample-xml/webview/main.tsx',
+    outJs: 'dist/webviews/sample-xml-dialog.js',
+    cssSources: ['src/sample-xml/styles/sample-xml-dialog.css'],
+    outCss: 'dist/webviews/sample-xml-dialog.css',
+  },
 ];
 
 function copyCssFiles() {

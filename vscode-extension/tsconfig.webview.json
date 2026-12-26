@@ -17,6 +17,7 @@
   },
   "include": [
     "src/shared-protocol/**/*.ts",
+    "src/shared-protocol/**/*.tsx",
     "src/grid-view/grid-view-types.ts",
     "src/grid-view/model/**/*.ts",
     "src/grid-view/view/group-table-runs.ts",
@@ -25,6 +26,8 @@
     "src/schema-viewer/model/**/*.ts",
     "src/schema-viewer/mock/**/*.ts",
     "src/schema-viewer/webview/**/*.ts",
-    "src/schema-viewer/webview/**/*.tsx"
+    "src/schema-viewer/webview/**/*.tsx",
+    "src/sample-xml/webview/**/*.ts",
+    "src/sample-xml/webview/**/*.tsx"
   ]
 }

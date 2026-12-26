@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SchemaViewerStore } from '../model/schema-store';
 import { SchemaContextMenu, SchemaContextMenuState } from './SchemaContextMenu';
 import { SchemaDiagramSvg } from './SchemaDiagramSvg';
+import { SchemaListView } from './SchemaListView';
 import { SchemaToolbar } from './SchemaToolbar';
 
 interface SchemaViewerAppProps {
@@ -49,7 +50,7 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
     }
   }, [snap.selectedNodeId, snap.layout, snap.zoom]);
 
-  // Keyboard navigation (Arrow keys, + / - expand/collapse, Escape closes menu)
+  // Keyboard navigation (Diagram mode: Arrow keys, + / - expand/collapse, Escape closes menu)
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent): void => {
       const active = document.activeElement;
@@ -66,6 +67,8 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
         setContextMenu(null);
         return;
       }
+
+      if (store.getSnapshot().viewMode === 'list') return;
 
       switch (ev.key) {
         case 'ArrowDown':
@@ -153,12 +156,24 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
     store.selectNode(nodeId);
 
     const maxX = Math.max(8, window.innerWidth - 250);
-    const maxY = Math.max(8, window.innerHeight - 120);
+    const maxY = Math.max(8, window.innerHeight - 200);
     setContextMenu({
       x: Math.min(ev.clientX, maxX),
       y: Math.min(ev.clientY, maxY),
+      viewMode: 'diagram',
       node,
       xpath: store.getXPath(nodeId),
+    });
+  };
+
+  const handleListContextMenu = (ev: MouseEvent, entry: (typeof listEntries)[number]): void => {
+    const maxX = Math.max(8, window.innerWidth - 250);
+    const maxY = Math.max(8, window.innerHeight - 200);
+    setContextMenu({
+      x: Math.min(ev.clientX, maxX),
+      y: Math.min(ev.clientY, maxY),
+      viewMode: 'list',
+      listEntry: entry,
     });
   };
 
@@ -167,17 +182,51 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
     viewportRef.current?.focus();
   };
 
+  const listEntries =
+    snap.overview?.listEntries ??
+    (snap.overview
+      ? [
+          ...snap.overview.rootElements.map((s) => ({
+            id: s.id,
+            kind: 'element' as const,
+            name: s.name,
+            documentation: s.documentation,
+            source: s.source,
+            canOpenDiagram: true,
+          })),
+          ...snap.overview.complexTypes.map((s) => ({
+            id: s.id,
+            kind: 'complexType' as const,
+            name: s.name,
+            documentation: s.documentation,
+            source: s.source,
+            canOpenDiagram: true,
+          })),
+          ...snap.overview.simpleTypes.map((s) => ({
+            id: s.id,
+            kind: 'simpleType' as const,
+            name: s.name,
+            documentation: s.documentation,
+            source: s.source,
+            canOpenDiagram: true,
+          })),
+        ]
+      : []);
+
   return (
     <div class="sv-app" onClick={() => setContextMenu(null)}>
       <SchemaToolbar
         overview={snap.overview}
         rootNode={snap.rootNode}
+        viewMode={snap.viewMode}
         breadcrumb={snap.breadcrumb}
         showInlineDocs={snap.showInlineDocs}
         showAttributes={snap.showAttributes}
         zoom={snap.zoom}
         searchQuery={snap.searchQuery}
         searchHits={snap.searchHits}
+        onSetViewMode={(m) => store.setViewMode(m)}
+        onSwitchToGridView={() => store.switchXsdView('grid')}
         onSelectRootSymbol={(id, kind) => store.selectRootSymbol(id, kind)}
         onSelectBreadcrumb={selectAndFocus}
         onToggleDocs={() => store.toggleInlineDocs()}
@@ -190,51 +239,68 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           viewportRef.current?.focus();
         }}
         onExportSvg={handleExportSvg}
+        onGenerateSampleXml={() =>
+          store.generateSampleXml(
+            snap.rootNode?.id.startsWith('el:/') ? snap.rootNode.name : undefined,
+          )
+        }
       />
 
       <div class="sv-workspace">
-        <div
-          ref={viewportRef}
-          class="sv-canvas-viewport"
-          tabIndex={0}
-          onClick={() => viewportRef.current?.focus()}
-          onWheel={handleWheel}
-          onContextMenu={handleContextMenu}
-        >
-          {snap.layout ? (
-            <SchemaDiagramSvg
-              layout={snap.layout}
-              selectedNodeId={snap.selectedNodeId}
-              highlightedIds={highlightedIds}
-              zoom={snap.zoom}
-              onSelectElement={selectAndFocus}
-              onToggleElement={(id) => {
-                store.toggleExpandElement(id);
-                viewportRef.current?.focus();
-              }}
-              onToggleCompositor={(id) => {
-                store.toggleExpandCompositor(id);
-                viewportRef.current?.focus();
-              }}
-              svgRef={(el) => {
-                svgRef.current = el;
-              }}
-            />
-          ) : (
-            <div class="sv-empty-state">
-              <p>{snap.emptyMessage ?? 'Loading XSD Schema diagram...'}</p>
-              {snap.canLoadSchema ? (
-                <button
-                  type="button"
-                  class="sv-btn active"
-                  onClick={() => store.requestLoadSchema()}
-                >
-                  Load XSD Schema...
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
+        {snap.viewMode === 'list' && snap.overview ? (
+          <SchemaListView
+            entries={listEntries}
+            selectedEntryId={snap.selectedListEntryId}
+            searchQuery={snap.searchQuery}
+            onSelectEntry={(entry) => store.selectListEntry(entry)}
+            onOpenDiagram={(entry) => store.openListEntryInDiagram(entry)}
+            onOpenInclude={(loc) => store.openIncludeFile(loc)}
+            onContextMenuEntry={handleListContextMenu}
+          />
+        ) : (
+          <div
+            ref={viewportRef}
+            class="sv-canvas-viewport"
+            tabIndex={0}
+            onClick={() => viewportRef.current?.focus()}
+            onWheel={handleWheel}
+            onContextMenu={handleContextMenu}
+          >
+            {snap.layout ? (
+              <SchemaDiagramSvg
+                layout={snap.layout}
+                selectedNodeId={snap.selectedNodeId}
+                highlightedIds={highlightedIds}
+                zoom={snap.zoom}
+                onSelectElement={selectAndFocus}
+                onToggleElement={(id) => {
+                  store.toggleExpandElement(id);
+                  viewportRef.current?.focus();
+                }}
+                onToggleCompositor={(id) => {
+                  store.toggleExpandCompositor(id);
+                  viewportRef.current?.focus();
+                }}
+                svgRef={(el) => {
+                  svgRef.current = el;
+                }}
+              />
+            ) : (
+              <div class="sv-empty-state">
+                <p>{snap.emptyMessage ?? 'Loading XSD Schema diagram...'}</p>
+                {snap.canLoadSchema ? (
+                  <button
+                    type="button"
+                    class="sv-btn active"
+                    onClick={() => store.requestLoadSchema()}
+                  >
+                    Load XSD Schema...
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {contextMenu ? (
@@ -242,7 +308,13 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           menu={contextMenu}
           onCopyXPath={(id) => store.copyXPath(id)}
           onOpenSource={(file, line, fullPath) => store.openSource(file, line, fullPath)}
-          onSwitchToTextView={(node) => store.switchToTextView(node)}
+          onOpenDiagram={(entry) => store.openListEntryInDiagram(entry)}
+          onSwitchToListView={() => store.setViewMode('list')}
+          onSwitchToGridView={() => store.switchXsdView('grid')}
+          onSwitchToTextView={(node, line) =>
+            node ? store.switchToTextView(node) : store.switchXsdView('text', line)
+          }
+          onGenerateSampleXml={(rootHint) => store.generateSampleXml(rootHint)}
           onClose={() => setContextMenu(null)}
         />
       ) : null}

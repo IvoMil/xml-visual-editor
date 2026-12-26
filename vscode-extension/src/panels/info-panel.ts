@@ -104,6 +104,15 @@ export class InfoPanelProvider implements vscode.WebviewViewProvider {
     await this.fetchAndDisplay(elementName, schemaId, elementPath, this.lastContext?.documentUri);
   }
 
+  /** Render precomputed read-only details (used for XSD 1.0 construct metadata inspection). */
+  showReadOnlyDetails(details: Record<string, unknown>): void {
+    ++this.updateGeneration;
+    this.previewMode = false;
+    if (this.view) {
+      void this.view.webview.postMessage({ type: 'updateInfo', details, isPreview: false });
+    }
+  }
+
   /** Display pure XSD schema details for an element selected in the Schema Viewer. */
   async showSchemaElement(
     elementName: string,

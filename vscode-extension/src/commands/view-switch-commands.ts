@@ -1,7 +1,15 @@
 import * as vscode from 'vscode';
 import { GridViewPanel } from '../grid-view/grid-view-panel';
 import { SchemaViewerPanel } from '../schema-viewer/schema-viewer-panel';
-import { resolveXsdCursorTarget } from '../schema-viewer/model/xsd-cursor-resolver';
+import {
+  SCHEMA_DIAGRAM_VIEW_TYPE,
+  SCHEMA_LIST_VIEW_TYPE,
+  XSD_GRID_VIEW_TYPE,
+} from '../schema-viewer/schema-viewer-providers';
+import {
+  resolveXsdCursorTarget,
+  resolveXsdLineOffset,
+} from '../schema-viewer/model/xsd-cursor-resolver';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { CursorContext } from '../services/cursor-tracking-service';
 import { SchemaService } from '../services/schema-service';
@@ -49,6 +57,26 @@ export function resolveTextEditorElementPath(editor: vscode.TextEditor): string[
     path.push(info.precedingSiblingName);
   }
   return path;
+}
+
+function isActiveTabForUri(uriStr: string): boolean {
+  const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (!activeTab) return false;
+  if (activeTab.input instanceof vscode.TabInputText) {
+    return activeTab.input.uri.toString() === uriStr;
+  }
+  if (activeTab.input instanceof vscode.TabInputCustom) {
+    return activeTab.input.uri.toString() === uriStr;
+  }
+  return false;
+}
+
+async function openInPlaceOrNew(uri: vscode.Uri, viewType: string): Promise<void> {
+  if (isActiveTabForUri(uri.toString())) {
+    await vscode.commands.executeCommand('reopenActiveEditorWith', viewType);
+  } else {
+    await vscode.commands.executeCommand('vscode.openWith', uri, viewType);
+  }
 }
 
 export function registerViewSwitchCommands(
@@ -112,37 +140,9 @@ export function registerViewSwitchCommands(
         const uriStr = uri.toString();
         const isXsd = uri.fsPath.toLowerCase().endsWith('.xsd');
 
-        // Case A: Invoked from an `.xsd` Text Editor -> switch IN-PLACE in the same panel
-        // and focus the exact XSD complexType/element declaration under the cursor!
+        // Case A: Invoked from an `.xsd` file -> open in XSD Diagram View in-place
         if (isXsd) {
-          const activeEd = vscode.window.activeTextEditor;
-          const isActiveXsdText = activeEd && activeEd.document.uri.toString() === uriStr;
-          const xsdTarget = isActiveXsdText
-            ? resolveXsdCursorTarget(
-                activeEd.document.getText(),
-                activeEd.document.offsetAt(activeEd.selection.active),
-              )
-            : undefined;
-
-          if (xsdTarget && (xsdTarget.typeName || xsdTarget.elementName)) {
-            activeElementTracker.setXsdTarget(uriStr, xsdTarget);
-          }
-
-          if (isActiveXsdText) {
-            const focused = xsdTarget
-              ? await schemaViewerProvider.focusXsdTarget(uriStr, xsdTarget)
-              : false;
-            if (!focused) {
-              await vscode.commands.executeCommand('reopenActiveEditorWith', SchemaViewerPanel.viewType);
-            }
-          } else {
-            const focused = xsdTarget
-              ? await schemaViewerProvider.focusXsdTarget(uriStr, xsdTarget)
-              : false;
-            if (!focused) {
-              await vscode.commands.executeCommand('vscode.openWith', uri, SchemaViewerPanel.viewType);
-            }
-          }
+          await vscode.commands.executeCommand('xmlVisualEditor.openXsdDiagramView', uri);
           return;
         }
 
@@ -188,14 +188,101 @@ export function registerViewSwitchCommands(
           activeElementTracker.setPath(xsdUriStr, elementPath);
         }
 
-        const focusedExisting = await schemaViewerProvider.focusElementPath(xsdUriStr, elementPath);
+        const focusedExisting = await schemaViewerProvider.focusElementPath(
+          xsdUriStr,
+          elementPath,
+          'diagram',
+        );
         if (!focusedExisting) {
           await vscode.commands.executeCommand(
             'vscode.openWith',
             targetXsdUri,
-            SchemaViewerPanel.viewType,
+            SCHEMA_DIAGRAM_VIEW_TYPE,
           );
         }
+      },
+    ),
+
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.openXsdDiagramView',
+      async (argUri?: vscode.Uri) => {
+        const uri = argUri ?? getActiveTabUri();
+        if (!uri) return;
+        const uriStr = uri.toString();
+        const activeEd = vscode.window.activeTextEditor;
+        if (activeEd && activeEd.document.uri.toString() === uriStr) {
+          const text = activeEd.document.getText();
+          const off = activeEd.document.offsetAt(activeEd.selection.active);
+          const lineNum = activeEd.selection.active.line + 1;
+          const nid = findXmlNodeIdAtOffset(text, off);
+          if (nid) activeElementTracker.setGridNodeId(uriStr, nid);
+          activeElementTracker.setXsdLine(uriStr, lineNum);
+          if (activeElementTracker.matchesIncludedAnchor(uriStr, lineNum, nid ?? undefined)) {
+            const anchor = activeElementTracker.getIncludedAnchor(uriStr);
+            if (anchor) activeElementTracker.setPath(uriStr, anchor.elementPath);
+          } else {
+            activeElementTracker.setIncludedAnchor(uriStr, undefined);
+            const xsdTarget = resolveXsdCursorTarget(text, off);
+            if (xsdTarget.typeName || xsdTarget.elementName) {
+              activeElementTracker.setXsdTarget(uriStr, xsdTarget);
+            }
+          }
+        }
+        await openInPlaceOrNew(uri, SCHEMA_DIAGRAM_VIEW_TYPE);
+      },
+    ),
+
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.openXsdListView',
+      async (argUri?: vscode.Uri) => {
+        const uri = argUri ?? getActiveTabUri();
+        if (!uri) return;
+        const uriStr = uri.toString();
+        const activeEd = vscode.window.activeTextEditor;
+        if (activeEd && activeEd.document.uri.toString() === uriStr) {
+          const text = activeEd.document.getText();
+          const off = activeEd.document.offsetAt(activeEd.selection.active);
+          const xsdTarget = resolveXsdCursorTarget(text, off);
+          if (xsdTarget.typeName || xsdTarget.elementName) {
+            activeElementTracker.setXsdTarget(uriStr, xsdTarget);
+          }
+          const nid = findXmlNodeIdAtOffset(text, off);
+          if (nid) activeElementTracker.setGridNodeId(uriStr, nid);
+          activeElementTracker.setXsdLine(uriStr, activeEd.selection.active.line + 1);
+        }
+        await openInPlaceOrNew(uri, SCHEMA_LIST_VIEW_TYPE);
+      },
+    ),
+
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.openXsdGridView',
+      async (argUri?: vscode.Uri) => {
+        const uri = argUri ?? getActiveTabUri();
+        if (!uri) return;
+        const uriStr = uri.toString();
+        const activeEd = vscode.window.activeTextEditor;
+        if (activeEd && activeEd.document.uri.toString() === uriStr) {
+          const offset = activeEd.document.offsetAt(activeEd.selection.active);
+          const targetNodeId = findXmlNodeIdAtOffset(activeEd.document.getText(), offset);
+          if (targetNodeId) {
+            activeElementTracker.setGridNodeId(uriStr, targetNodeId);
+            gridViewProvider.setPendingFocusNode(uriStr, targetNodeId);
+          }
+        } else {
+          let targetNodeId = activeElementTracker.getGridNodeId(uriStr);
+          if (!targetNodeId) {
+            const line =
+              schemaViewerProvider.getLastSelection(uriStr)?.source?.line ??
+              activeElementTracker.getXsdLine(uriStr);
+            if (line) {
+              const doc = await vscode.workspace.openTextDocument(uri);
+              const off = resolveXsdLineOffset(doc.getText(), line);
+              targetNodeId = findXmlNodeIdAtOffset(doc.getText(), off) ?? undefined;
+            }
+          }
+          if (targetNodeId) gridViewProvider.setPendingFocusNode(uriStr, targetNodeId);
+        }
+        await openInPlaceOrNew(uri, XSD_GRID_VIEW_TYPE);
       },
     ),
 

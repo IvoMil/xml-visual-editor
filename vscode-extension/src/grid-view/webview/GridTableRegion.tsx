@@ -45,6 +45,7 @@ export interface TableRegionProps {
     parentRowId: string,
     hostColumnId: string,
     key: string,
+    parentRow?: GridNode,
   ) => JSX.Element;
   renderCommentRow: (comment: GridNode, depth: number, key: string) => JSX.Element;
 }
@@ -366,6 +367,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
           node.nodeId,
           drill.cid,
           `drill-${node.nodeId}-${drill.host.nodeId}`,
+          node,
         ),
       );
     }

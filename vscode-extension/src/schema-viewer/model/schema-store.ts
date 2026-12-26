@@ -2,13 +2,17 @@ import {
   HostToSchemaViewerMessage,
   SchemaChildItem,
   SchemaElementNode,
+  SchemaGlobalSymbol,
+  SchemaListEntry,
   SchemaOverview,
+  SchemaViewMode,
   SchemaViewerToHostMessage,
 } from '../../shared-protocol/schema-viewer-protocol';
 import { WebviewTransport } from '../../shared-protocol/webview-transport';
 import { computeSchemaLayout, SchemaLayoutResult } from './schema-layout';
 import {
   collectExpandIdsToDepth,
+  collectNestedCompositorIds,
   collectSearchHits,
   createNavIndex,
   indexElements,
@@ -22,6 +26,8 @@ export interface SchemaViewerSnapshot {
   overview: SchemaOverview | null;
   rootNode: SchemaElementNode | null;
   layout: SchemaLayoutResult | null;
+  viewMode: SchemaViewMode;
+  selectedListEntryId: string | null;
   selectedNodeId: string | null;
   selectedNode: SchemaElementNode | null;
   breadcrumb: SchemaElementNode[];
@@ -41,6 +47,8 @@ type Listener = () => void;
 export class SchemaViewerStore {
   private overview: SchemaOverview | null = null;
   private rootNode: SchemaElementNode | null = null;
+  private viewMode: SchemaViewMode = 'diagram';
+  private selectedListEntryId: string | null = null;
   private nav: NavIndex = createNavIndex();
   private expandedIds = new Set<string>();
   private selectedNodeId: string | null = null;
@@ -143,6 +151,8 @@ export class SchemaViewerStore {
       overview: this.overview,
       rootNode: this.rootNode,
       layout,
+      viewMode: this.viewMode,
+      selectedListEntryId: this.selectedListEntryId,
       selectedNodeId: this.selectedNodeId,
       selectedNode,
       breadcrumb,
@@ -169,11 +179,17 @@ export class SchemaViewerStore {
       return;
     }
 
+    if (msg.type === 'setViewMode') {
+      this.setViewMode(msg.mode);
+      return;
+    }
+
     if (msg.type === 'loadSchema') {
       this.emptyMessage = null;
       this.canLoadSchema = false;
       this.overview = msg.overview;
       this.rootNode = msg.rootNode;
+      if (msg.initialViewMode) this.viewMode = msg.initialViewMode;
       this.reindex();
       this.expandedIds = new Set<string>();
       if (msg.initialExpandedIds && msg.initialExpandedIds.length > 0) {
@@ -185,6 +201,20 @@ export class SchemaViewerStore {
         msg.selectedNodeId && this.nav.byId.has(msg.selectedNodeId)
           ? msg.selectedNodeId
           : msg.rootNode.id;
+      const entries = msg.overview.listEntries ?? [];
+      const focusNode = this.resolveElementForNavId(this.selectedNodeId);
+      const matchedEntry = entries.find(
+        (e) =>
+          (focusNode?.typeName && e.name === focusNode.typeName) ||
+          (focusNode && e.name === focusNode.name) ||
+          e.name === msg.rootNode.name,
+      );
+      if (matchedEntry) {
+        this.selectedListEntryId = matchedEntry.id;
+      } else if (!this.selectedListEntryId || !entries.some((e) => e.id === this.selectedListEntryId)) {
+        const firstSym = entries.find((e) => e.kind === 'element') ?? entries[0] ?? null;
+        this.selectedListEntryId = firstSym?.id ?? null;
+      }
       this.notify();
       this.emitSelection();
       return;
@@ -197,7 +227,7 @@ export class SchemaViewerStore {
         target.attributes = msg.attributes;
         if (msg.enclosureTypeName) target.enclosureTypeName = msg.enclosureTypeName;
         this.expandedIds.add(msg.nodeId);
-        if (msg.compositor) this.expandedIds.add(msg.compositor.id);
+        if (msg.compositor) collectNestedCompositorIds(msg.compositor, this.expandedIds);
         this.reindex();
         this.notify();
       }
@@ -231,7 +261,7 @@ export class SchemaViewerStore {
     if (!node || node.isRecursive) return;
     if (node.compositor || (node.attributes && node.attributes.length > 0)) {
       this.expandedIds.add(nodeId);
-      if (node.compositor) this.expandedIds.add(node.compositor.id);
+      if (node.compositor) collectNestedCompositorIds(node.compositor, this.expandedIds);
       this.notify();
     } else if (node.hasChildren) {
       const pathNodes = this.nav.pathById.get(nodeId) ?? [];
@@ -379,7 +409,47 @@ export class SchemaViewerStore {
     this.emitSelection();
   }
 
-  selectRootSymbol(symbolId: string, kind: 'element' | 'complexType' | 'simpleType' | 'group'): void {
+  setViewMode(mode: SchemaViewMode): void {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    this.notify();
+  }
+
+  selectListEntry(entry: SchemaListEntry): void {
+    this.selectedListEntryId = entry.id;
+    this.notify();
+    if (entry.kind !== 'comment' && entry.kind !== 'include' && entry.kind !== 'import') {
+      this.transport.postMessage({
+        type: 'elementSelected',
+        nodeId: entry.id,
+        elementName: entry.name,
+        typeName: entry.typeName ?? (entry.kind !== 'element' ? entry.name : undefined),
+        elementPath: [entry.name],
+        source: entry.source,
+      });
+    }
+  }
+
+  openListEntryInDiagram(entry: SchemaListEntry): void {
+    this.selectedListEntryId = entry.id;
+    this.viewMode = 'diagram';
+    this.notify();
+    if (
+      entry.kind === 'element' ||
+      entry.kind === 'complexType' ||
+      entry.kind === 'simpleType' ||
+      entry.kind === 'group' ||
+      entry.kind === 'attributeGroup'
+    ) {
+      this.selectRootSymbol(entry.id, entry.kind);
+    }
+  }
+
+  openIncludeFile(location: string): void {
+    this.transport.postMessage({ type: 'openIncludeFile', location });
+  }
+
+  selectRootSymbol(symbolId: string, kind: SchemaGlobalSymbol['kind']): void {
     this.transport.postMessage({ type: 'selectRootSymbol', symbolId, kind });
   }
 
@@ -401,6 +471,16 @@ export class SchemaViewerStore {
     });
   }
 
+  switchXsdView(targetView: 'diagram' | 'list' | 'grid' | 'text', line?: number): void {
+    const resolved = this.resolveElementForNavId(this.selectedNodeId);
+    this.transport.postMessage({
+      type: 'switchXsdView',
+      targetView,
+      symbolName: resolved?.name,
+      line: line ?? resolved?.source?.line,
+    });
+  }
+
   requestLoadSchema(): void {
     this.transport.postMessage({ type: 'requestLoadSchema' });
   }
@@ -408,6 +488,9 @@ export class SchemaViewerStore {
   exportSvg(svgContent: string): void {
     const name = this.rootNode ? `${this.rootNode.name}.svg` : 'schema.svg';
     this.transport.postMessage({ type: 'exportSvg', svgContent, suggestedFilename: name });
+  }
+  generateSampleXml(rootElement?: string): void {
+    this.transport.postMessage({ type: 'generateSampleXml', rootElement });
   }
 
   findElement(id: string): SchemaElementNode | undefined {

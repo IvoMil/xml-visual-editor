@@ -43,7 +43,7 @@
   },
   "overrides": [
     {
-      "files": ["src/**/webview/**/*.ts", "src/**/webview/**/*.tsx"],
+      "files": ["src/**/webview/**/*.ts", "src/**/webview/**/*.tsx", "src/shared-protocol/**/*.tsx"],
       "parserOptions": {
         "project": "./tsconfig.webview.json"
       },

@@ -231,17 +231,21 @@ export function buildContentModelRows(
   const showInsert = showElementInsert || !!compositorInsertName;
 
   const insertName = compositorInsertName ?? name;
+  const isCompositorBtn = !!compositorInsertName;
   let insertBtn = '';
   if (showInsert) {
-    const isCompositorBtn = !!compositorInsertName;
     insertBtn = `<button class="insert-action" onclick="insertElement('${esc(insertName)}', event${isCompositorBtn ? ', true' : ''})" title="Insert ${esc(insertName)}">Insert</button>`;
   }
 
   const rowId = state.rowIndex++;
 
   const wildcardClass = isWildcard ? ' wildcard-row' : '';
+  const insertDataAttrs = showInsert
+    ? ` data-insert-name="${esc(insertName)}" data-compositor-insert="${isCompositorBtn ? 'true' : 'false'}"`
+    : '';
+  const docDataAttr = doc ? ` data-doc="${doc}"` : '';
 
-  let html = `    <tr class="schema-row${hiddenClass}${exhaustedClass}${beforeCursorClass}${cursorAdjacentClass}${focusedClass}${wildcardClass}" data-id="${rowId}" data-name="${esc(name)}" data-node-type="${nodeType}" data-can-insert="${canInsert}" data-depth="${depth}" data-has-children="${hasChildren}" onclick="selectRow(${rowId})">
+  let html = `    <tr class="schema-row${hiddenClass}${exhaustedClass}${beforeCursorClass}${cursorAdjacentClass}${focusedClass}${wildcardClass}" data-id="${rowId}" data-name="${esc(name)}" data-node-type="${nodeType}" data-can-insert="${canInsert}" data-depth="${depth}" data-has-children="${hasChildren}"${insertDataAttrs}${docDataAttr} onclick="selectRow(${rowId})">
       <td style="padding-left:${depth * 20 + 8}px">
         <span class="node-name">
           <span class="${arrowClass}" onclick="event.stopPropagation();toggleNode(${rowId})">\u25B6</span>

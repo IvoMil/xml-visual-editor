@@ -14,6 +14,7 @@ import {
 import { GridSessionRegistry } from './grid-session';
 import { GridViewEditController } from './grid-view-edit-controller';
 import { ActiveElementTracker } from '../services/active-element-tracker';
+import { recordReadOnlyXsdGridSelection } from '../extension/xsd-helper-sync';
 
 export { snapshotExpansionState, applyExpansionState } from './model/expansion-state';
 
@@ -27,6 +28,7 @@ export interface GridSelectionContext {
 interface ActivePanelEntry {
   panel: vscode.WebviewPanel;
   document: vscode.TextDocument;
+  readOnly: boolean;
 }
 
 let gridViewOutputChannel: vscode.OutputChannel | undefined;
@@ -94,7 +96,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     return this.sessions.getLastSelection(key) ?? createEmptySelectionSnapshot();
   }
 
-  /** True when the active VS Code editor tab is a Grid View Custom Editor (even if sidebar has focus!). */
+  /** True when the active VS Code editor tab is an editable XML Grid View tab. */
   isGridViewTabActive(): boolean {
     const activeInput = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
     if (activeInput instanceof vscode.TabInputCustom) {
@@ -102,7 +104,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     }
     if (!this.lastActiveUri) return false;
     const entry = this.panelsByUri.get(this.lastActiveUri);
-    return Boolean(entry && entry.panel.visible && !vscode.window.activeTextEditor);
+    return Boolean(entry && !entry.readOnly && entry.panel.visible && !vscode.window.activeTextEditor);
   }
 
   /** Returns the currently active Grid View tab & selection target (works even when focus is in Helper Panel sidebar). */
@@ -114,7 +116,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     }
     if (!uriKey) return undefined;
     const entry = this.panelsByUri.get(uriKey);
-    if (!entry || !entry.panel.visible) return undefined;
+    if (!entry || entry.readOnly || !entry.panel.visible) return undefined;
     const sel = this.getLastSelection(uriKey);
     const fc = sel.focusedCell;
     const elementPath = fc?.elementPath ?? this.activeElementTracker?.getPath(uriKey) ?? [];
@@ -169,13 +171,14 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   /** Dispatch a VS Code keybinding action (e.g. Ctrl+Shift+C, Ctrl+Enter, Alt+Up) to the active Grid View webview. */
   postActionToActivePanel(action: GridShortcutAction): void {
     const activeInput = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
-    const uriKey =
-      activeInput instanceof vscode.TabInputCustom && activeInput.viewType === GridViewPanel.viewType
-        ? activeInput.uri.toString()
-        : this.lastActiveUri;
+    const isAnyGrid =
+      activeInput instanceof vscode.TabInputCustom &&
+      (activeInput.viewType === GridViewPanel.viewType ||
+        activeInput.viewType === 'xmlVisualEditor.xsdGridView');
+    const uriKey = isAnyGrid ? activeInput.uri.toString() : this.lastActiveUri;
     if (!uriKey) return;
     const entry = this.panelsByUri.get(uriKey);
-    if (!entry) return;
+    if (!entry || (entry.readOnly && action !== 'copyValues')) return;
     const payload: HostToGridMessage = { type: 'triggerAction', action };
     void entry.panel.webview.postMessage(payload);
   }
@@ -205,12 +208,34 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
+    token: vscode.CancellationToken,
+  ): void {
+    this.resolveEditorInternal(document, webviewPanel, token, false);
+  }
+
+  /** Open an `.xsd` file in read-only XSD Grid View mode (zero mutation controls). */
+  resolveReadOnlyXsdEditor(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
+    token: vscode.CancellationToken,
+  ): void {
+    this.resolveEditorInternal(document, webviewPanel, token, true);
+  }
+
+  private resolveEditorInternal(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken,
+    readOnly: boolean,
   ): void {
     const uriKey = document.uri.toString();
     const session = this.sessions.createOrReplace(uriKey);
-    this.panelsByUri.set(uriKey, { panel: webviewPanel, document });
+    this.panelsByUri.set(uriKey, { panel: webviewPanel, document, readOnly });
     this.lastActiveUri = uriKey;
+    if (readOnly && !this.pendingFocusByUri.has(uriKey)) {
+      const trackedNodeId = this.activeElementTracker?.getGridNodeId(uriKey);
+      if (trackedNodeId) this.pendingFocusByUri.set(uriKey, trackedNodeId);
+    }
 
     const webviewRoot = vscode.Uri.joinPath(
       this.extensionContext.extensionUri,
@@ -237,7 +262,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     const msgSub = webviewPanel.webview.onDidReceiveMessage((raw: unknown) => {
       if (!raw || typeof raw !== 'object' || !('type' in raw)) return;
       const msg = raw as GridToHostMessage;
-      this.handleWebviewMessage(webviewPanel, document, session, msg);
+      this.handleWebviewMessage(webviewPanel, document, session, msg, readOnly);
     });
 
     const viewStateSub = webviewPanel.onDidChangeViewState(() => {
@@ -267,6 +292,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     document: vscode.TextDocument,
     session: { isWebviewReady: boolean },
     msg: GridToHostMessage,
+    readOnly: boolean,
   ): void {
     const uriKey = document.uri.toString();
     switch (msg.type) {
@@ -279,8 +305,12 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       case 'selectionChanged': {
         this.sessions.updateSelection(uriKey, msg.selection);
         this.lastActiveUri = uriKey;
-        if (msg.selection.focusedCell && msg.selection.focusedCell.elementPath.length > 0) {
-          this.activeElementTracker?.setPath(uriKey, msg.selection.focusedCell.elementPath);
+        const fc = msg.selection.focusedCell;
+        if (readOnly) {
+          const nid = fc?.targetNodeId ?? fc?.rowNodeId ?? msg.selection.activeCursor ?? '';
+          recordReadOnlyXsdGridSelection(this.activeElementTracker, document, nid, fc?.elementPath ?? []);
+        } else if (fc && fc.elementPath.length > 0) {
+          this.activeElementTracker?.setPath(uriKey, fc.elementPath);
         }
         if (webviewPanel.active) {
           this.emitCurrentSelection(document);
@@ -288,44 +318,22 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         break;
       }
       case 'requestCellHints':
-        void this.editController.handleRequestCellHints(webviewPanel.webview, document, msg);
+        if (!readOnly) void this.editController.handleRequestCellHints(webviewPanel.webview, document, msg);
         break;
       case 'requestRenameHints':
-        void this.editController.handleRequestRenameHints(webviewPanel.webview, document, msg);
+        if (!readOnly) void this.editController.handleRequestRenameHints(webviewPanel.webview, document, msg);
         break;
-      case 'commitCellEdit':
-        void this.editController.handleCommitCellEdit(document, msg);
-        break;
-      case 'renameNode':
-        void this.editController.handleRenameNode(document, msg);
-        break;
-      case 'insertElement':
-        void this.editController.handleInsertElement(document, msg);
-        break;
-      case 'deleteSelection':
-        void this.editController.handleDeleteSelection(document, msg);
-        break;
-      case 'insertRow':
-        void this.editController.handleInsertRow(document, msg);
-        break;
-      case 'insertComment':
-        void this.editController.handleInsertComment(document, msg);
-        break;
-      case 'sortTableColumn':
-        void this.editController.handleSortTableColumn(document, msg);
-        break;
-      case 'pasteRequest':
-        void this.editController.handlePasteRequest(document, msg);
-        break;
-      case 'moveNodes':
-        void this.editController.handleMoveNodes(document, msg);
-        break;
-      case 'moveColumns':
-        void this.editController.handleMoveColumns(document, msg);
-        break;
-      case 'moveCellBlock':
-        void this.editController.handleMoveCellBlock(document, msg);
-        break;
+      case 'commitCellEdit': if (!readOnly) void this.editController.handleCommitCellEdit(document, msg); break;
+      case 'renameNode': if (!readOnly) void this.editController.handleRenameNode(document, msg); break;
+      case 'insertElement': if (!readOnly) void this.editController.handleInsertElement(document, msg); break;
+      case 'deleteSelection': if (!readOnly) void this.editController.handleDeleteSelection(document, msg); break;
+      case 'insertRow': if (!readOnly) void this.editController.handleInsertRow(document, msg); break;
+      case 'insertComment': if (!readOnly) void this.editController.handleInsertComment(document, msg); break;
+      case 'sortTableColumn': if (!readOnly) void this.editController.handleSortTableColumn(document, msg); break;
+      case 'pasteRequest': if (!readOnly) void this.editController.handlePasteRequest(document, msg); break;
+      case 'moveNodes': if (!readOnly) void this.editController.handleMoveNodes(document, msg); break;
+      case 'moveColumns': if (!readOnly) void this.editController.handleMoveColumns(document, msg); break;
+      case 'moveCellBlock': if (!readOnly) void this.editController.handleMoveCellBlock(document, msg); break;
       case 'validateDocument':
         void this.validationService?.validateFull(document).then(() => this.pushDiagnosticsForDocument(document.uri));
         break;
@@ -344,6 +352,15 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         );
         break;
       }
+      case 'openXsdView': {
+        const cmd =
+          msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView';
+        void vscode.commands.executeCommand(cmd, document.uri);
+        break;
+      }
+      case 'generateSampleXml':
+        void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri);
+        break;
       case 'switchToTextView': {
         this.activeElementTracker?.setPath(uriKey, msg.elementPath);
         void vscode.commands.executeCommand(
@@ -419,11 +436,13 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       if (!treeData) return;
 
       const revision = this.sessions.nextRevision(documentId);
+      const isReadOnly = this.panelsByUri.get(documentId)?.readOnly ?? false;
       const payload: HostToGridMessage = {
         type: 'setTreeData',
         tree: treeData,
         documentUri: documentId,
         revision,
+        readOnly: isReadOnly,
       };
       void webview.postMessage(payload);
       const pendingNodeId = this.pendingFocusByUri.get(documentId);

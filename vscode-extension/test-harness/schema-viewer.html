@@ -43,14 +43,18 @@
       const mounted = window.__xveMountSchemaViewer(container, transport);
 
       window.__svHarness = {
-        loadSchema(overview, rootNode, initialExpandedIds, selectedNodeId) {
+        loadSchema(overview, rootNode, initialExpandedIds, selectedNodeId, initialViewMode) {
           dispatch({
             type: 'loadSchema',
             overview,
             rootNode,
             initialExpandedIds,
             selectedNodeId,
+            initialViewMode,
           });
+        },
+        setViewMode(mode) {
+          dispatch({ type: 'setViewMode', mode });
         },
         expandNodeResult(nodeId, compositor, attributes, enclosureTypeName) {
           dispatch({ type: 'expandNodeResult', nodeId, compositor, attributes, enclosureTypeName });

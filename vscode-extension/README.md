@@ -9,7 +9,8 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an i
 ### Core Features
 
 - **Interactive Grid View** — Full XMLSpy-style visual XML editor with auto-detected tables, inline editing, schema-aware autocomplete & enum pickers, Excel/CSV/XML clipboard, drag-and-drop, and live Helper Panel sync
-- **Interactive XSD Schema Viewer** — Dynamic, navigable XMLSpy-style SVG diagram of your XSD schemas with multi-file `xs:include`/`xs:import` support and live Helper Panel inspection
+- **XSD Multi-View Inspection Suite** — Inspect any `.xsd` schema across **Text Editor** (default, configurable), **XSD Diagram View** (dynamic XMLSpy-style SVG diagram with nested compositors & `<group ref>` pills), **XSD List View** (file-order declaration table), and **Read-Only XSD Grid View**, with 4-way in-place switching and live Helper Panel inspection
+- **Generate Sample XML File** — XMLSpy-style options dialog to generate schema-conformant sample XML from any `.xsd` directly into a new `Untitled-*.xml` tab
 - **Pretty-Print** — Reformat XML with configurable indentation (2/4 spaces, tab, or editor setting)
 - **Linearize** — Compact XML to a single line, removing unnecessary whitespace
 - **Strip Whitespace** — Remove all non-significant whitespace from the document
@@ -21,8 +22,8 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an i
 ### Schema-Aware Features
 
 - **Real-Time XSD Validation** — Validates on open, on save, and optionally as you type (500ms debounce); inline markers, gutter icons, Grid View cell badges, and Problems panel integration
-- **Interactive Elements Panel** — Content model tree with compositor badges (sequence/choice/all), cardinality display, instance state styling, insert buttons, and focus algorithm (works in both Text View and Grid View)
-- **Interactive Attributes Panel** — Editable form with enum dropdowns, fixed-value locks, required/optional indicators, add/remove buttons, and documentation tooltips
+- **Interactive Elements Panel** — Content model tree with compositor badges (sequence/choice/all), cardinality display, instance state styling, insert buttons + **double-click to insert**, 250 ms hover annotation tooltips when Docs are hidden, and focus algorithm (works in both Text View and Grid View)
+- **Interactive Attributes Panel** — Editable form with enum dropdowns, fixed-value locks, required/optional indicators, add/remove buttons, and 250 ms hover documentation pop-ups when Docs are hidden
 - **Interactive Info Panel** — Collapsible sections with type info, documentation, compositor context, instance state, and enumeration values
 - **Schema-Aware Completions** — Context- and schema-aware element, attribute name, attribute value, and text content completions with rich documentation popups and "Insert Required" mode
 - **Schema Management** — Auto-detection from `xsi:schemaLocation` / `xsi:noNamespaceSchemaLocation`, HTTP/HTTPS downloading with recursive `xs:include`/`xs:import` resolution, persistent local caching, and manual loading via file picker
@@ -38,13 +39,14 @@ The **Grid View** lets you view and edit any XML document visually as an expanda
 
 ![Interactive Grid View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-view.png)
 
-## Interactive Schema Viewer
+## XSD Multi-View Inspection & Sample XML Generation
 
-The **Interactive Schema Viewer** renders any `.xsd` schema — or the XSD associated with your open `.xml` document — as a clean, navigable XMLSpy-style SVG diagram styled automatically to match your active VS Code theme. Open it from the editor titlebar button, the right-click menu (from Text View or Grid View), the Explorer context menu, or **Reopen Editor With… → XML Schema Viewer (new tab)**.
+Inspect any `.xsd` schema — or open the schema associated with your `.xml` document — across four synchronized views (**Text Editor** by default, **XSD Diagram View**, **XSD List View**, and **Read-Only XSD Grid View**), switchable in-place with preserved element focus via the editor titlebar icons, toolbar buttons, right-click context menu, or **Reopen Editor With…**. Configure your preferred default `.xsd` view via `xmlVisualEditor.xsd.defaultView`.
 
-- **Direct Element Jump**: Opening the Schema Viewer from an XML element in Text View or Grid View automatically resolves the schema (across multi-file `xs:include` and `xs:import` graphs) and expands the diagram directly to that element.
-- **Interactive Navigation & Search**: Expand or collapse complex types and compositors (`sequence`, `choice`, `all`) via mouse clicks or keyboard (`Arrow` keys + `+`/`-`), search symbols across all included XSD files, zoom/pan/fit, and export the diagram as SVG.
-- **Live Helper Panels & Source Jump**: Selecting any node in the diagram populates the existing Info, Attributes, and Elements sidebar panels with full documentation, types, cardinality, and enumerations. Right-click any node to **Copy XPath**, **Open XSD Source**, or **Switch to Text View** directly at that declaration.
+- **XSD Diagram View**: Renders a clean, navigable XMLSpy-style SVG diagram styled automatically to your active VS Code theme — preserving arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, attributes boxes, and inline documentation. Opening from an XML element in Text View or Grid View jumps straight to that element across multi-file `xs:include`/`xs:import` graphs.
+- **XSD List View**: Full-height, searchable declaration table in exact file order (`include`, `import`, `element`, `complexType`, `simpleType`, `group`, `attributeGroup`, `attribute`, and comments) with kind filter chips, direct `↗` navigation into included `.xsd` files, and 1-click diagram jump.
+- **Read-Only XSD Grid View**: Inspect raw `.xsd` structure in the Grid View tree/table with all mutations safely blocked and pure W3C XSD 1.0 construct metadata in the sidebar Helper Panels.
+- **Generate Sample XML File**: Trigger **Sample XML** from any XSD toolbar, right-click context menu, titlebar icon, Explorer menu, or Command Palette to configure choice branch strategy (`First` / `All` / `Smallest`), repeat counts, optional elements & nesting depth, optional attributes, sample data generation, nillable & abstract `xsi:type` handling, schema path binding, and root element — opening the generated XML directly as a new `Untitled-*.xml` tab.
 
 ![Interactive XSD Schema Viewer](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/schema-viewer.png)
 
@@ -60,13 +62,13 @@ Three interactive sidebar panels provide contextual information and editing capa
 
 ### Elements Panel
 
-Displays a content model tree for the element at the cursor. Shows allowed child elements with compositor structure (sequence, choice, all), cardinality constraints, and instance state. Use the insert buttons to add elements at the correct position. Filter, expand/collapse, and toggle documentation/type columns from the toolbar.
+Displays a content model tree for the element at the cursor. Shows allowed child elements with compositor structure (sequence, choice, all), cardinality constraints, and instance state. Click the hover **Insert** button or **double-click** any insertable row to add elements at the correct position. Filter, expand/collapse, and toggle documentation/type columns from the toolbar; when Documentation is toggled off, hovering over any documented row for 250 ms reveals its annotation in a floating pop-up.
 
 ![Elements Panel](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/elements-panel.png)
 
 ### Attributes Panel
 
-Displays an editable form for the attributes of the element at the cursor. Enum attributes show dropdown selectors, fixed attributes show a lock icon, and required attributes are clearly indicated. Add missing attributes or remove optional ones with a single click.
+Displays an editable form for the attributes of the element at the cursor. Enum attributes show dropdown selectors, fixed attributes show a lock icon, and required attributes are clearly indicated. Add missing attributes or remove optional ones with a single click; when the Documentation column is toggled off, hovering over a documented attribute for 250 ms displays its annotation pop-up.
 
 ![Attributes Panel](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/attributes-panel.png)
 
@@ -113,11 +115,16 @@ Format XML documents with Pretty-Print (configurable indentation), Linearize (co
 | `xmlVisualEditor.validation.maxProblems` | `100` | Maximum number of validation problems reported per document. |
 | `xmlVisualEditor.autoCloseTag` | `true` | Automatically insert closing tag when typing `>`. |
 | `xmlVisualEditor.indentation` | `"editor"` | Indentation style for Pretty-Print: `editor`, `2`, `4`, or `tab`. |
+| `xmlVisualEditor.xsd.defaultView` | `"text"` | Default view when opening `.xsd` files: `text`, `diagram`, `list`, or `grid`. |
 | `xmlVisualEditor.panels.autoReveal` | `true` | Automatically show the sidebar when an XML file is opened. |
+| `xmlVisualEditor.panels.showElements` | `true` | Show the Elements helper panel in the sidebar. |
+| `xmlVisualEditor.panels.showAttributes` | `true` | Show the Attributes helper panel in the sidebar. |
+| `xmlVisualEditor.panels.showInfo` | `true` | Show the Info helper panel in the sidebar. |
 | `xmlVisualEditor.panels.fontSize` | `0` | Font size for helper panels (0 = inherit from editor). |
 | `xmlVisualEditor.panels.fontFamily` | `""` | Font family for helper panels (empty = inherit from editor). |
 | `xmlVisualEditor.completion.fontSize` | `0` | Font size for the completion dropdown (0 = inherit from editor). |
 | `xmlVisualEditor.completion.fontFamily` | `""` | Font family for the completion dropdown (empty = inherit from editor). |
+| `xmlVisualEditor.validation.showFixSuggestions` | `false` | Show lightbulb fix suggestions for fixable validation issues (experimental). |
 
 ## Known Limitations
 

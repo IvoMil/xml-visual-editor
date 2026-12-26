@@ -1,6 +1,7 @@
 import { JSX } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { GridFocusedCell } from '../../shared-protocol/grid-protocol';
+import { DiagramViewIcon, ListViewIcon, TextViewIcon } from '../../shared-protocol/view-icons';
 
 export interface GridContextMenuState {
   x: number;
@@ -13,6 +14,7 @@ export interface GridContextMenuState {
 
 interface GridContextMenuProps {
   menu: GridContextMenuState;
+  readOnly?: boolean;
   onCopyXml: () => void;
   onCopyValues: () => void;
   onPaste: (position?: 'before' | 'after') => void;
@@ -30,12 +32,15 @@ interface GridContextMenuProps {
   onMoveRight?: () => void;
   onDeleteSelection: () => void;
   onOpenSchemaViewer: (cell: GridFocusedCell) => void;
+  onOpenXsdView?: (view: 'diagram' | 'list', cell: GridFocusedCell) => void;
+  onGenerateSampleXml?: () => void;
   onSwitchToTextView: (cell: GridFocusedCell) => void;
   onClose: () => void;
 }
 
 export function GridContextMenu({
   menu,
+  readOnly = false,
   onCopyXml,
   onCopyValues,
   onPaste,
@@ -53,6 +58,8 @@ export function GridContextMenu({
   onMoveRight,
   onDeleteSelection,
   onOpenSchemaViewer,
+  onOpenXsdView,
+  onGenerateSampleXml,
   onSwitchToTextView,
   onClose,
 }: GridContextMenuProps): JSX.Element {
@@ -109,103 +116,107 @@ export function GridContextMenu({
         <span>Copy Values (CSV)</span>
         <span class="g-context-shortcut">Ctrl+Shift+C</span>
       </button>
-      <button
-        type="button"
-        class="g-context-item"
-        role="menuitem"
-        data-action="paste-before"
-        onClick={() => { onPaste('before'); onClose(); }}
-      >
-        <span class="g-context-icon">{'\u2398'}</span>
-        <span>Paste Before</span>
-        <span class="g-context-shortcut">Ctrl+V</span>
-      </button>
-      <button
-        type="button"
-        class="g-context-item"
-        role="menuitem"
-        data-action="paste-after"
-        onClick={() => { onPaste('after'); onClose(); }}
-      >
-        <span class="g-context-icon">{'\u2398'}</span>
-        <span>Paste After</span>
-      </button>
-      <button
-        type="button"
-        class="g-context-item"
-        role="menuitem"
-        data-action="edit-cell"
-        onClick={() => { onEditCell(); onClose(); }}
-      >
-        <span class="g-context-icon">{'\u270e'}</span>
-        <span>Edit Cell</span>
-        <span class="g-context-shortcut">F2</span>
-      </button>
-      <div class="g-context-sep" />
-      {onInsertAfter ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="append-row-after"
-          onClick={() => { onInsertAfter(); onClose(); }}
-        >
-          <span class="g-context-icon">+{'\u2193'}</span>
-          <span>Insert After</span>
-          <span class="g-context-shortcut">Ctrl+Enter</span>
-        </button>
-      ) : null}
-      {onInsertBefore ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="insert-row-before"
-          onClick={() => { onInsertBefore(); onClose(); }}
-        >
-          <span class="g-context-icon">+{'\u2191'}</span>
-          <span>Insert Before</span>
-          <span class="g-context-shortcut">Ctrl+Shift+Enter</span>
-        </button>
-      ) : null}
-      {onAppendRow ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="append-row"
-          onClick={() => { onAppendRow(); onClose(); }}
-        >
-          <span class="g-context-icon">+{'\u21e9'}</span>
-          <span>Append</span>
-          <span class="g-context-shortcut">Ctrl+Alt+A</span>
-        </button>
-      ) : null}
-      {onAddChild ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="add-child"
-          onClick={() => { onAddChild(); onClose(); }}
-        >
-          <span class="g-context-icon">{'\u21b3'}</span>
-          <span>Add Child</span>
-          <span class="g-context-shortcut">Ctrl+Alt+Enter</span>
-        </button>
-      ) : null}
-      {onInsertComment ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="insert-comment"
-          onClick={() => { onInsertComment(); onClose(); }}
-        >
-          <span class="g-context-icon">{'<!--'}</span>
-          <span>Insert Comment</span>
-          <span class="g-context-shortcut">Ctrl+K</span>
-        </button>
+      {!readOnly ? (
+        <>
+          <button
+            type="button"
+            class="g-context-item"
+            role="menuitem"
+            data-action="paste-before"
+            onClick={() => { onPaste('before'); onClose(); }}
+          >
+            <span class="g-context-icon">{'\u2398'}</span>
+            <span>Paste Before</span>
+            <span class="g-context-shortcut">Ctrl+V</span>
+          </button>
+          <button
+            type="button"
+            class="g-context-item"
+            role="menuitem"
+            data-action="paste-after"
+            onClick={() => { onPaste('after'); onClose(); }}
+          >
+            <span class="g-context-icon">{'\u2398'}</span>
+            <span>Paste After</span>
+          </button>
+          <button
+            type="button"
+            class="g-context-item"
+            role="menuitem"
+            data-action="edit-cell"
+            onClick={() => { onEditCell(); onClose(); }}
+          >
+            <span class="g-context-icon">{'\u270e'}</span>
+            <span>Edit Cell</span>
+            <span class="g-context-shortcut">F2</span>
+          </button>
+          <div class="g-context-sep" />
+          {onInsertAfter ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="append-row-after"
+              onClick={() => { onInsertAfter(); onClose(); }}
+            >
+              <span class="g-context-icon">+{'\u2193'}</span>
+              <span>Insert After</span>
+              <span class="g-context-shortcut">Ctrl+Enter</span>
+            </button>
+          ) : null}
+          {onInsertBefore ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="insert-row-before"
+              onClick={() => { onInsertBefore(); onClose(); }}
+            >
+              <span class="g-context-icon">+{'\u2191'}</span>
+              <span>Insert Before</span>
+              <span class="g-context-shortcut">Ctrl+Shift+Enter</span>
+            </button>
+          ) : null}
+          {onAppendRow ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="append-row"
+              onClick={() => { onAppendRow(); onClose(); }}
+            >
+              <span class="g-context-icon">+{'\u21e9'}</span>
+              <span>Append</span>
+              <span class="g-context-shortcut">Ctrl+Alt+A</span>
+            </button>
+          ) : null}
+          {onAddChild ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="add-child"
+              onClick={() => { onAddChild(); onClose(); }}
+            >
+              <span class="g-context-icon">{'\u21b3'}</span>
+              <span>Add Child</span>
+              <span class="g-context-shortcut">Ctrl+Alt+Enter</span>
+            </button>
+          ) : null}
+          {onInsertComment ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="insert-comment"
+              onClick={() => { onInsertComment(); onClose(); }}
+            >
+              <span class="g-context-icon">{'<!--'}</span>
+              <span>Insert Comment</span>
+              <span class="g-context-shortcut">Ctrl+K</span>
+            </button>
+          ) : null}
+        </>
       ) : null}
       <div class="g-context-sep" />
       {onExpandFully ? (
@@ -232,81 +243,122 @@ export function GridContextMenu({
           <span>Collapse Unselected</span>
         </button>
       ) : null}
+      {!readOnly ? (
+        <>
+          <div class="g-context-sep" />
+          {onMoveUp ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="move-up"
+              onClick={() => { onMoveUp(); onClose(); }}
+            >
+              <span class="g-context-icon">{'\u2191'}</span>
+              <span>Move Up</span>
+              <span class="g-context-shortcut">Alt+Up</span>
+            </button>
+          ) : null}
+          {onMoveDown ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="move-down"
+              onClick={() => { onMoveDown(); onClose(); }}
+            >
+              <span class="g-context-icon">{'\u2193'}</span>
+              <span>Move Down</span>
+              <span class="g-context-shortcut">Alt+Down</span>
+            </button>
+          ) : null}
+          {menu.tableParentId && menu.columnId && onMoveLeft && onMoveRight ? (
+            <>
+              <button
+                type="button"
+                class="g-context-item"
+                role="menuitem"
+                data-action="move-left"
+                onClick={() => { onMoveLeft(); onClose(); }}
+              >
+                <span class="g-context-icon">{'\u2190'}</span>
+                <span>Move Left</span>
+                <span class="g-context-shortcut">Alt+Left</span>
+              </button>
+              <button
+                type="button"
+                class="g-context-item"
+                role="menuitem"
+                data-action="move-right"
+                onClick={() => { onMoveRight(); onClose(); }}
+              >
+                <span class="g-context-icon">{'\u2192'}</span>
+                <span>Move Right</span>
+                <span class="g-context-shortcut">Alt+Right</span>
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            class="g-context-item"
+            role="menuitem"
+            data-action="delete"
+            onClick={() => { onDeleteSelection(); onClose(); }}
+          >
+            <span class="g-context-icon">{'\u2715'}</span>
+            <span>Delete Selection</span>
+            <span class="g-context-shortcut">Del</span>
+          </button>
+        </>
+      ) : null}
       <div class="g-context-sep" />
-      {onMoveUp ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="move-up"
-          onClick={() => { onMoveUp(); onClose(); }}
-        >
-          <span class="g-context-icon">{'\u2191'}</span>
-          <span>Move Up</span>
-          <span class="g-context-shortcut">Alt+Up</span>
-        </button>
-      ) : null}
-      {onMoveDown ? (
-        <button
-          type="button"
-          class="g-context-item"
-          role="menuitem"
-          data-action="move-down"
-          onClick={() => { onMoveDown(); onClose(); }}
-        >
-          <span class="g-context-icon">{'\u2193'}</span>
-          <span>Move Down</span>
-          <span class="g-context-shortcut">Alt+Down</span>
-        </button>
-      ) : null}
-      {menu.tableParentId && menu.columnId && onMoveLeft && onMoveRight ? (
+      {readOnly && onOpenXsdView ? (
         <>
           <button
             type="button"
             class="g-context-item"
             role="menuitem"
-            data-action="move-left"
-            onClick={() => { onMoveLeft(); onClose(); }}
+            data-action="open-xsd-diagram"
+            onClick={() => { onOpenXsdView('diagram', menu.cell); onClose(); }}
           >
-            <span class="g-context-icon">{'\u2190'}</span>
-            <span>Move Left</span>
-            <span class="g-context-shortcut">Alt+Left</span>
+            <span class="g-context-icon"><DiagramViewIcon size={13} /></span>
+            <span>Open in XSD Diagram View</span>
           </button>
           <button
             type="button"
             class="g-context-item"
             role="menuitem"
-            data-action="move-right"
-            onClick={() => { onMoveRight(); onClose(); }}
+            data-action="open-xsd-list"
+            onClick={() => { onOpenXsdView('list', menu.cell); onClose(); }}
           >
-            <span class="g-context-icon">{'\u2192'}</span>
-            <span>Move Right</span>
-            <span class="g-context-shortcut">Alt+Right</span>
+            <span class="g-context-icon"><ListViewIcon size={13} /></span>
+            <span>Open in XSD List View</span>
           </button>
+          {onGenerateSampleXml ? (
+            <button
+              type="button"
+              class="g-context-item"
+              role="menuitem"
+              data-action="generate-sample-xml"
+              onClick={() => { onGenerateSampleXml(); onClose(); }}
+            >
+              <span class="g-context-icon">{'<>'}</span>
+              <span>Generate Sample XML File...</span>
+            </button>
+          ) : null}
         </>
-      ) : null}
-      <button
-        type="button"
-        class="g-context-item"
-        role="menuitem"
-        data-action="delete"
-        onClick={() => { onDeleteSelection(); onClose(); }}
-      >
-        <span class="g-context-icon">{'\u2715'}</span>
-        <span>Delete Selection</span>
-        <span class="g-context-shortcut">Del</span>
-      </button>
-      <div class="g-context-sep" />
-      <button
-        type="button"
-        class="g-context-item"
-        role="menuitem"
-        data-action="open-schema-viewer"
-        onClick={() => { onOpenSchemaViewer(menu.cell); onClose(); }}
-      >
-        <span class="g-context-icon">{'\u25c8'}</span>
-        <span>Open &lt;{menu.cell.label}&gt; in Schema Viewer</span>
-      </button>
+      ) : (
+        <button
+          type="button"
+          class="g-context-item"
+          role="menuitem"
+          data-action="open-schema-viewer"
+          onClick={() => { onOpenSchemaViewer(menu.cell); onClose(); }}
+        >
+          <span class="g-context-icon"><DiagramViewIcon size={13} /></span>
+          <span>Open &lt;{menu.cell.label}&gt; in XSD Diagram View</span>
+        </button>
+      )}
       <button
         type="button"
         class="g-context-item"
@@ -314,7 +366,7 @@ export function GridContextMenu({
         data-action="switch-text-view"
         onClick={() => { onSwitchToTextView(menu.cell); onClose(); }}
       >
-        <span class="g-context-icon">{'</>'}</span>
+        <span class="g-context-icon"><TextViewIcon size={13} /></span>
         <span>Switch to Text View</span>
       </button>
     </div>

@@ -43,6 +43,9 @@ auto HelperDataServiceImpl::ComputeElementsPanelData(const std::string& schema_i
         content_model = schema_service_->GetContentModel(schema_id, element_name);
     }
     if (!content_model) {
+        content_model = schema_service_->GetContentModelByType(schema_id, element_name);
+    }
+    if (!content_model) {
         // Simple-type or unknown elements have no content model — return empty panel.
         ElementsPanelData data;
         data.anchor_element = element_name;
@@ -92,6 +95,9 @@ auto HelperDataServiceImpl::ComputeAttributesPanelData(const std::string& schema
     auto schema_attrs = resolved_by_type
         ? schema_service_->GetAllowedAttributesByType(schema_id, lookup_name)
         : schema_service_->GetAllowedAttributes(schema_id, lookup_name);
+    if (schema_attrs.empty() && !resolved_by_type) {
+        schema_attrs = schema_service_->GetAllowedAttributesByType(schema_id, lookup_name);
+    }
 
     std::vector<std::pair<std::string, std::string>> doc_attrs;
     if (!doc_id.empty()) {
@@ -171,6 +177,15 @@ auto HelperDataServiceImpl::ComputeNodeDetails(const std::string& schema_id,
     }
     if (!elem_info) {
         elem_info = schema_service_->GetElementInfo(schema_id, element_name);
+    }
+    if (!elem_info) {
+        if (auto type_info = schema_service_->GetTypeInfo(schema_id, element_name)) {
+            ElementInfo synth;
+            synth.name = type_info->name;
+            synth.type_name = type_info->name;
+            synth.documentation = type_info->documentation;
+            elem_info = std::move(synth);
+        }
     }
     if (!elem_info)
         return std::nullopt;

@@ -18,6 +18,10 @@ import { registerXmlCommands } from './commands/xml-commands';
 import { registerViewSwitchCommands } from './commands/view-switch-commands';
 import { GridViewPanel } from './grid-view/grid-view-panel';
 import { SchemaViewerPanel } from './schema-viewer/schema-viewer-panel';
+import {
+  registerAllCustomEditors,
+  syncXsdDefaultViewAssociation,
+} from './schema-viewer/schema-viewer-providers';
 import { ActiveElementTracker } from './services/active-element-tracker';
 import {
   handleDocumentOpen,
@@ -25,6 +29,7 @@ import {
   type DocumentHandlerDeps,
 } from './extension/document-handlers';
 import { registerCustomEditorHelperBridge } from './extension/grid-helper-bridge';
+import { isXsdDocumentUri, syncXsdHelperPanels } from './extension/xsd-helper-sync';
 
 let engineClient: EngineClient | undefined;
 let gutterService: GutterDecorationService | undefined;
@@ -78,33 +83,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     cursorTrackingService,
     validationService,
   };
-  // Register CodeAction provider
+  const xmlDocSelector: vscode.DocumentSelector = [{ language: 'xml', scheme: 'file' }, { language: 'xml', scheme: 'untitled' }];
   context.subscriptions.push(
-    vscode.languages.registerCodeActionsProvider(
-      { language: 'xml', scheme: 'file' },
-      new XmlFixProvider(),
-      XmlFixProvider.metadata,
-    ),
+    vscode.languages.registerCodeActionsProvider(xmlDocSelector, new XmlFixProvider(), XmlFixProvider.metadata),
   );
 
   // Register webview providers
+  const retain = { webviewOptions: { retainContextWhenHidden: true } };
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('xmlvisualeditor.actionsPanel', xmlActionsProvider, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
-    vscode.window.registerWebviewViewProvider(
-      'xmlvisualeditor.elementsPanel',
-      elementsPanelProvider,
-      { webviewOptions: { retainContextWhenHidden: true } },
-    ),
-    vscode.window.registerWebviewViewProvider(
-      'xmlvisualeditor.attributesPanel',
-      attributesPanelProvider,
-      { webviewOptions: { retainContextWhenHidden: true } },
-    ),
-    vscode.window.registerWebviewViewProvider('xmlvisualeditor.infoPanel', infoPanelProvider, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
+    vscode.window.registerWebviewViewProvider('xmlvisualeditor.actionsPanel', xmlActionsProvider, retain),
+    vscode.window.registerWebviewViewProvider('xmlvisualeditor.elementsPanel', elementsPanelProvider, retain),
+    vscode.window.registerWebviewViewProvider('xmlvisualeditor.attributesPanel', attributesPanelProvider, retain),
+    vscode.window.registerWebviewViewProvider('xmlvisualeditor.infoPanel', infoPanelProvider, retain),
   );
 
   // Register Grid View and Schema Viewer custom editors (both appear in VS Code's
@@ -124,17 +114,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     schemaService,
     activeElementTracker,
   );
-  context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(GridViewPanel.viewType, gridViewProvider, {
-      supportsMultipleEditorsPerDocument: true,
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
-    vscode.window.registerCustomEditorProvider(SchemaViewerPanel.viewType, schemaViewerProvider, {
-      supportsMultipleEditorsPerDocument: true,
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
-  );
+  registerAllCustomEditors(context, gridViewProvider, schemaViewerProvider);
+  void syncXsdDefaultViewAssociation(false);
   registerCustomEditorHelperBridge(context, {
+    engineClient,
     gridViewProvider,
     schemaViewerProvider,
     schemaService,
@@ -176,6 +159,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           gutterService?.updateDecorations(editor);
         }
       }
+      if (e.affectsConfiguration('xmlVisualEditor.xsd.defaultView')) {
+        void syncXsdDefaultViewAssociation(true);
+      }
       if (e.affectsConfiguration('xmlVisualEditor.autoCloseTag')) {
         const enabled = vscode.workspace
           .getConfiguration('xmlVisualEditor', vscode.window.activeTextEditor?.document.uri)
@@ -198,7 +184,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Panel synchronization
   cursorTrackingService.onCursorContextChanged((ctx) => {
     lastCursorContext = ctx;
-    if (ctx.documentUri && ctx.elementPath.length > 0) {
+    if (ctx.documentUri && ctx.elementPath.length > 0 && !isXsdDocumentUri(ctx.documentUri)) {
       activeElementTracker.setPath(ctx.documentUri, ctx.elementPath);
     }
     if (ctx.documentText && ctx.documentUri && engineClient?.isReady()) {
@@ -210,6 +196,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         .catch(() => {
           /* ignore sync errors */
         });
+    }
+    if (isXsdDocumentUri(ctx.documentUri) && ctx.elementName && engineClient && schemaService && elementsPanelProvider && attributesPanelProvider && infoPanelProvider && xmlActionsProvider) {
+      void syncXsdHelperPanels(vscode.Uri.parse(ctx.documentUri), ctx.documentText, ctx.cursorOffset, ctx.elementName, {
+        engineClient, schemaService, elementsPanelProvider, attributesPanelProvider, infoPanelProvider, xmlActionsProvider, activeElementTracker,
+      });
+      return;
     }
     void elementsPanelProvider?.update(ctx);
     void attributesPanelProvider?.update(ctx);
@@ -225,7 +217,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
   context.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(
-      { language: 'xml', scheme: 'file' },
+      xmlDocSelector,
       completionProvider,
       '<',
       ' ',
@@ -389,7 +381,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const updateXmlContext = (): void => {
     const hasXmlOpen = vscode.workspace.textDocuments.some(
-      (doc) => doc.languageId === 'xml' && doc.uri.scheme === 'file',
+      (doc) => doc.languageId === 'xml' && (doc.uri.scheme === 'file' || doc.uri.scheme === 'untitled'),
     );
     void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', hasXmlOpen);
   };

@@ -6,26 +6,26 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an i
 
 XML Visual Editor is a VS Code extension (with shared C++20 core engine, CLI tools, and planned Notepad++ plugin) that provides:
 - **Interactive Grid View**: Full XMLSpy-style visual XML editor with auto-detected hybrid tables, inline editing, schema-aware header autocomplete & floating enum pickers, 2D spreadsheet selection, dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` Excel paste with automatic row/column creation), inline `<!--` comment columns (`Ctrl+K`), drag-and-drop reordering, Expand Fully / Collapse Unselected, live Helper Panel sync, and zero-prompt in-place Text ↔ Grid switching.
-- **Interactive XSD Schema Viewer**: Dynamic, navigable XMLSpy-style SVG diagram for `.xsd` schemas (or opened directly at any selected XML element), with recursive multi-file `xs:include`/`xs:import` resolution, live expand/collapse, keyboard navigation, symbol search, SVG export, and live read-only Helper Panel inspection.
+- **XSD Multi-View Inspection Suite & Sample XML Generation**: Inspect any `.xsd` schema across four in-place views — **Text Editor** (default, configurable via `xmlVisualEditor.xsd.defaultView`), **XSD Diagram View** (dynamic XMLSpy-style SVG diagram with arbitrary-depth nested compositors & `<group ref>` pills), **XSD List View** (file-order declaration table with kind filters & direct `xs:include` jump), and **Read-Only XSD Grid View** — plus an XMLSpy-style **Generate Sample XML File** dialog opening valid generated XML directly in a new `Untitled-*.xml` tab.
 - **Text View with Schema-Aware Editing**: Context- and schema-aware IntelliSense completions, "Insert Required" mode, Tag Autoclose, `Ctrl+K` comment insertion, Pretty-Print / Linearize / Strip Whitespace, and Copy XPath.
 - **Real-Time XSD Validation**: Validation on open, save, and optionally on type (500ms debounce) with inline markers, gutter icons, Grid View cell borders, and Problems panel integration.
-- **Interactive Helper Panels**: Real-time **Elements**, **Attributes**, and **Info** panels that stay synchronized across Text View, Grid View, and Schema Viewer.
+- **Interactive Helper Panels**: Real-time **Elements**, **Attributes**, and **Info** panels synchronized across Text View, Grid View, and XSD views — with double-click element insertion and 250 ms delayed hover annotation pop-ups when the Documentation column is hidden.
 
-All platforms share a **C++20 core engine** built with `pugixml` and `nlohmann_json`, delivered as:
+All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`) built with `pugixml` and `nlohmann_json`, delivered as:
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
 - **CLI Tools** — Command-line XML validation and schema introspection
 - **Notepad++ Plugin** — C++ DLL with direct core engine integration (Windows, backlog)
 
-## Current Features (v1.0.0)
+## Current Features (v1.1.0)
 
-### C++20 Core Engine (`core/`)
+### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity
 - Recursive multi-file XSD 1.0 schema parser (`xs:include` / `xs:import` with cycle guard, `xs:attributeGroup`, `xs:group ref`, `xs:union`, wildcards, source file/line provenance)
 - Service layer via `ServiceContainer`: `DocumentService`, `FileService`, `ValidationService`, `SchemaService`, `HelperDataService`, `GridViewService`, `GridEditService`, and `SchemaGraphService`
 - Atomic `IGridEditService` mutations (`gridEdit.*` JSON-RPC methods): cell edits, node/column renames with schema hints, schema-ordered element/row/comment insertion, multi-node/column/cell-block deletion, XML/CSV/TSV/column paste, drag-and-drop moves, and cell schema hints
-- Lazy `ISchemaGraphService` (`schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`) for large multi-file schemas
+- `ISchemaGraphService` (`schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`) with arbitrary-depth nested compositors, `<group ref>` pills, file-order declaration list entries, and schema-conformant Sample XML generation
 - Direct-to-string JSON serialization for fast Grid View tree generation
-- Catch2 unit test suite (**173 test cases, 2,380 assertions**)
+- Catch2 unit test suite (**175 test cases, 2,472 assertions**)
 
 ### VS Code Extension (`vscode-extension/`)
 - **Interactive Grid Editor** (`dist/webviews/grid-view.js` — Preact + `esbuild`):
@@ -34,17 +34,20 @@ All platforms share a **C++20 core engine** built with `pugixml` and `nlohmann_j
   - Direct-typing inline editing, floating XSD enumeration/boolean pop-ups, double-click header rename with schema autocomplete
   - Spreadsheet selection (`Click`, `Shift+Click`, `Ctrl+Click`, `Ctrl+Shift+Arrow`, `Ctrl+A`), dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` XML/CSV/Excel), XMLSpy Insert/Comment/Move shortcuts, drag-and-drop for rows/columns/cell-blocks, toolbar (`Ctrl+F`, Expand Fully, Collapse Unselected, Optimal Widths, Validate), and inline validation badges
   - Atomic `WorkspaceEdit` updates (`Ctrl+Z` / `Ctrl+Y` undo/redo) and zero-prompt in-place Text ↔ Grid switching preserving unsaved edits and cursor focus
-- **Interactive XSD Schema Viewer** (`dist/webviews/schema-viewer.js` — Preact + SVG):
-  - VS Code native theme SVG diagrams (dashed complexType enclosures, solid/dashed/stacked repeatable cards, sequence/choice/all octagons, attached attributes box, inline docs)
-  - Opens directly from Text View or Grid View focused on the selected XML element, with arrow/`+`/`-` navigation, symbol search, SVG export, right-click `Copy XPath` / `Open XSD Source` / `Switch to Text View`, and read-only Helper Panel sync
+- **XSD Multi-View Inspection Suite & Sample XML Generator** (`dist/webviews/schema-viewer.js`, `dist/webviews/sample-xml-dialog.js` — Preact + SVG):
+  - Clean separation between `*.xml` viewers and `*.xsd` viewers (defaulting `.xsd` files to **Text Editor**, configurable via `xmlVisualEditor.xsd.defaultView`)
+  - **XSD Diagram View**: VS Code native theme SVG diagrams with arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, solid/dashed/stacked cards, attributes box, inline docs, keyboard navigation, search, and SVG export
+  - **XSD List View**: Filterable document-order table of all top-level XSD declarations (`include`, `import`, `element`, `complexType`, `simpleType`, `group`, `attributeGroup`, `attribute`, `comment`) with direct `xs:include` navigation and 1-click diagram jump
+  - **Read-Only XSD Grid View**: Structured tree/table inspection of `.xsd` files with all mutations blocked and pure W3C XSD 1.0 construct metadata in Helper Panels
+  - **Generate Sample XML File**: XMLSpy-style options dialog (choice strategy, repeat count, optional elements/depth, optional attributes, sample data fill, `xsi:nil`, abstract `xsi:type`, relative/absolute schema binding, root picker) opening valid generated XML directly in a new `Untitled-*.xml` tab
 - **Helper Panels & Schema-Aware Text Editing**:
-  - **Elements**, **Attributes**, and **Info** panels live-synced with Text View, Grid View, and Schema Viewer
+  - **Elements**, **Attributes**, and **Info** panels live-synced with Text View, Grid View, and XSD views (including indexed sibling row tracking, double-click element insertion, and 250 ms delayed hover annotation pop-ups when Documentation is hidden)
   - Schema-aware completions, Insert Required mode, Pretty-Print / Linearize / Strip Whitespace, Tag Autoclose, Copy XPath, and real-time XSD validation
-- **4-Layer Autonomous Test Suite**:
-  - L1: C++ Catch2 (`173` test cases / `2,380` assertions)
-  - L2: Node Mocha BDD + Grid View TDD (`435+` unit tests)
-  - L3: Playwright headless Chromium real-DOM, geometry & interaction tests (`24` specs)
-  - Static gates: ESLint (`0` errors / `0` warnings), 500-line production file-size ceiling, and annotation gate
+- **Autonomous Test Suite**:
+  - L1: C++ Catch2 (`175` test cases / `2,472` assertions)
+  - L2: Node Mocha BDD + Grid View TDD (`675` unit tests)
+  - L3: Playwright headless Chromium real-DOM, geometry & interaction tests (`33` specs)
+  - Static gates: ESLint (`0` errors / `0` warnings), production file-size ceiling, and annotation gate
 
 ## Project Status
 
@@ -59,8 +62,10 @@ All platforms share a **C++20 core engine** built with `pugixml` and `nlohmann_j
 | 6 | Preact + `esbuild` Webview Groundwork & Playwright Autonomous UI Testing | ✅ Complete |
 | 7 | Interactive XMLSpy-Style XSD Schema Viewer | ✅ Complete |
 | 8 | Interactive Schema-Aware Grid Editor, Helper Panel Sync & Excel Copy/Paste (**v1.0.0**) | ✅ Complete |
-| 9 | Notepad++ Plugin | 📋 Backlog |
-| 10 | CLI Tools & Additional Polish | 📋 Backlog |
+| 9 | XSD Multi-View Inspection Suite (Diagram, List, Read-Only Grid & Nested Compositors) | ✅ Complete |
+| 10 | Helper Panel UX (Double-Click Insert, Hover Tooltips) & Generate Sample XML File (**v1.1.0**) | ✅ Complete |
+| 11 | Architecture Hardening, Simplification & Test-Pyramid Closure | 📋 Planned |
+| Backlog | Notepad++ Plugin, CLI Tools & Multi-Platform CI VSIX | 📋 Backlog |
 
 ## Prerequisites
 

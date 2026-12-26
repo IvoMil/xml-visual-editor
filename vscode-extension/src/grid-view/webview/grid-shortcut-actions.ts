@@ -54,6 +54,8 @@ export function runGridShortcutAction(
     return false;
   }
 
+  if (store.isReadOnly()) return false;
+
   const activeRowId =
     store.cellSelection.activeCell?.rowNodeId ??
     snap.focusedCell?.rowNodeId ??

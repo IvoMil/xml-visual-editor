@@ -59,4 +59,38 @@ describe('Grid View -> Helper Panel Bridge', () => {
     assert.strictEqual(ctx.cursorContext, 'D');
     assert.strictEqual(ctx.currentAttribute, 'code');
   });
+
+  it('preserves 1-based sibling indices (e.g. regular[3]) for attribute cells on non-first table rows', () => {
+    const ctx = buildGridCursorContext(
+      {
+        documentUri: 'file:///c:/sample/Grids.xml',
+        documentText: '<grids><regular locationId="a"/><regular locationId="AWRA"/><regular locationId="STEPS_BriM"/></grids>',
+        nodeId: '/grids[1]/regular[3]',
+        columnId: '/grids[1]#col/@locationId',
+        elementPath: ['grids', 'regular'],
+      },
+      'grids.xsd',
+    );
+    assert.strictEqual(ctx.elementName, 'regular');
+    assert.deepStrictEqual(ctx.elementPath, ['grids', 'regular[3]']);
+    assert.strictEqual(ctx.cursorContext, 'D');
+    assert.strictEqual(ctx.currentAttribute, 'locationId');
+  });
+
+  it('preserves 1-based sibling indices when a child element column is selected on row 3', () => {
+    const ctx = buildGridCursorContext(
+      {
+        documentUri: 'file:///c:/sample/Grids.xml',
+        documentText: '<grids><regular locationId="a"/><regular locationId="AWRA"/><regular locationId="STEPS_BriM"><rows>256</rows></regular></grids>',
+        nodeId: '/grids[1]/regular[3]',
+        columnId: '/grids[1]#col/rows',
+        elementPath: ['grids', 'regular', 'rows'],
+      },
+      'grids.xsd',
+    );
+    assert.strictEqual(ctx.elementName, 'rows');
+    assert.deepStrictEqual(ctx.elementPath, ['grids', 'regular[3]', 'rows']);
+    assert.strictEqual(ctx.cursorContext, 'E');
+    assert.strictEqual(ctx.currentAttribute, null);
+  });
 });

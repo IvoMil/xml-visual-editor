@@ -1,0 +1,263 @@
+:root {
+  --sx-bg: var(--vscode-editor-background, #1e1e1e);
+  --sx-surface: var(--vscode-sideBar-background, #252526);
+  --sx-border: var(--vscode-panel-border, #3c3c3c);
+  --sx-text: var(--vscode-editor-foreground, #cccccc);
+  --sx-muted: var(--vscode-descriptionForeground, #8c8c8c);
+  --sx-input-bg: var(--vscode-input-background, #3c3c3c);
+  --sx-input-fg: var(--vscode-input-foreground, #cccccc);
+  --sx-input-border: var(--vscode-input-border, #555555);
+  --sx-btn-bg: var(--vscode-button-secondaryBackground, #3a3d41);
+  --sx-btn-fg: var(--vscode-button-secondaryForeground, #ffffff);
+  --sx-btn-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
+  --sx-primary-bg: var(--vscode-button-background, #007acc);
+  --sx-primary-fg: var(--vscode-button-foreground, #ffffff);
+  --sx-primary-hover: var(--vscode-button-hoverBackground, #1177bb);
+  --sx-sel-bg: var(--vscode-list-activeSelectionBackground, #094771);
+  --sx-sel-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
+  --sx-hover-bg: var(--vscode-list-hoverBackground, #2a2d2e);
+  --sx-focus: var(--vscode-focusBorder, #007acc);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--sx-bg);
+  color: var(--sx-text);
+  font-family: var(--vscode-font-family, 'Segoe UI', sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+}
+
+.sx-loading {
+  padding: 24px;
+  color: var(--sx-muted);
+}
+
+.sx-dialog {
+  max-width: 580px;
+  margin: 16px auto;
+  padding: 16px 20px;
+  background: var(--sx-surface);
+  border: 1px solid var(--sx-border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--sx-border);
+}
+
+.sx-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sx-schema-badge {
+  font-size: 11.5px;
+  color: var(--sx-muted);
+  padding: 2px 7px;
+  border: 1px solid var(--sx-border);
+  border-radius: 3px;
+  background: var(--sx-bg);
+}
+
+.sx-error {
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+  border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+  color: var(--vscode-errorForeground, #f48771);
+  font-size: 12px;
+}
+
+.sx-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sx-radio-row,
+.sx-check-row,
+.sx-inline-num {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.35;
+}
+
+.sx-radio-row.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sx-num-input {
+  width: 56px;
+  padding: 2px 6px;
+  background: var(--sx-input-bg);
+  color: var(--sx-input-fg);
+  border: 1px solid var(--sx-input-border);
+  border-radius: 2px;
+  font-size: 12px;
+}
+
+.sx-num-input:focus {
+  outline: 1px solid var(--sx-focus);
+  border-color: var(--sx-focus);
+}
+
+.sx-num-input:disabled {
+  opacity: 0.45;
+}
+
+.sx-fieldset {
+  border: 1px solid var(--sx-border);
+  border-radius: 4px;
+  padding: 8px 12px 10px;
+  margin: 0;
+}
+
+.sx-fieldset legend {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--sx-text);
+}
+
+.sx-inline-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 2px;
+}
+
+.sx-root-tree {
+  background: var(--sx-bg);
+  border: 1px solid var(--sx-input-border);
+  border-radius: 3px;
+  min-height: 108px;
+  max-height: 170px;
+  overflow: auto;
+  padding: 6px 8px;
+}
+
+.sx-tree-ns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 2px;
+  user-select: none;
+}
+
+.sx-tree-ns:hover {
+  background: var(--sx-hover-bg);
+}
+
+.sx-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--sx-muted);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.sx-tree-children {
+  margin-left: 20px;
+  padding-left: 8px;
+  border-left: 1px dotted var(--sx-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.sx-tree-item {
+  text-align: left;
+  background: transparent;
+  color: var(--sx-text);
+  border: none;
+  border-radius: 2px;
+  padding: 2px 6px;
+  cursor: pointer;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+}
+
+.sx-tree-item:hover {
+  background: var(--sx-hover-bg);
+}
+
+.sx-tree-item.selected {
+  background: var(--sx-sel-bg);
+  color: var(--sx-sel-fg);
+  font-weight: 600;
+}
+
+.sx-tree-empty {
+  color: var(--sx-muted);
+  font-style: italic;
+  padding: 4px;
+}
+
+.sx-tree-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sx-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sx-border);
+}
+
+.sx-btn {
+  padding: 5px 14px;
+  border: 1px solid var(--sx-border);
+  border-radius: 3px;
+  background: var(--sx-btn-bg);
+  color: var(--sx-btn-fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sx-btn:hover:not(:disabled) {
+  background: var(--sx-btn-hover);
+}
+
+.sx-btn-primary {
+  background: var(--sx-primary-bg);
+  color: var(--sx-primary-fg);
+  border-color: var(--sx-primary-bg);
+  min-width: 76px;
+}
+
+.sx-btn-primary:hover:not(:disabled) {
+  background: var(--sx-primary-hover);
+}
+
+.sx-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

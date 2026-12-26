@@ -179,6 +179,7 @@ function ensureRowVisible(targetRow) {
 window.addEventListener('message', event => {
   const msg = event.data;
   if (msg.type === 'updateContent') {
+    if (typeof hideDocTooltip === 'function') hideDocTooltip();
     document.getElementById('contentRoot').innerHTML = msg.html;
     restoreState();
 
@@ -222,7 +223,10 @@ window.addEventListener('message', event => {
       vscode.setState(state);
     }
   }
-  if (msg.type === 'toggleDocColumn' && typeof toggleColumn === 'function') toggleColumn('doc');
+  if (msg.type === 'toggleDocColumn' && typeof toggleColumn === 'function') {
+    if (typeof hideDocTooltip === 'function') hideDocTooltip();
+    toggleColumn('doc');
+  }
   if (msg.type === 'toggleTypeColumn' && typeof toggleColumn === 'function') toggleColumn('type');
   if (msg.type === 'expandAll' && typeof expandAll === 'function') expandAll();
   if (msg.type === 'collapseAll' && typeof collapseAll === 'function') collapseAll();
@@ -238,5 +242,87 @@ document.addEventListener('click', function(e) {
   if (target && target.dataset.value !== undefined) {
     vscode.postMessage({ type: 'selectEnumValue', value: target.dataset.value });
   }
-});`;
+});
+
+/* ── Double-click row to insert element ─ */
+document.addEventListener('dblclick', function(e) {
+  if (e.target.closest('.arrow, .insert-action, .enum-value')) return;
+  var row = e.target.closest('tr.schema-row');
+  if (!row || !row.dataset.insertName) return;
+  if (row.classList.contains('exhausted-row')) return;
+  if (row.classList.contains('before-cursor') && !row.classList.contains('cursor-adjacent')) return;
+  insertElement(row.dataset.insertName, e, row.dataset.compositorInsert === 'true');
+});
+
+/* ── 250ms hover annotation tooltip when Doc column is hidden ─ */
+var DOC_HOVER_DELAY_MS = 250;
+var docHoverTimer = null;
+var docHoverRow = null;
+var docHoverX = 0;
+var docHoverY = 0;
+
+function hideDocTooltip() {
+  if (docHoverTimer) { clearTimeout(docHoverTimer); docHoverTimer = null; }
+  docHoverRow = null;
+  var tip = document.getElementById('docTooltip');
+  if (tip) tip.classList.remove('visible');
+}
+
+function showDocTooltip(row, x, y) {
+  if (!document.body.classList.contains('hide-doc')) return;
+  var docText = row && row.dataset ? (row.dataset.doc || '').trim() : '';
+  if (!docText) return;
+  var tip = document.getElementById('docTooltip');
+  if (!tip) return;
+  var label = row.dataset.name ? ('<' + row.dataset.name + '>') : ('(' + (row.dataset.nodeType || 'node') + ')');
+  tip.textContent = '';
+  var titleEl = document.createElement('div');
+  titleEl.className = 'doc-tooltip-title';
+  titleEl.textContent = label;
+  var bodyEl = document.createElement('div');
+  bodyEl.textContent = docText;
+  tip.appendChild(titleEl);
+  tip.appendChild(bodyEl);
+  tip.style.left = '-9999px';
+  tip.style.top = '-9999px';
+  tip.classList.add('visible');
+  var rect = tip.getBoundingClientRect();
+  var left = Math.min(Math.max(6, x + 12), Math.max(6, window.innerWidth - rect.width - 8));
+  var top = y + 16;
+  if (top + rect.height + 8 > window.innerHeight) {
+    top = Math.max(6, y - rect.height - 10);
+  }
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+document.addEventListener('mouseover', function(e) {
+  if (!document.body.classList.contains('hide-doc')) { hideDocTooltip(); return; }
+  var row = e.target.closest('tr.schema-row');
+  if (row === docHoverRow) return;
+  hideDocTooltip();
+  if (!row || !row.dataset.doc || !row.dataset.doc.trim()) return;
+  docHoverRow = row;
+  docHoverX = e.clientX;
+  docHoverY = e.clientY;
+  docHoverTimer = setTimeout(function() {
+    docHoverTimer = null;
+    if (docHoverRow === row) showDocTooltip(row, docHoverX, docHoverY);
+  }, DOC_HOVER_DELAY_MS);
+});
+
+document.addEventListener('mousemove', function(e) {
+  docHoverX = e.clientX;
+  docHoverY = e.clientY;
+});
+
+document.addEventListener('mouseout', function(e) {
+  if (!docHoverRow) return;
+  var related = e.relatedTarget;
+  if (related && docHoverRow.contains(related)) return;
+  hideDocTooltip();
+});
+
+document.addEventListener('mousedown', hideDocTooltip);
+window.addEventListener('scroll', hideDocTooltip, true);`;
 }

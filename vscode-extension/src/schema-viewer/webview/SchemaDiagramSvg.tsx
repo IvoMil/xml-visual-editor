@@ -93,6 +93,14 @@ function renderCompositorGlyph(c: CompositorLayoutNode): JSX.Element {
   const l = c.x + 5;
   const r = c.x + c.width - 5;
 
+  if (c.compositorKind === 'group') {
+    return (
+      <text class="sv-comp-group-label" x={c.x + 8} y={cy + 3.5}>
+        {truncateText(c.label ?? 'group', c.width - 6)}
+      </text>
+    );
+  }
+
   if (c.compositorKind === 'choice') {
     // XMLSpy branching choice switch icon
     return (

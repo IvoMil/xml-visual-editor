@@ -184,6 +184,18 @@ void RegisterSchemaHandlers(JsonRpcServer& server) {
                               return container.GetSchemaGraphService()->SearchGraphSymbols(
                                   params["schema_id"].get<std::string>(), query);
                           });
+
+    server.RegisterMethod("schema.generateSampleXml",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              nlohmann::json opts = params.contains("options") && params["options"].is_object()
+                                                        ? params["options"]
+                                                        : nlohmann::json::object();
+                              return container.GetSchemaGraphService()->GenerateSampleXml(
+                                  params["schema_id"].get<std::string>(), opts);
+                          });
 }
 
 }  // namespace xve

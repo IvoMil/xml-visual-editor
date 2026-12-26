@@ -87,6 +87,18 @@ function indexNestedCompositor(
   }
 }
 
+export function collectNestedCompositorIds(
+  comp: SchemaCompositorNode,
+  out: Set<string>,
+): void {
+  out.add(comp.id);
+  for (const ch of comp.children) {
+    if (ch.itemKind === 'compositor') {
+      collectNestedCompositorIds(ch.compositor, out);
+    }
+  }
+}
+
 export function collectExpandIdsToDepth(
   node: SchemaElementNode,
   maxDepth: number,

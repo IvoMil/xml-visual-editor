@@ -37,6 +37,7 @@ export interface CompositorLayoutNode extends LayoutBox {
   kind: 'compositor';
   compositorId: string;
   compositorKind: CompositorKind;
+  label?: string;
   isExpanded: boolean;
   isOptional: boolean;
   isRepeatable: boolean;

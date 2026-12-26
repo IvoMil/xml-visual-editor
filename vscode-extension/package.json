@@ -2,7 +2,7 @@
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
   "description": "Advanced XSD schema-aware XML editing with an interactive XMLSpy-style Grid Editor, Interactive XSD Schema Viewer, validation, completions, and live helper panels",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",
@@ -102,11 +102,38 @@
       },
       {
         "viewType": "xmlVisualEditor.schemaViewer",
-        "displayName": "XML Schema Viewer (new tab)",
+        "displayName": "XSD Diagram View (new tab)",
         "selector": [
           {
             "filenamePattern": "*.xml"
-          },
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "xmlVisualEditor.schemaDiagramView",
+        "displayName": "XSD Diagram View",
+        "selector": [
+          {
+            "filenamePattern": "*.xsd"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "xmlVisualEditor.schemaListView",
+        "displayName": "XSD List View",
+        "selector": [
+          {
+            "filenamePattern": "*.xsd"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "xmlVisualEditor.xsdGridView",
+        "displayName": "XSD Grid View",
+        "selector": [
           {
             "filenamePattern": "*.xsd"
           }
@@ -313,13 +340,33 @@
       },
       {
         "command": "xmlVisualEditor.openSchemaViewer",
-        "title": "XML Visual Editor: Open Schema Viewer",
+        "title": "XML Visual Editor: XSD Diagram View (new tab)",
         "icon": "$(type-hierarchy)"
       },
       {
+        "command": "xmlVisualEditor.openXsdDiagramView",
+        "title": "XML Visual Editor: XSD Diagram View",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "xmlVisualEditor.openXsdListView",
+        "title": "XML Visual Editor: XSD List View",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "xmlVisualEditor.openXsdGridView",
+        "title": "XML Visual Editor: XSD Grid View",
+        "icon": "$(table)"
+      },
+      {
         "command": "xmlVisualEditor.openTextView",
-        "title": "XML Visual Editor: Switch to Text View",
+        "title": "XML Visual Editor: Text View",
         "icon": "$(code)"
+      },
+      {
+        "command": "xmlVisualEditor.generateSampleXml",
+        "title": "XML Visual Editor: Generate Sample XML File...",
+        "icon": "$(file-code)"
       }
     ],
     "keybindings": [
@@ -327,7 +374,7 @@
         "command": "xmlVisualEditor.gridCopyValues",
         "key": "ctrl+shift+c",
         "mac": "cmd+shift+c",
-        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView'"
+        "when": "activeCustomEditorId == 'xmlVisualEditor.gridView' || activeCustomEditorId == 'xmlVisualEditor.xsdGridView'"
       },
       {
         "command": "xmlVisualEditor.gridInsertAfter",
@@ -377,7 +424,7 @@
         "command": "xmlVisualEditor.insertComment",
         "key": "ctrl+k",
         "mac": "cmd+k",
-        "when": "editorLangId == xml || activeCustomEditorId == 'xmlVisualEditor.gridView'"
+        "when": "(editorLangId == xml && resourceExtname != .xsd) || activeCustomEditorId == 'xmlVisualEditor.gridView'"
       }
     ],
     "menus": {
@@ -389,32 +436,87 @@
         },
         {
           "command": "xmlVisualEditor.openSchemaViewer",
-          "when": "editorLangId == xml || resourceExtname == .xsd || activeCustomEditorId == xmlVisualEditor.gridView",
+          "when": "(editorLangId == xml && resourceExtname != .xsd) || activeCustomEditorId == xmlVisualEditor.gridView",
           "group": "navigation@2"
         },
         {
-          "command": "xmlVisualEditor.openTextView",
-          "when": "activeCustomEditorId == xmlVisualEditor.gridView || activeCustomEditorId == xmlVisualEditor.schemaViewer",
+          "command": "xmlVisualEditor.openXsdDiagramView",
+          "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdListView",
+          "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdGridView",
+          "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.schemaListView",
           "group": "navigation@3"
+        },
+        {
+          "command": "xmlVisualEditor.openTextView",
+          "when": "activeCustomEditorId == xmlVisualEditor.gridView || activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "group": "navigation@4"
+        },
+        {
+          "command": "xmlVisualEditor.generateSampleXml",
+          "when": "resourceExtname == .xsd || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "group": "navigation@5"
         }
       ],
       "explorer/context": [
         {
           "command": "xmlVisualEditor.openSchemaViewer",
-          "when": "resourceExtname == .xsd || resourceExtname == .xml",
+          "when": "resourceExtname == .xml",
           "group": "navigation@1"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdDiagramView",
+          "when": "resourceExtname == .xsd",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdListView",
+          "when": "resourceExtname == .xsd",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdGridView",
+          "when": "resourceExtname == .xsd",
+          "group": "navigation@3"
+        },
+        {
+          "command": "xmlVisualEditor.generateSampleXml",
+          "when": "resourceExtname == .xsd",
+          "group": "navigation@4"
         }
       ],
       "editor/context": [
         {
-          "command": "xmlVisualEditor.openSchemaViewer",
+          "command": "xmlVisualEditor.openXsdDiagramView",
           "when": "resourceExtname == .xsd",
           "group": "1_modification@0"
         },
         {
+          "command": "xmlVisualEditor.openXsdListView",
+          "when": "resourceExtname == .xsd",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdGridView",
+          "when": "resourceExtname == .xsd",
+          "group": "1_modification@2"
+        },
+        {
+          "command": "xmlVisualEditor.generateSampleXml",
+          "when": "resourceExtname == .xsd",
+          "group": "1_modification@3"
+        },
+        {
           "submenu": "xmlVisualEditor.contextMenu",
           "when": "editorLangId == xml || resourceExtname == .xsd",
-          "group": "1_modification@1"
+          "group": "1_modification@4"
         }
       ],
       "xmlVisualEditor.contextMenu": [
@@ -460,11 +562,33 @@
         },
         {
           "command": "xmlVisualEditor.toggleGridView",
+          "when": "resourceExtname != .xsd",
           "group": "5_gridview@1"
         },
         {
           "command": "xmlVisualEditor.openSchemaViewer",
+          "when": "resourceExtname != .xsd",
           "group": "5_gridview@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdDiagramView",
+          "when": "resourceExtname == .xsd",
+          "group": "5_gridview@1"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdListView",
+          "when": "resourceExtname == .xsd",
+          "group": "5_gridview@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdGridView",
+          "when": "resourceExtname == .xsd",
+          "group": "5_gridview@3"
+        },
+        {
+          "command": "xmlVisualEditor.generateSampleXml",
+          "when": "resourceExtname == .xsd",
+          "group": "5_gridview@4"
         }
       ],
       "view/title": [
@@ -654,6 +778,24 @@
             "default": "editor",
             "scope": "resource",
             "description": "Indentation style for Pretty-Print formatting."
+          },
+          "xmlVisualEditor.xsd.defaultView": {
+            "type": "string",
+            "enum": [
+              "text",
+              "diagram",
+              "list",
+              "grid"
+            ],
+            "enumDescriptions": [
+              "Text Editor (raw XSD source)",
+              "XSD Diagram View (interactive XMLSpy-style SVG diagram)",
+              "XSD List View (top-level declarations table)",
+              "XSD Grid View (read-only structured tree/table view)"
+            ],
+            "default": "text",
+            "scope": "window",
+            "description": "Default view used when opening .xsd schema files."
           }
         }
       },

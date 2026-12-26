@@ -75,9 +75,9 @@
       }
 
       window.__harness = {
-        loadTree(tree, documentUri = 'file:///harness/sample.xml') {
+        loadTree(tree, documentUri = 'file:///harness/sample.xml', readOnly = false) {
           revision += 1;
-          deliver({ type: 'setTreeData', tree, documentUri, revision });
+          deliver({ type: 'setTreeData', tree, documentUri, revision, readOnly });
         },
         clearTree() {
           deliver({ type: 'clearTree' });

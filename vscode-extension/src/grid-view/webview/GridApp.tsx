@@ -122,6 +122,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   };
 
   const triggerPasteFromClipboard = (position: 'before' | 'after' = 'before'): void => {
+    if (store.isReadOnly()) return;
     void navigator.clipboard
       ?.readText()
       .then((text) => {
@@ -131,6 +132,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   };
 
   const startInlineEdit = (seedText?: string): void => {
+    if (store.isReadOnly()) return;
     const container = containerRef.current;
     if (!container) return;
     const session = buildInlineValueEditSession(container, store, seedText);
@@ -160,7 +162,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       runGridShortcutAction(action, container, store, (s) => setEditSession(s));
     });
     const onPaste = (e: ClipboardEvent): void => {
-      if (editSessionRef.current || document.activeElement === searchInputRef.current) return;
+      if (store.isReadOnly() || editSessionRef.current || document.activeElement === searchInputRef.current) return;
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!text) return;
       e.preventDefault();
@@ -239,7 +241,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       id="grid-container"
       ref={containerRef}
       onMouseDown={(e) => {
-        if (containerRef.current) {
+        if (containerRef.current && !store.isReadOnly()) {
           beginCellPointerDrag(e, containerRef.current, store, () => {
             suppressNextClickRef.current = true;
           });
@@ -254,7 +256,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         if (containerRef.current) handleGridClickEvent(e, containerRef.current, store);
       }}
       onDblClick={(e) => {
-        if (!containerRef.current) return;
+        if (!containerRef.current || store.isReadOnly()) return;
         const session = buildDoubleClickEditSession(e, containerRef.current, store);
         if (session) setEditSession(session);
       }}
@@ -268,6 +270,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       }}
     >
       <GridToolbar
+        readOnly={store.isReadOnly()}
         searchQuery={searchQuery}
         matchCount={matchCount}
         activeMatchIndex={activeMatchIndex}
@@ -309,6 +312,9 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         onCollapseUnselected={() => store.collapseUnselected()}
         onOptimalWidths={() => setColumnWidths(new Map())}
         onValidate={() => store.requestValidate()}
+        onGenerateSampleXml={
+          store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined
+        }
       />
       <div
         class="grid-root"
@@ -353,6 +359,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       {contextMenu ? (
         <GridContextMenu
           menu={contextMenu}
+          readOnly={store.isReadOnly()}
           onCopyXml={() => {
             const text = store.copySelection('xml');
             if (text) void navigator.clipboard?.writeText(text).catch(() => {});
@@ -390,6 +397,10 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
           onMoveRight={() => containerRef.current && runGridShortcutAction('moveRight', containerRef.current, store)}
           onDeleteSelection={() => store.deleteSelection()}
           onOpenSchemaViewer={(c) => store.requestOpenInSchemaViewer(c)}
+          onOpenXsdView={(v, c) => store.requestOpenXsdView(v, c)}
+          onGenerateSampleXml={
+          store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined
+        }
           onSwitchToTextView={(c) => store.requestSwitchToTextView(c)}
           onClose={() => setContextMenu(null)}
         />

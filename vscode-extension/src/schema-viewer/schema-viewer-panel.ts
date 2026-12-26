@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { EngineClient } from '../engine/engine-client';
 import { SchemaService } from '../services/schema-service';
@@ -13,8 +12,18 @@ import {
   SchemaElementNode,
   SchemaOverview,
   SchemaSourceLocation,
+  SchemaViewMode,
   SchemaViewerToHostMessage,
 } from '../shared-protocol/schema-viewer-protocol';
+import {
+  buildSchemaViewerHtml,
+  openXsdSourceFileAtLine,
+  recordSchemaSelectionInTracker,
+  replaceWithTextEditorAtLine,
+  resolveIncludedXsdPath,
+  SCHEMA_DIAGRAM_VIEW_TYPE,
+  SCHEMA_LIST_VIEW_TYPE,
+} from './schema-viewer-providers';
 
 interface GraphOverviewResponse {
   overview?: SchemaOverview;
@@ -44,6 +53,8 @@ export interface SchemaElementSelectionEvent {
 interface SchemaSession {
   readonly documentUri: string;
   readonly webviewPanel: vscode.WebviewPanel;
+  readonly initialMode: SchemaViewMode;
+  readonly viewType: string;
   schemaId?: string;
   schemaFilePath?: string;
   schemaBaseDir?: string;
@@ -72,17 +83,21 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     private readonly activeElementTracker: ActiveElementTracker,
   ) {}
 
-  /** If an `.xsd` Schema Viewer tab is already open, immediately expand & focus `elementPath`. */
-  async focusElementPath(xsdUriStr: string, elementPath: string[]): Promise<boolean> {
+  /** If an `.xsd` Schema Viewer tab is already open, immediately switch mode and focus `elementPath`. */
+  async focusElementPath(xsdUriStr: string, elementPath: string[], mode?: SchemaViewMode): Promise<boolean> {
     const session = this.sessions.get(xsdUriStr);
     if (!session || !session.schemaId) return false;
     session.webviewPanel.reveal(undefined, false);
+    if (mode) this.postMessage(session.webviewPanel.webview, { type: 'setViewMode', mode });
     await this.sendOverviewForSchema(
       session.webviewPanel.webview,
       session.schemaId,
       '',
       'element',
       elementPath,
+      '',
+      '',
+      mode,
     );
     return true;
   }
@@ -100,40 +115,59 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       [],
       target.typeName ?? '',
       target.elementName ?? '',
+      'diagram',
     );
     return true;
+  }
+
+  /** Read the most recent selection made in Diagram or List View for an `.xsd` URI. */
+  getLastSelection(xsdUriStr: string): SchemaElementSelectionEvent | undefined {
+    return this.sessions.get(xsdUriStr)?.lastSelection;
   }
 
   /** Switch an open Schema Viewer tab in-place to XSD Text View at the selected element's line. */
   async switchActiveToTextView(xsdUriStr: string): Promise<boolean> {
     const session = this.sessions.get(xsdUriStr);
     if (!session) return false;
+    const docPath = session.schemaFilePath ?? vscode.Uri.parse(xsdUriStr).fsPath;
     const src = session.lastSelection?.source;
-    const targetPath =
-      src?.fullPath && fs.existsSync(src.fullPath)
-        ? src.fullPath
-        : session.schemaFilePath ?? vscode.Uri.parse(xsdUriStr).fsPath;
-    const targetLine = src?.line ?? 1;
-    await this.replaceWithTextEditorAtLine(
-      targetPath,
-      targetLine,
-      session.webviewPanel.viewColumn,
-      targetPath === (session.schemaFilePath ?? vscode.Uri.parse(xsdUriStr).fsPath),
-    );
+    const isLocalSrc =
+      Boolean(src?.fullPath) &&
+      path.resolve(src!.fullPath!).toLowerCase() === path.resolve(docPath).toLowerCase();
+    const targetLine = isLocalSrc
+      ? src!.line
+      : this.activeElementTracker.getXsdLine(xsdUriStr) ?? 1;
+    if (!isLocalSrc && src?.file) {
+      const sym = session.lastSelection?.elementName ?? 'element';
+      void vscode.window.setStatusBarMessage(`$(info) '${sym}' is declared in ${src.file}:${src.line} — focused reference in ${path.basename(docPath)}`, 5000);
+    }
+    await replaceWithTextEditorAtLine(docPath, targetLine, session.webviewPanel.viewColumn, true);
     return true;
   }
 
   resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
+    token: vscode.CancellationToken,
+  ): void {
+    this.resolveCustomTextEditorWithMode(
+      document,
+      webviewPanel,
+      token,
+      'diagram',
+      SCHEMA_DIAGRAM_VIEW_TYPE,
+    );
+  }
+
+  resolveCustomTextEditorWithMode(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken,
+    initialMode: SchemaViewMode,
+    viewType: string,
   ): void {
     const uriKey = document.uri.toString();
-    const isXsd = document.uri.fsPath.toLowerCase().endsWith('.xsd');
-
-    // If opened on an .xml file via VS Code's Reopen Editor With... dropdown,
-    // redirect cleanly to open the real .xsd file as its own tab while restoring the .xml tab.
-    if (!isXsd) {
+    if (!document.uri.fsPath.toLowerCase().endsWith('.xsd')) {
       void this.redirectXmlToXsdTab(document, webviewPanel);
       return;
     }
@@ -141,6 +175,8 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     const session: SchemaSession = {
       documentUri: uriKey,
       webviewPanel,
+      initialMode,
+      viewType,
       schemaFilePath: document.uri.fsPath,
       schemaBaseDir: path.dirname(document.uri.fsPath),
     };
@@ -155,7 +191,10 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       enableScripts: true,
       localResourceRoots: [webviewRoot],
     };
-    webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
+    webviewPanel.webview.html = buildSchemaViewerHtml(
+      this.extensionContext.extensionUri,
+      webviewPanel.webview,
+    );
 
     const msgSub = webviewPanel.webview.onDidReceiveMessage((raw: unknown) => {
       if (!raw || typeof raw !== 'object' || !('type' in raw)) return;
@@ -195,11 +234,11 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       this.activeElementTracker.setPath(xsdUri.toString(), elementPath);
     }
 
-    // Restore the .xml tab in Text Editor and open the real .xsd file in Schema Viewer
+    // Restore the .xml tab in Text Editor and open the real .xsd file in XSD Diagram View
     await vscode.commands.executeCommand('vscode.openWith', xmlUri, 'default');
-    const focused = await this.focusElementPath(xsdUri.toString(), elementPath);
+    const focused = await this.focusElementPath(xsdUri.toString(), elementPath, 'diagram');
     if (!focused) {
-      await vscode.commands.executeCommand('vscode.openWith', xsdUri, SchemaViewerPanel.viewType);
+      await vscode.commands.executeCommand('vscode.openWith', xsdUri, SCHEMA_DIAGRAM_VIEW_TYPE);
     }
   }
 
@@ -225,6 +264,14 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
           source: msg.source,
         };
         session.lastSelection = ev;
+        recordSchemaSelectionInTracker(
+          this.activeElementTracker,
+          document,
+          msg.elementName,
+          msg.elementPath,
+          msg.typeName,
+          msg.source,
+        );
         this._onDidSelectSchemaElement.fire(ev);
         break;
       }
@@ -263,21 +310,60 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
         break;
       }
       case 'openSourceLocation': {
-        await this.openSourceFile(msg.file, msg.line, msg.fullPath, document, session, true);
+        await openXsdSourceFileAtLine(
+          msg.file,
+          msg.line,
+          msg.fullPath,
+          session.schemaBaseDir ?? path.dirname(document.uri.fsPath),
+          true,
+        );
         break;
       }
       case 'switchToTextView': {
-        const line = msg.line ?? session.lastSelection?.source?.line ?? 1;
-        const targetPath =
-          msg.fullPath && fs.existsSync(msg.fullPath) ? msg.fullPath : document.uri.fsPath;
-        const isSameFile =
-          path.resolve(targetPath).toLowerCase() === path.resolve(document.uri.fsPath).toLowerCase();
-        await this.replaceWithTextEditorAtLine(
-          targetPath,
+        const src = msg.fullPath ? { fullPath: msg.fullPath, line: msg.line } : session.lastSelection?.source;
+        const isLocal =
+          Boolean(src?.fullPath) &&
+          path.resolve(src!.fullPath!).toLowerCase() === path.resolve(document.uri.fsPath).toLowerCase();
+        const line = isLocal
+          ? src?.line ?? 1
+          : this.activeElementTracker.getXsdLine(document.uri.toString()) ?? 1;
+        await replaceWithTextEditorAtLine(
+          document.uri.fsPath,
           line,
           session.webviewPanel.viewColumn,
-          isSameFile,
+          true,
         );
+        break;
+      }
+      case 'openIncludeFile': {
+        const baseDir = session.schemaBaseDir ?? path.dirname(document.uri.fsPath);
+        const resolved = resolveIncludedXsdPath(msg.location, baseDir);
+        if (!resolved) {
+          void vscode.window.showWarningMessage(`Included XSD file not found: ${msg.location}`);
+          return;
+        }
+        await vscode.commands.executeCommand(
+          'vscode.openWith',
+          vscode.Uri.file(resolved),
+          session.viewType || SCHEMA_LIST_VIEW_TYPE,
+        );
+        break;
+      }
+      case 'switchXsdView': {
+        if (msg.targetView === 'text') {
+          await replaceWithTextEditorAtLine(
+            document.uri.fsPath,
+            msg.line ?? session.lastSelection?.source?.line ?? 1,
+            session.webviewPanel.viewColumn,
+            true,
+          );
+        } else if (msg.targetView === 'grid') {
+          await vscode.commands.executeCommand('xmlVisualEditor.openXsdGridView', document.uri);
+        } else if (msg.targetView === 'list') {
+          await vscode.commands.executeCommand('xmlVisualEditor.openXsdListView', document.uri);
+        } else if (msg.targetView === 'diagram') {
+          await vscode.commands.executeCommand('xmlVisualEditor.openXsdDiagramView', document.uri);
+        }
         break;
       }
       case 'requestLoadSchema': {
@@ -301,6 +387,9 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
         }
         break;
       }
+      case 'generateSampleXml':
+        void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri, msg.rootElement);
+        break;
     }
   }
 
@@ -335,7 +424,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
 
     session.schemaId = schemaId;
     const uriStr = document.uri.toString();
-    const xsdTarget = this.activeElementTracker.consumeXsdTarget(uriStr);
+    const xsdTarget = this.activeElementTracker.getXsdTarget(uriStr);
     const elementPath = xsdTarget ? [] : this.activeElementTracker.getPath(uriStr);
     await this.sendOverviewForSchema(
       webview,
@@ -345,6 +434,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       elementPath,
       xsdTarget?.typeName ?? '',
       xsdTarget?.elementName ?? '',
+      session.initialMode,
     );
   }
 
@@ -356,6 +446,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     elementPath: string[],
     targetType = '',
     targetElement = '',
+    initialViewMode?: SchemaViewMode,
   ): Promise<void> {
     try {
       const resp = (await this.engineClient.sendRequest('schema.getGraphOverview', {
@@ -381,6 +472,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
         rootNode: resp.rootNode,
         initialExpandedIds: resp.initialExpandedIds,
         selectedNodeId: resp.selectedNodeId,
+        initialViewMode,
       });
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
@@ -391,109 +483,13 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private async openSourceFile(
-    file: string,
-    line: number,
-    fullPath: string | undefined,
-    document: vscode.TextDocument,
-    session: SchemaSession,
-    beside: boolean,
-  ): Promise<void> {
-    let targetPath = fullPath;
-    if (!targetPath || !fs.existsSync(targetPath)) {
-      const baseDir = session.schemaBaseDir ?? path.dirname(document.uri.fsPath);
-      const candidate = path.resolve(baseDir, file);
-      if (fs.existsSync(candidate)) {
-        targetPath = candidate;
-      }
-    }
-    if (!targetPath || !fs.existsSync(targetPath)) {
-      void vscode.window.showWarningMessage(`XSD source file not found: ${file}`);
-      return;
-    }
-    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(targetPath));
-    const zeroLine = Math.max(0, (line || 1) - 1);
-    const pos = new vscode.Position(zeroLine, 0);
-    const editor = await vscode.window.showTextDocument(doc, {
-      viewColumn: beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active,
-      selection: new vscode.Range(pos, pos),
-    });
-    editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
-  }
-
-  private async replaceWithTextEditorAtLine(
-    targetPath: string,
-    line: number,
-    viewColumn: vscode.ViewColumn | undefined,
-    closeActiveSchemaTab: boolean,
-  ): Promise<void> {
-    const targetUri = vscode.Uri.file(targetPath);
-    const col = viewColumn ?? vscode.ViewColumn.Active;
-    if (closeActiveSchemaTab) {
-      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
-    }
-    const doc = await vscode.workspace.openTextDocument(targetUri);
-    const zeroLine = Math.max(0, Math.min(doc.lineCount - 1, (line || 1) - 1));
-    const pos = new vscode.Position(zeroLine, 0);
-    const range = new vscode.Range(pos, pos);
-    const editor = await vscode.window.showTextDocument(doc, {
-      viewColumn: col,
-      preview: false,
-      selection: range,
-    });
-    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
-  }
-
   private postMessage(webview: vscode.Webview, msg: HostToSchemaViewerMessage): void {
     void webview.postMessage(msg);
   }
-
   private waitForEngineReady(): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        disposable.dispose();
-        reject(new Error('Engine startup timeout'));
-      }, 30000);
-      const disposable = this.engineClient.onReady(() => {
-        clearTimeout(timer);
-        disposable.dispose();
-        resolve();
-      });
+      const timer = setTimeout(() => { disposable.dispose(); reject(new Error('Engine startup timeout')); }, 30000);
+      const disposable = this.engineClient.onReady(() => { clearTimeout(timer); disposable.dispose(); resolve(); });
     });
-  }
-
-  private getHtmlForWebview(webview: vscode.Webview): string {
-    const nonce = crypto.randomBytes(16).toString('hex');
-    const scriptUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(
-        this.extensionContext.extensionUri,
-        'dist',
-        'webviews',
-        'schema-viewer.js',
-      ),
-    );
-    const styleUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(
-        this.extensionContext.extensionUri,
-        'dist',
-        'webviews',
-        'schema-viewer.css',
-      ),
-    );
-
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';" />
-  <link rel="stylesheet" href="${styleUri.toString()}" />
-  <title>XML Schema Viewer</title>
-</head>
-<body>
-  <div id="schema-viewer-root"></div>
-  <script nonce="${nonce}" src="${scriptUri.toString()}"></script>
-</body>
-</html>`;
   }
 }

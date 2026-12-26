@@ -194,7 +194,7 @@ export function handleGridKeyDown(
     return;
   }
 
-  if (mod && !e.shiftKey && !e.altKey && (e.key === 'x' || e.key === 'X')) {
+  if (!store.isReadOnly() && mod && !e.shiftKey && !e.altKey && (e.key === 'x' || e.key === 'X')) {
     const text = store.copySelection('xml');
     if (text.length > 0) {
       e.preventDefault();
@@ -205,7 +205,7 @@ export function handleGridKeyDown(
   }
 
   // Delete / Backspace removes or clears active cell range, selected rows, or selected columns
-  if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+  if (!store.isReadOnly() && !mod && !e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
     if (
       store.cellSelection.isActive ||
       snap.nodeIds.length > 0 ||
@@ -218,7 +218,7 @@ export function handleGridKeyDown(
   }
 
   // F2 or Enter starts inline editing when a single cell is focused
-  if (!mod && !e.altKey && !e.shiftKey && (e.key === 'F2' || e.key === 'Enter')) {
+  if (!store.isReadOnly() && !mod && !e.altKey && !e.shiftKey && (e.key === 'F2' || e.key === 'Enter')) {
     if (store.cellSelection.isActive || store.getFocusedCell()) {
       if (onStartInlineEdit) {
         e.preventDefault();
@@ -401,6 +401,7 @@ export function handleGridKeyDown(
 
   // Printable character typed directly on a focused cell -> immediately start inline editing!
   if (
+    !store.isReadOnly() &&
     !mod &&
     !e.altKey &&
     e.key.length === 1 &&

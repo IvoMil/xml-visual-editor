@@ -47,16 +47,16 @@ Platform-independent shared library providing all XML/XSD processing logic.
 
 **Public headers** (`core/include/xmlvisualeditor/`):
 - `core/document.h` — XML document model and operations
-- `core/schema.h` — XSD schema types and queries
+- `schema/schema_parser.h` & `schema/schema_types.h` — XSD 1.0 schema parser, types, and content models
 - `services/service_container.h` — Service façade (DI container)
 - `services/document_service.h` — Document lifecycle management
 - `services/schema_service.h` — Schema loading and queries
-- `services/validation_service.h` — XML validation
+- `services/validation_service.h` — XML well-formedness & XSD validation
 - `services/file_service.h` — File I/O abstraction
-- `services/helper_data_service.h` — Cursor-context-aware panel data
+- `services/helper_data_service.h` — Cursor-context-aware panel data and schema-ordered insertion
 - `services/grid_view_service.h` — Grid view tree/table data computation (direct-to-string JSON)
 - `services/grid_edit_service.h` — Atomic Grid View mutations (cell edits, renames, comments, paste, drag-move, schema hints)
-- `services/schema_graph_service.h` — Lazy interactive XSD schema diagram graph & multi-file symbol search
+- `services/schema_graph_service.h` — Interactive XSD schema diagram graph, file-order declaration list, symbol search, and Sample XML generation
 - `jsonrpc/jsonrpc_server.h` — JSON-RPC 2.0 server (stdin/stdout)
 
 **Key types** (namespace `xve`):
@@ -72,42 +72,35 @@ Platform-independent shared library providing all XML/XSD processing logic.
 - `GridTreeNode` — hierarchical grid view node with table mode and flip state
 - `GridTableData` — tabular representation of repeated child elements
 
-### 2. JSON-RPC Server (`core/src/json_rpc/`)
+### 2. JSON-RPC Server (`core/src/jsonrpc/`)
 
 The engine binary (`xve-engine`) runs as a subprocess, communicating via JSON-RPC 2.0
 over stdin/stdout. Methods mirror the Service Layer API.
 
 **Method categories:**
-- **Document**: open, openFromString, close, getContent, update
-- **Schema**: load, loadFromString, unload, getRootElements, getElementInfo,
-  getAllowedChildren, getAllowedAttributes, getEnumerationValues
-- **Validation**: validateWellFormedness, validateSchema
-- **Helper** (V2): getElementsPanelData, getAttributesPanelData, getNodeDetails,
-  insertElement, insertRequiredChildren — combines schema + document state for
-  panel-ready data, schema-aware insertion, and recursive required subtree generation
-
+- **Document**: `document.open`, `document.openFromString`, `document.close`, `document.getContent`, `document.update`, `document.prettyPrint`, `document.linearize`, `document.stripWhitespace`
+- **Schema**: `schema.load`, `schema.loadFromString`, `schema.unload`, `schema.getRootElements`, `schema.getElementInfo`, `schema.getAllowedChildren`, `schema.getAllowedAttributes`, `schema.getEnumerationValues`
+- **Validation**: `validation.validateWellFormedness`, `validation.validateSchema`
+- **Helper**: `helper.getElementsPanelData`, `helper.getAttributesPanelData`, `helper.getNodeDetails`, `helper.insertElement`, `helper.insertRequiredChildren` — combines schema + document state for panel-ready data, schema-aware insertion, and recursive required subtree generation
 - **Grid View & Grid Edit (`gridView.*`, `gridEdit.*`)**: `gridView.getTreeData`, `gridEdit.setCellValue`, `renameNode`, `insertElement`, `setAttribute`, `insertRow`, `insertComment`, `deleteNodes`, `pasteXml`, `pasteTsv`, `pasteColumns`, `moveNodes`, `moveColumns`, `moveCellBlock`, `sortTableColumn`, `getCellSchemaHints`, `getRenameSchemaHints`
-- **Schema Graph (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`
+- **Schema Graph & Sample XML (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`
 
 ### 3. VS Code Extension (`vscode-extension/`)
 
 TypeScript extension spawning the engine binary and providing:
-- Sidebar webview panels (Elements, Attributes, Info) with shared table renderer
+- **Sidebar Helper Panels** (`Elements`, `Attributes`, `Info`, `XML Actions`) — live-synced across XML Text View, XML Grid View, and XSD inspection views, with double-click element insertion and 250 ms delayed hover annotation pop-ups when the Documentation column is hidden
 - Panel auto-activation: panels auto-reveal on XML file open/switch via focus+refocus pattern
 - Cursor tracking and context detection (client-side, 9 contexts A–I)
 - Schema auto-detection and loading (local + HTTP download with recursive resolution)
 - Insert Required mode (toggle, recursive children + attributes insertion)
-- Schema-aware completion provider: element completions with choice/sequence headers,
-  attribute name/value completions, text content enum completions, `resolveCompletionItem`
-  with rich documentation popup (attributes, enums, compositor context)
-- Activity Bar view container with XML Actions tree view (file, schema, validation status)
-- Native toolbar buttons (Elements panel: Filter, Documentation, Type, Expand, Collapse, Insert Required)
-- Multi-category settings (16 settings: General, Helper Panels, Validation)
+- Schema-aware completion provider: element completions with choice/sequence headers, attribute name/value completions, text content enum completions, `resolveCompletionItem` with rich documentation popup
+- Activity Bar view container with **XML Actions** webview panel (always-visible toolbar + file, schema, and validation status)
+- Multi-category settings (General, Helper Panels, Validation — including `xmlVisualEditor.xsd.defaultView`, defaulting to `"text"`)
 - Gutter decorations (error/warning icons) with CodeActionProvider fix suggestions
-- Font customization for panels and completion dropdown
-- **Interactive XSD Schema Viewer** (`vscode-extension/src/schema-viewer/`) — Custom Editor (`xmlVisualEditor.schemaViewer`) rendering `esbuild`-bundled Preact SVG diagrams (`dist/webviews/schema-viewer.js`) with multi-file `xs:include`/`xs:import` resolution, keyboard navigation, and live read-only Helper Panel sync
-- **Interactive Grid View** (`vscode-extension/src/grid-view/`) — Custom Editor (`xmlVisualEditor.gridView`) bundled with Preact + `esbuild` (`dist/webviews/grid-view.js`), per-URI session isolation (`GridSessionRegistry`), typed JSON contracts (`shared-protocol/`), and atomic `WorkspaceEdit` mutations via `IGridEditService`
-- Commands (validate, insert element, format, etc.)
+- **Interactive Grid View** (`vscode-extension/src/grid-view/`) — Custom Editors (`xmlVisualEditor.gridView` for `*.xml`, read-only `xmlVisualEditor.xsdGridView` for `*.xsd`) bundled with Preact + `esbuild` (`dist/webviews/grid-view.js`), per-URI session isolation (`GridSessionRegistry`), typed JSON contracts (`shared-protocol/`), and atomic `WorkspaceEdit` mutations via `IGridEditService`
+- **XSD Multi-View Inspection Suite** (`vscode-extension/src/schema-viewer/`) — Custom Editors (`xmlVisualEditor.schemaDiagramView`, `xmlVisualEditor.schemaListView`, `xmlVisualEditor.xsdGridView` for `*.xsd`; `xmlVisualEditor.schemaViewer` redirect on `*.xml`) rendering `esbuild`-bundled Preact SVG diagrams (`dist/webviews/schema-viewer.js`) with arbitrary-depth nested compositors, XMLSpy-style `<group ref>` pills, file-order declaration List View, 4-way in-place view switching with focus persistence, and read-only Helper Panel inspection
+- **Generate Sample XML File Dialog** (`vscode-extension/src/sample-xml/`) — `esbuild`-bundled Preact webview (`dist/webviews/sample-xml-dialog.js`) invoking C++ `schema.generateSampleXml` and opening the generated document directly in a new `Untitled-*.xml` tab
+- Commands (validate, insert element, format, Copy XPath, Generate Sample XML, view switching)
 
 **Cursor context classification stays client-side** in TypeScript — it is pure text
 parsing (not schema-dependent) and avoids per-keystroke content transfer to engine.
@@ -153,18 +146,10 @@ Text Editor ──onDidChangeTextDocument──→ document.update ──→ C++
                                                                 │
 Grid View  ←──gridView.getTreeData────←────────────────────────┘
     │
-    └──gridView.updateCell──→ C++ Engine ──→ returns XML ──→ WorkspaceEdit ──→ TextDocument
+    └──gridEdit.*──────────────→ C++ Engine ──→ returns XML ──→ WorkspaceEdit ──→ TextDocument
 ```
 
-**New JSON-RPC methods** (`gridView.*` family):
-- `gridView.getTreeData` — hierarchical node structure for full document
-- `gridView.getTableRegions` — tabular data for repeated-element sections
-- `gridView.updateCell` — apply cell edit, return updated XML for WorkspaceEdit
-- `gridView.insertRow` / `deleteRow` — row operations
-- `gridView.getNodeAtLine` — line-to-node mapping for focus sync
-
-**New C++ service:** `GridViewService` in the service layer, computing tree/table
-data structures from the document model with schema-aware table mode detection.
+**C++ Services:** `GridViewService` (direct-to-string JSON tree/table data with hybrid table-run detection) and `GridEditService` (`gridEdit.*` atomic mutation engine) in the service layer.
 
 ### 4. Notepad++ Plugin (`notepad-plus-plus/`)
 

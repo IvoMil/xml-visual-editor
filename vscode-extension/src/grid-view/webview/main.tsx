@@ -25,7 +25,7 @@ export function mountGridView(
   const unsubscribe = transport.onMessage((message) => {
     switch (message.type) {
       case 'setTreeData':
-        store.setTreeData(message.tree, message.documentUri);
+        store.setTreeData(message.tree, message.documentUri, message.readOnly);
         break;
       case 'clearTree':
         store.clearTree();

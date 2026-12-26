@@ -641,7 +641,9 @@ html, body {
 }
 
 .g-context-icon {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   text-align: center;
   opacity: 0.85;
@@ -748,6 +750,16 @@ html, body {
 .g-tb-btn.g-tb-err {
   color: var(--vscode-editorError-foreground, #f44747);
   font-weight: 600;
+}
+
+.g-tb-readonly-badge {
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground, #9d9d9d);
+  background: var(--vscode-badge-background, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--vscode-editorWidget-border, #454545);
 }
 
 /* Column header resize handle */

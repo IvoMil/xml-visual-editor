@@ -128,6 +128,15 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  /** Render read-only HTML directly (used for XSD 1.0 construct metadata inspection). */
+  showReadOnlyHtml(html: string): void {
+    ++this.updateGeneration;
+    this.readOnlyMode = true;
+    if (this.view) {
+      void this.view.webview.postMessage({ type: 'updateContent', html });
+    }
+  }
+
   /** Show read-only schema structure & enumerations for an element selected in Schema Viewer. */
   async showSchemaElement(
     elementName: string,
@@ -478,6 +487,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
 </head>
 <body>
   <div id="contentRoot"><div class="empty-state">Open an XML file to see allowed elements</div></div>
+  <div id="docTooltip" class="doc-tooltip" role="tooltip"></div>
   <script>${script}</script>
 </body>
 </html>`;

@@ -60,6 +60,13 @@ function measureElementWidth(node: SchemaElementNode): number {
   return Math.max(BOX_MIN_WIDTH, Math.min(BOX_MAX_WIDTH, est));
 }
 
+function measureCompositorWidth(comp: SchemaCompositorNode): number {
+  if (comp.kind === 'group' && comp.label) {
+    return Math.max(COMP_WIDTH, Math.min(BOX_MAX_WIDTH, Math.ceil(comp.label.length * CHAR_WIDTH) + 18));
+  }
+  return COMP_WIDTH;
+}
+
 interface SubtreeMetrics {
   width: number;
   height: number;
@@ -100,10 +107,11 @@ function measureCompositor(
   depth: number,
 ): SubtreeMetrics {
   const isExpanded = opts.expandedIds.has(comp.id);
+  const cw = measureCompositorWidth(comp);
   const cardExtra = formatCardinality(comp.minOccurs, comp.maxOccurs) ? CARDINALITY_GAP : 0;
   if (!isExpanded || comp.children.length === 0) {
     return {
-      width: COMP_WIDTH + 8,
+      width: cw + 8,
       height: COMP_HEIGHT + cardExtra,
       anchorOffsetY: COMP_HEIGHT / 2,
     };
@@ -122,7 +130,7 @@ function measureCompositor(
   const anchorOffsetY = (firstAnchor + lastAnchor) / 2;
 
   return {
-    width: COMP_WIDTH + GAP_COMP_TO_SPINE + GAP_SPINE_TO_CHILD + maxChildW,
+    width: cw + GAP_COMP_TO_SPINE + GAP_SPINE_TO_CHILD + maxChildW,
     height,
     anchorOffsetY,
   };
@@ -208,7 +216,7 @@ function measureElement(
   }
 
   // XMLSpy placement: compositor octagon sits between element box and the dashed enclosure
-  const bridgeW = comp ? GAP_ELEM_TO_COMP + COMP_WIDTH + GAP_COMP_TO_SPINE : GAP_ELEM_TO_COMP;
+  const bridgeW = comp ? GAP_ELEM_TO_COMP + measureCompositorWidth(comp) + GAP_COMP_TO_SPINE : GAP_ELEM_TO_COMP;
   const totalW = boxW + bridgeW + rightContentW;
 
   // Align self box vertically with anchorFromEnclosureTop, ensuring self box + doc fits
@@ -253,6 +261,7 @@ function placeCompositor(
 ): number {
   const m = measureCompositor(comp, opts, depth);
   const isExpanded = opts.expandedIds.has(comp.id);
+  const cw = measureCompositorWidth(comp);
   const anchorY = y + m.anchorOffsetY;
 
   acc.compositors.push({
@@ -260,9 +269,10 @@ function placeCompositor(
     kind: 'compositor',
     compositorId: comp.id,
     compositorKind: comp.kind,
+    label: comp.label,
     x,
     y: anchorY - COMP_HEIGHT / 2,
-    width: COMP_WIDTH,
+    width: cw,
     height: COMP_HEIGHT,
     anchorY,
     isExpanded,
@@ -273,7 +283,7 @@ function placeCompositor(
 
   if (!isExpanded || comp.children.length === 0) return anchorY;
 
-  const spineX = x + COMP_WIDTH + GAP_COMP_TO_SPINE;
+  const spineX = x + cw + GAP_COMP_TO_SPINE;
   const childX = spineX + GAP_SPINE_TO_CHILD;
   const childAnchors: { y: number; optional: boolean }[] = [];
   let curY = y;
@@ -286,7 +296,7 @@ function placeCompositor(
   }
 
   acc.connectors.push({
-    x1: x + COMP_WIDTH,
+    x1: x + cw,
     y1: anchorY,
     x2: spineX,
     y2: anchorY,
@@ -394,6 +404,7 @@ function placeElement(
 
   if (comp) {
     const compX = x + boxW + GAP_ELEM_TO_COMP;
+    const cw = measureCompositorWidth(comp);
     acc.connectors.push({
       x1: x + boxW,
       y1: anchorY,
@@ -406,9 +417,10 @@ function placeElement(
       kind: 'compositor',
       compositorId: comp.id,
       compositorKind: comp.kind,
+      label: comp.label,
       x: compX,
       y: anchorY - COMP_HEIGHT / 2,
-      width: COMP_WIDTH,
+      width: cw,
       height: COMP_HEIGHT,
       anchorY,
       isExpanded: compExpanded,
@@ -416,7 +428,7 @@ function placeElement(
       isRepeatable: comp.maxOccurs === null || comp.maxOccurs > 1,
       cardinality: formatCardinality(comp.minOccurs, comp.maxOccurs),
     });
-    spineEntryX = compX + COMP_WIDTH;
+    spineEntryX = compX + cw;
   }
 
   if (childItems.length === 0) return anchorY;

@@ -30,6 +30,9 @@ public:
 
     /// Search across global elements, complexTypes, and simpleTypes in the loaded schema set.
     virtual auto SearchGraphSymbols(const std::string& schema_id, const std::string& query) -> nlohmann::json = 0;
+
+    /// Generate a schema-conformant sample XML document from a loaded XSD schema.
+    virtual auto GenerateSampleXml(const std::string& schema_id, const nlohmann::json& options) -> nlohmann::json = 0;
 };
 
 }  // namespace xve

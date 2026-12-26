@@ -193,7 +193,7 @@ test.describe('Grid View — Real Chromium Interactions', () => {
     await labelCell.click({ button: 'right' });
     const menu = page.locator('.g-context-menu');
     await expect(menu).toBeVisible();
-    await expect(menu).toContainText('Open <label> in Schema Viewer');
+    await expect(menu).toContainText('Open <label> in XSD Diagram View');
     await menu.locator('[data-action="open-schema-viewer"]').click();
     await expect(menu).toHaveCount(0);
 

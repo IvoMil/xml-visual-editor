@@ -66,6 +66,7 @@ export type HostToGridMessage =
       tree: GridTreeNodeData;
       documentUri: string;
       revision: number;
+      readOnly?: boolean;
     }
   | {
       type: 'clearTree';
@@ -226,6 +227,15 @@ export type GridToHostMessage =
       type: 'openInSchemaViewer';
       elementPath: string[];
       nodeId: string;
+    }
+  | {
+      type: 'openXsdView';
+      view: 'diagram' | 'list';
+      elementPath: string[];
+      nodeId: string;
+    }
+  | {
+      type: 'generateSampleXml';
     }
   | {
       type: 'switchToTextView';

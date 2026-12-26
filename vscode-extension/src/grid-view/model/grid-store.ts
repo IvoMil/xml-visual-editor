@@ -53,6 +53,7 @@ export class GridWebviewStore {
   private version = 0;
   private scrollToFocusNonce = 0;
   private documentUri = '';
+  private readOnly = false;
   private focusedCell: GridFocusedCell | null = null;
   private latestFingerprints = new Map<string, string>();
   private cellHintsCache = new Map<string, string[]>();
@@ -68,6 +69,7 @@ export class GridWebviewStore {
   getVersion(): number { return this.version; }
   getScrollToFocusNonce(): number { return this.scrollToFocusNonce; }
   getDocumentUri(): string { return this.documentUri; }
+  isReadOnly(): boolean { return this.readOnly; }
   getFocusedCell(): GridFocusedCell | null { return this.focusedCell; }
   getDiagnostics(): readonly GridValidationDiagnostic[] { return this.diagnostics; }
   getDiagnosticsForLine(line: number): GridValidationDiagnostic[] {
@@ -194,7 +196,7 @@ export class GridWebviewStore {
 
   /** Forward clipboard paste payload + exact selection target to Extension Host. */
   pasteText(text: string, columnOrder?: string[], position: 'before' | 'after' | 'into' = 'before'): void {
-    if (!text) return;
+    if (this.readOnly || !text) return;
     const rec = this.lastInternalCopy && this.lastInternalCopy.text === text ? this.lastInternalCopy : null;
     const internalCellTsv = rec?.kind === 'cells' ? rec.tsvMatrix : undefined;
     const activeCell = this.cellSelection.activeCell;
@@ -226,21 +228,22 @@ export class GridWebviewStore {
   }
 
   moveNodes(sourceNodeIds: string[], targetNodeId: string, position: 'before' | 'after', copyMode: boolean): void {
-    if (sourceNodeIds.length > 0 && targetNodeId) {
+    if (!this.readOnly && sourceNodeIds.length > 0 && targetNodeId) {
       this.emitToHost?.({ type: 'moveNodes', sourceNodeIds, targetNodeId, position, copyMode });
     }
   }
   moveColumns(tableParentId: string, sourceColumnIds: string[], targetColumnId: string, position: 'before' | 'after', copyMode: boolean): void {
-    if (sourceColumnIds.length > 0 && targetColumnId) {
+    if (!this.readOnly && sourceColumnIds.length > 0 && targetColumnId) {
       this.emitToHost?.({ type: 'moveColumns', tableParentId, sourceColumnIds, targetColumnId, position, copyMode });
     }
   }
   moveCellBlock(tableParentId: string, srcRowIds: string[], srcColIds: string[], dstRowId: string, dstColId: string, columnOrder: string[], copyMode: boolean): void {
-    if (srcRowIds.length > 0 && srcColIds.length > 0) {
+    if (!this.readOnly && srcRowIds.length > 0 && srcColIds.length > 0) {
       this.emitToHost?.({ type: 'moveCellBlock', tableParentId, srcRowIds, srcColIds, dstRowId, dstColId, columnOrder, copyMode });
     }
   }
   commitCellEdit(rowNodeId: string, columnId: string | undefined, value: string): void {
+    if (this.readOnly) return;
     const cell = resolveGridElementPath(rowNodeId, columnId);
     applyOptimisticCellValue(this.model, rowNodeId, columnId, value);
     this.emitToHost?.({ type: 'commitCellEdit', rowNodeId, columnId, elementPath: cell.elementPath, value });
@@ -248,12 +251,13 @@ export class GridWebviewStore {
   }
   renameNode(rowNodeId: string, columnId: string | undefined, oldName: string, newName: string): void {
     const trimmed = newName.trim();
-    if (!trimmed || trimmed === oldName) return;
+    if (this.readOnly || !trimmed || trimmed === oldName) return;
     applyOptimisticNodeRename(this.model, rowNodeId, columnId, oldName, trimmed);
     this.emitToHost?.({ type: 'renameNode', rowNodeId, columnId, oldName, newName: trimmed });
     this.notify();
   }
   deleteSelection(): void {
+    if (this.readOnly) return;
     const cellRange = this.getCellRangeSnapshot();
     const rowNodeIds = Array.from(this.selection.nodeIds);
     const columnIds = Array.from(this.selection.columnIds);
@@ -262,15 +266,14 @@ export class GridWebviewStore {
   }
   insertElement(parentNodeId: string, elementName: string, position: 'child' | 'before' | 'after'): void {
     const trimmed = elementName.trim();
-    if (!trimmed) return;
+    if (this.readOnly || !trimmed) return;
     this.emitToHost?.({ type: 'insertElement', parentNodeId, elementName: trimmed, position });
   }
   insertRow(referenceRowNodeId: string, position: 'before' | 'after' | 'append'): void {
-    this.emitToHost?.({ type: 'insertRow', referenceRowNodeId, position });
+    if (!this.readOnly) this.emitToHost?.({ type: 'insertRow', referenceRowNodeId, position });
   }
   insertComment(targetRowNodeId: string, targetColumnId?: string, text = 'comment'): void {
-    if (!targetRowNodeId) return;
-    this.emitToHost?.({ type: 'insertComment', targetRowNodeId, targetColumnId, text });
+    if (!this.readOnly && targetRowNodeId) this.emitToHost?.({ type: 'insertComment', targetRowNodeId, targetColumnId, text });
   }
   expandFully(): void {
     const targetId = this.cellSelection.activeCell?.rowNodeId ?? this.focusedCell?.rowNodeId ?? this.selection.activeCursor ?? null;
@@ -288,12 +291,13 @@ export class GridWebviewStore {
   requestValidate(): void { this.emitToHost?.({ type: 'validateDocument' }); }
 
   /** Replace tree data while preserving user expansion state and reconciling selection. */
-  setTreeData(tree: GridTreeNodeData, documentUri = ''): void {
+  setTreeData(tree: GridTreeNodeData, documentUri = '', readOnly?: boolean): void {
     const prevRoot = this.model.getRoot();
     const savedExpansion = prevRoot ? snapshotExpansionState(prevRoot) : null;
     const isSameDoc = this.documentUri !== '' && this.documentUri === documentUri;
 
     this.documentUri = documentUri;
+    if (readOnly !== undefined) this.readOnly = readOnly;
     this.model.setTreeData(tree);
 
     const newRoot = this.model.getRoot();
@@ -318,23 +322,13 @@ export class GridWebviewStore {
     this.notify();
   }
 
-  clearTree(): void {
-    this.selection.clear();
-    this.latestFingerprints.clear();
-    this.notify();
-  }
-
+  clearTree(): void { this.selection.clear(); this.latestFingerprints.clear(); this.notify(); }
   /** Toggle a single node (or `#group` representative) open/closed immediately. */
   toggleExpand(rawNodeId: string): boolean {
-    const actualId = rawNodeId.replace(/#group$/, '');
-    const node = this.model.findNode(actualId);
+    const node = this.model.findNode(rawNodeId.replace(/#group$/, ''));
     if (!node) return false;
-    node.toggleExpanded();
-    this.reconcileSelection();
-    this.notify();
-    return true;
+    node.toggleExpanded(); this.reconcileSelection(); this.notify(); return true;
   }
-
   /** Toggle table-mode or orientation flip for a section immediately. */
   setToggleState(parentNodeId: string, kind: 'tableMode' | 'flip', value: boolean): void {
     if (kind === 'tableMode') this.toggleState.setTableMode(parentNodeId, value);
@@ -346,10 +340,13 @@ export class GridWebviewStore {
   /** Focus a specific cell/element inside Grid View and sync with Extension Host. */
   focusCell(cell: GridFocusedCell | null): void { this.focusedCell = cell; this.emitSelectionSnapshot(); this.notify(); }
 
-  /** Ask the Extension Host to open the Schema Viewer focused at the given cell/element. */
   requestOpenInSchemaViewer(cell?: GridFocusedCell | null): void {
     const target = cell ?? this.focusedCell;
     this.emitToHost?.({ type: 'openInSchemaViewer', elementPath: target?.elementPath ?? [], nodeId: target?.targetNodeId ?? this.selection.activeCursor ?? '' });
+  }
+  requestOpenXsdView(view: 'diagram' | 'list', cell?: GridFocusedCell | null): void {
+    const target = cell ?? this.focusedCell;
+    this.emitToHost?.({ type: 'openXsdView', view, elementPath: target?.elementPath ?? [], nodeId: target?.targetNodeId ?? this.selection.activeCursor ?? '' });
   }
 
   /** Ask the Extension Host to switch back to Text View at the given cell/element. */
@@ -465,6 +462,10 @@ export class GridWebviewStore {
     this.selection.clear();
     this.emitSelectionSnapshot();
     this.notify();
+  }
+
+  requestGenerateSampleXml(): void {
+    this.emitToHost?.({ type: 'generateSampleXml' });
   }
 
   /**

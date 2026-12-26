@@ -1,5 +1,7 @@
 #include "xmlvisualeditor/services/schema_graph_service_impl.h"
 
+#include "sample_xml_generator.h"
+#include "schema_graph_compositor.h"
 #include "schema_graph_helpers.h"
 
 #include <unordered_set>
@@ -11,6 +13,8 @@ namespace {
 using detail::Basename;
 using detail::BuildAttributesJson;
 using detail::BuildFacetsJson;
+using detail::DomCompositorContainsElement;
+using detail::DomCompositorNode;
 using detail::FindPathToXsdTarget;
 using detail::IsBuiltinXsdType;
 using detail::MakeSourceJson;
@@ -21,18 +25,41 @@ struct GraphBuildContext {
     ISchemaService* schema_service;
     std::string schema_id;
     std::string default_prefix;
+    std::vector<std::string> loaded_files;
+    detail::XsdDomIndex dom_index;
     std::vector<std::string> target_path;
     std::vector<std::string> initial_expanded_ids;
     std::string selected_node_id;
 
-    auto ResolveContentModel(const std::string& elem_name, const std::string& type_name) const
-        -> std::optional<ContentModelInfo> {
-        if (!type_name.empty()) {
-            if (auto cm = schema_service->GetContentModelByType(schema_id, type_name)) {
-                return cm;
-            }
+    GraphBuildContext(ISchemaService* svc,
+                      std::string sid,
+                      std::string prefix,
+                      std::vector<std::string> files)
+        : schema_service(svc),
+          schema_id(std::move(sid)),
+          default_prefix(std::move(prefix)),
+          loaded_files(std::move(files)),
+          dom_index(loaded_files) {}
+
+    auto ResolveDomCompositor(const std::string& elem_name,
+                              const std::string& type_name,
+                              pugi::xml_node inline_node = {},
+                              std::size_t inline_file_idx = 0) const -> std::optional<DomCompositorNode> {
+        if (auto dom = dom_index.BuildCompositorFor(elem_name, type_name, inline_node, inline_file_idx, default_prefix,
+                                                    schema_service, schema_id);
+            dom && !dom->children.empty()) {
+            return dom;
         }
-        return schema_service->GetContentModel(schema_id, elem_name);
+        std::optional<ContentModelInfo> cm;
+        if (!type_name.empty()) {
+            cm = schema_service->GetContentModelByType(schema_id, type_name);
+            if (!cm) cm = detail::ResolveNamedGroupContentModel(loaded_files, type_name);
+        }
+        if (!cm) cm = schema_service->GetContentModel(schema_id, elem_name);
+        if (cm && !cm->elements.empty()) {
+            return detail::BuildFallbackCompositor(*cm);
+        }
+        return std::nullopt;
     }
 
     auto ResolveAttributes(const std::string& elem_name, const std::string& type_name) const
@@ -45,101 +72,68 @@ struct GraphBuildContext {
         return schema_service->GetAllowedAttributes(schema_id, elem_name);
     }
 
-    bool HasComplexStructure(const std::string& elem_name, const std::string& type_name) const {
-        auto cm = ResolveContentModel(elem_name, type_name);
-        if (cm.has_value() && !cm->elements.empty())
+    bool HasComplexStructure(const std::string& elem_name,
+                             const std::string& type_name,
+                             pugi::xml_node inline_node = {},
+                             std::size_t inline_file_idx = 0) const {
+        if (ResolveDomCompositor(elem_name, type_name, inline_node, inline_file_idx).has_value())
             return true;
-        auto attrs = ResolveAttributes(elem_name, type_name);
-        return !attrs.empty();
+        return !ResolveAttributes(elem_name, type_name).empty();
     }
 
-    auto BuildCompositorJson(const std::string& owner_id,
-                             const ContentModelInfo& cm,
-                             int depth,
-                             int max_auto_depth,
-                             bool on_target_path,
-                             std::unordered_set<std::string>& ancestor_types) -> nlohmann::json {
-        std::string comp_kind = "sequence";
-        if (cm.model_type == "choice")
-            comp_kind = "choice";
-        else if (cm.model_type == "all")
-            comp_kind = "all";
-
-        std::string comp_id = owner_id + "::" + comp_kind;
+    auto BuildDomCompositorJson(const std::string& owner_id,
+                                const std::string& comp_id,
+                                const DomCompositorNode& comp,
+                                int depth,
+                                int max_auto_depth,
+                                bool on_target_path,
+                                bool auto_open_compositors,
+                                std::unordered_map<std::string, int>& sibling_counts,
+                                std::unordered_set<std::string>& ancestor_types) -> nlohmann::json {
         nlohmann::json children = nlohmann::json::array();
+        const std::string next_target =
+            (on_target_path && static_cast<size_t>(depth + 1) < target_path.size()) ? target_path[depth + 1] : "";
 
-        // Track names belonging to embedded choice groups inside a sequence
-        std::unordered_map<std::string, size_t> elem_to_choice_idx;
-        if (comp_kind == "sequence" && !cm.choice_groups.empty()) {
-            for (size_t gi = 0; gi < cm.choice_groups.size(); ++gi) {
-                for (const auto& name : cm.choice_groups[gi]) {
-                    elem_to_choice_idx[name] = gi;
+        for (size_t i = 0; i < comp.children.size(); ++i) {
+            const auto& ch = comp.children[i];
+            if (ch.is_compositor) {
+                std::string sub_id = comp_id + "::" + ch.compositor.kind + std::to_string(i);
+                bool sub_has_target = !next_target.empty() && DomCompositorContainsElement(ch.compositor, next_target);
+                bool open_sub = auto_open_compositors || sub_has_target || depth < max_auto_depth;
+                if (open_sub) {
+                    initial_expanded_ids.push_back(sub_id);
                 }
-            }
-        }
-        std::unordered_set<size_t> emitted_choice_groups;
-        std::unordered_map<std::string, int> sibling_counts;
-
-        for (const auto& child : cm.elements) {
-            if (child.is_wildcard || child.name.empty())
-                continue;
-
-            auto choice_it = elem_to_choice_idx.find(child.choice_path.empty() ? child.name : child.choice_path);
-            if (choice_it != elem_to_choice_idx.end() && cm.model_type != "choice") {
-                size_t gi = choice_it->second;
-                if (emitted_choice_groups.contains(gi))
-                    continue;
-                emitted_choice_groups.insert(gi);
-
-                std::string sub_comp_id = comp_id + "::choice" + std::to_string(gi);
-                nlohmann::json choice_children = nlohmann::json::array();
-                int cmin = gi < cm.choice_groups_occurrences.size() ? cm.choice_groups_occurrences[gi].first : 1;
-                int cmax = gi < cm.choice_groups_occurrences.size() ? cm.choice_groups_occurrences[gi].second : 1;
-
-                bool choice_has_target = false;
-                for (const auto& ce : cm.elements) {
-                    auto key = ce.choice_path.empty() ? ce.name : ce.choice_path;
-                    auto it2 = elem_to_choice_idx.find(key);
-                    if (it2 == elem_to_choice_idx.end() || it2->second != gi)
-                        continue;
-                    int idx = ++sibling_counts[ce.name];
-                    std::string child_id = owner_id + "/" + ce.name + (idx > 1 ? ("#" + std::to_string(idx)) : "");
-                    bool child_on_path = on_target_path && static_cast<size_t>(depth + 1) < target_path.size() &&
-                                         target_path[depth + 1] == ce.name;
-                    if (child_on_path)
-                        choice_has_target = true;
-                    choice_children.push_back(
-                        {{"itemKind", "element"},
-                         {"element", BuildElementJson(ce, child_id, depth + 1, max_auto_depth, child_on_path,
-                                                      ancestor_types)}});
-                }
-                if (choice_has_target || depth < max_auto_depth) {
-                    initial_expanded_ids.push_back(sub_comp_id);
-                }
-                children.push_back({{"itemKind", "compositor"},
-                                    {"compositor",
-                                     {{"id", sub_comp_id},
-                                      {"kind", "choice"},
-                                      {"minOccurs", cmin},
-                                      {"maxOccurs", cmax == kUnbounded ? nlohmann::json(nullptr) : nlohmann::json(cmax)},
-                                      {"children", std::move(choice_children)}}}});
+                children.push_back(
+                    {{"itemKind", "compositor"},
+                     {"compositor",
+                      BuildDomCompositorJson(owner_id, sub_id, ch.compositor, depth, max_auto_depth, on_target_path,
+                                             open_sub, sibling_counts, ancestor_types)}});
                 continue;
             }
 
-            int idx = ++sibling_counts[child.name];
-            std::string child_id = owner_id + "/" + child.name + (idx > 1 ? ("#" + std::to_string(idx)) : "");
-            bool child_on_path = on_target_path && static_cast<size_t>(depth + 1) < target_path.size() &&
-                                 target_path[depth + 1] == child.name;
-            children.push_back({{"itemKind", "element"},
-                                {"element", BuildElementJson(child, child_id, depth + 1, max_auto_depth, child_on_path,
-                                                             ancestor_types)}});
+            if (ch.element.is_wildcard || ch.element.name.empty())
+                continue;
+
+            int idx = ++sibling_counts[ch.element.name];
+            std::string child_id = owner_id + "/" + ch.element.name + (idx > 1 ? ("#" + std::to_string(idx)) : "");
+            bool child_on_path = !next_target.empty() && next_target == ch.element.name;
+            children.push_back(
+                {{"itemKind", "element"},
+                 {"element", BuildElementJson(ch.element, child_id, depth + 1, max_auto_depth, child_on_path,
+                                              ancestor_types, ch.inline_xml_node, ch.inline_file_idx)}});
         }
 
-        return {{"id", comp_id},
-                {"kind", comp_kind},
-                {"minOccurs", cm.min_occurs},
-                {"maxOccurs", cm.max_occurs == kUnbounded ? nlohmann::json(nullptr) : nlohmann::json(cm.max_occurs)},
-                {"children", std::move(children)}};
+        nlohmann::json out = {
+            {"id", comp_id},
+            {"kind", comp.kind},
+            {"minOccurs", comp.min_occurs},
+            {"maxOccurs", comp.max_occurs == kUnbounded ? nlohmann::json(nullptr) : nlohmann::json(comp.max_occurs)},
+            {"children", std::move(children)},
+        };
+        if (!comp.label.empty()) {
+            out["label"] = comp.label;
+        }
+        return out;
     }
 
     auto BuildElementJson(const ElementInfo& elem,
@@ -147,9 +141,11 @@ struct GraphBuildContext {
                           int depth,
                           int max_auto_depth,
                           bool on_target_path,
-                          std::unordered_set<std::string>& ancestor_types) -> nlohmann::json {
+                          std::unordered_set<std::string>& ancestor_types,
+                          pugi::xml_node inline_node = {},
+                          std::size_t inline_file_idx = 0) -> nlohmann::json {
         bool is_recursive = !elem.type_name.empty() && ancestor_types.contains(elem.type_name);
-        bool has_children = !is_recursive && HasComplexStructure(elem.name, elem.type_name);
+        bool has_children = !is_recursive && HasComplexStructure(elem.name, elem.type_name, inline_node, inline_file_idx);
         auto type_info = !elem.type_name.empty() ? schema_service->GetTypeInfo(schema_id, elem.type_name) : std::nullopt;
         bool is_simple = !has_children && (!type_info.has_value() || type_info->is_simple || IsBuiltinXsdType(elem.type_name));
 
@@ -211,7 +207,7 @@ struct GraphBuildContext {
 
         bool should_expand =
             has_children && !is_recursive &&
-            (depth < max_auto_depth || (on_target_path && static_cast<size_t>(depth + 1) < target_path.size()));
+            (depth < max_auto_depth || (on_target_path && static_cast<size_t>(depth + 1) <= target_path.size()));
 
         if (has_children && !elem.type_name.empty() && elem.type_name != elem.name) {
             node["enclosureTypeName"] =
@@ -224,17 +220,22 @@ struct GraphBuildContext {
                 inserted_guard = ancestor_types.insert(elem.type_name).second;
             }
 
-            bool auto_open_in_ui = (depth == 0) || (on_target_path && static_cast<size_t>(depth + 1) < target_path.size());
+            bool auto_open_in_ui =
+                (depth == 0) || (on_target_path && static_cast<size_t>(depth + 1) <= target_path.size());
             if (auto_open_in_ui) {
                 initial_expanded_ids.push_back(node_id);
             }
 
-            if (auto cm = ResolveContentModel(elem.name, elem.type_name); cm.has_value() && !cm->elements.empty()) {
-                auto comp = BuildCompositorJson(node_id, *cm, depth, max_auto_depth, on_target_path, ancestor_types);
+            if (auto dom_comp = ResolveDomCompositor(elem.name, elem.type_name, inline_node, inline_file_idx);
+                dom_comp.has_value() && !dom_comp->children.empty()) {
+                std::string comp_id = node_id + "::" + dom_comp->kind;
                 if (auto_open_in_ui) {
-                    initial_expanded_ids.push_back(comp["id"].get<std::string>());
+                    initial_expanded_ids.push_back(comp_id);
                 }
-                node["compositor"] = std::move(comp);
+                std::unordered_map<std::string, int> sibling_counts;
+                node["compositor"] = BuildDomCompositorJson(node_id, comp_id, *dom_comp, depth, max_auto_depth,
+                                                            on_target_path, auto_open_in_ui, sibling_counts,
+                                                            ancestor_types);
             }
 
             if (inserted_guard) {
@@ -307,6 +308,9 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
     }
 
     std::string title = !files.empty() ? Basename(files[0]) : schema_id;
+    auto [list_entries, groups_json] =
+        detail::BuildOverviewListAndGroups(files, root_els_json, ct_json, st_json, default_prefix);
+
     nlohmann::json overview = {
         {"schemaId", schema_id},
         {"title", title},
@@ -316,9 +320,11 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
         {"rootElements", std::move(root_els_json)},
         {"complexTypes", std::move(ct_json)},
         {"simpleTypes", std::move(st_json)},
+        {"groups", std::move(groups_json)},
+        {"listEntries", std::move(list_entries)},
     };
 
-    GraphBuildContext ctx{schema_service_, schema_id, default_prefix, {}, {}, {}};
+    GraphBuildContext ctx{schema_service_, schema_id, default_prefix, files};
     for (const auto& seg : element_path) {
         std::string clean = StripIndex(seg);
         if (!clean.empty())
@@ -329,10 +335,15 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
     // find its shortest path from a root element (or fall back to rooting at that complexType).
     std::string effective_root = root_symbol;
     std::string effective_kind = symbol_kind;
-    if (ctx.target_path.empty() && (!target_type.empty() || !target_element.empty())) {
+    std::string resolved_target_element = target_element;
+    if (resolved_target_element.starts_with("group:")) {
+        auto gcm = detail::ResolveNamedGroupContentModel(files, resolved_target_element.substr(6));
+        resolved_target_element = (gcm && !gcm->elements.empty()) ? gcm->elements[0].name : std::string{};
+    }
+    if (ctx.target_path.empty() && (!target_type.empty() || !resolved_target_element.empty())) {
         bool found_from_root = false;
         for (const auto& rname : root_elements) {
-            auto found = FindPathToXsdTarget(schema_service_, schema_id, rname, target_type, target_element);
+            auto found = FindPathToXsdTarget(schema_service_, schema_id, rname, target_type, resolved_target_element);
             if (!found.empty()) {
                 effective_root = rname;
                 effective_kind = "element";
@@ -345,8 +356,8 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
             effective_root = target_type;
             effective_kind = "complexType";
             ctx.target_path.push_back(target_type);
-            if (!target_element.empty()) {
-                ctx.target_path.push_back(target_element);
+            if (!resolved_target_element.empty()) {
+                ctx.target_path.push_back(resolved_target_element);
             }
         }
     }
@@ -354,8 +365,19 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
     ElementInfo root_info;
     std::string root_id;
 
-    if (effective_kind == "complexType" && !effective_root.empty()) {
-        std::string clean_type = effective_root.starts_with("ct:") ? effective_root.substr(3) : effective_root;
+    if ((effective_kind == "complexType" || effective_kind == "simpleType" || effective_kind == "group") &&
+        !effective_root.empty()) {
+        std::string clean_type = effective_root;
+        std::string id_prefix = "ct:";
+        if (effective_kind == "simpleType") {
+            id_prefix = "st:";
+            if (clean_type.starts_with("st:")) clean_type = clean_type.substr(3);
+        } else if (effective_kind == "group") {
+            id_prefix = "grp:";
+            if (clean_type.starts_with("grp:")) clean_type = clean_type.substr(4);
+        } else if (clean_type.starts_with("ct:")) {
+            clean_type = clean_type.substr(3);
+        }
         root_info.name = clean_type;
         root_info.type_name = clean_type;
         if (auto ti = schema_service_->GetTypeInfo(schema_id, clean_type)) {
@@ -363,7 +385,7 @@ auto SchemaGraphServiceImpl::GetGraphOverview(const std::string& schema_id,
             root_info.source_file = ti->source_file;
             root_info.source_line = ti->source_line;
         }
-        root_id = "ct:" + clean_type;
+        root_id = id_prefix + clean_type;
     } else {
         std::string chosen = effective_root;
         if (chosen.starts_with("el:/"))
@@ -413,7 +435,8 @@ auto SchemaGraphServiceImpl::ExpandGraphNode(const std::string& schema_id,
     }
 
     std::string default_prefix = schema_service_->GetDefaultPrefix(schema_id);
-    GraphBuildContext ctx{schema_service_, schema_id, default_prefix, {}, {}, {}};
+    auto files = schema_service_->GetLoadedFiles(schema_id);
+    GraphBuildContext ctx{schema_service_, schema_id, default_prefix, files};
     std::unordered_set<std::string> ancestors(ancestor_types.begin(), ancestor_types.end());
     if (!type_name.empty()) {
         ancestors.insert(type_name);
@@ -428,9 +451,12 @@ auto SchemaGraphServiceImpl::ExpandGraphNode(const std::string& schema_id,
         out["enclosureTypeName"] =
             (!default_prefix.empty() ? (default_prefix + ":") : std::string()) + type_name;
     }
-    if (auto cm = ctx.ResolveContentModel(element_name, type_name); cm.has_value() && !cm->elements.empty()) {
+    if (auto dom_comp = ctx.ResolveDomCompositor(element_name, type_name); dom_comp.has_value() && !dom_comp->children.empty()) {
         // Expand 1 level below the requested node so its children are immediately ready.
-        out["compositor"] = ctx.BuildCompositorJson(node_id, *cm, 0, 1, false, ancestors);
+        std::string comp_id = node_id + "::" + dom_comp->kind;
+        std::unordered_map<std::string, int> sibling_counts;
+        out["compositor"] =
+            ctx.BuildDomCompositorJson(node_id, comp_id, *dom_comp, 0, 1, false, true, sibling_counts, ancestors);
     }
     return out;
 }
@@ -465,6 +491,18 @@ auto SchemaGraphServiceImpl::SearchGraphSymbols(const std::string& schema_id, co
         push_if_match("st:" + name, name, "simpleType", ti ? ti->documentation : "");
     }
     return {{"hits", std::move(hits)}};
+}
+
+auto SchemaGraphServiceImpl::GenerateSampleXml(const std::string& schema_id, const nlohmann::json& options)
+    -> nlohmann::json {
+    if (!schema_service_ || !schema_service_->IsSchemaLoaded(schema_id)) {
+        return {{"error", "Schema not loaded: " + schema_id}};
+    }
+    auto opts = detail::SampleXmlOptions::FromJson(options);
+    detail::SampleXmlBuilder builder(schema_service_, schema_id, schema_service_->GetTargetNamespace(schema_id),
+                                     schema_service_->GetDefaultPrefix(schema_id),
+                                     schema_service_->GetLoadedFiles(schema_id), std::move(opts));
+    return builder.Generate();
 }
 
 }  // namespace xve

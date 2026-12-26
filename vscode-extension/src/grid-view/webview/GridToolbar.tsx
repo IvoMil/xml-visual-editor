@@ -1,6 +1,7 @@
 import { JSX, RefObject } from 'preact';
 
 export interface GridToolbarProps {
+  readOnly?: boolean;
   searchQuery: string;
   matchCount: number;
   activeMatchIndex: number;
@@ -24,6 +25,7 @@ export interface GridToolbarProps {
   onCollapseUnselected: () => void;
   onOptimalWidths: () => void;
   onValidate: () => void;
+  onGenerateSampleXml?: () => void;
 }
 
 /**
@@ -33,6 +35,7 @@ export interface GridToolbarProps {
  */
 export function GridToolbar(props: GridToolbarProps): JSX.Element {
   const {
+    readOnly = false,
     searchQuery,
     matchCount,
     activeMatchIndex,
@@ -56,6 +59,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     onCollapseUnselected,
     onOptimalWidths,
     onValidate,
+    onGenerateSampleXml,
   } = props;
 
   const diagTotal = errorCount + warningCount;
@@ -102,48 +106,70 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         ) : null}
       </div>
 
-      <span class="g-tb-sep" />
+      {readOnly ? (
+        <>
+          <span class="g-tb-sep" />
+          <span class="g-tb-readonly-badge" title="Read-only XSD inspection mode">
+            Read-Only (XSD)
+          </span>
+          {onGenerateSampleXml ? (
+            <button
+              type="button"
+              class="g-tb-btn"
+              data-tb-action="generate-sample-xml"
+              title="Generate Sample XML File from Schema"
+              onClick={onGenerateSampleXml}
+            >
+              {'<>'} Sample XML
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <span class="g-tb-sep" />
 
-      <button
-        type="button"
-        class="g-tb-btn"
-        data-tb-action="insert-row-before"
-        disabled={!canInsertSibling}
-        title="Insert Before (Ctrl+Shift+Enter)"
-        onClick={onInsertBefore}
-      >
-        +{'\u2191'} Before
-      </button>
-      <button
-        type="button"
-        class="g-tb-btn"
-        data-tb-action="append-row-after"
-        disabled={!canInsertSibling}
-        title="Insert After (Ctrl+Enter)"
-        onClick={onInsertAfter}
-      >
-        +{'\u2193'} After
-      </button>
-      <button
-        type="button"
-        class="g-tb-btn"
-        data-tb-action="add-child"
-        disabled={!canAddChild}
-        title="Add Child (Ctrl+Alt+Enter)"
-        onClick={onAddChild}
-      >
-        + Child
-      </button>
-      <button
-        type="button"
-        class="g-tb-btn"
-        data-tb-action="delete"
-        disabled={!hasSelection}
-        title="Delete Selection (Del)"
-        onClick={onDeleteSelection}
-      >
-        {'\u2715'} Del
-      </button>
+          <button
+            type="button"
+            class="g-tb-btn"
+            data-tb-action="insert-row-before"
+            disabled={!canInsertSibling}
+            title="Insert Before (Ctrl+Shift+Enter)"
+            onClick={onInsertBefore}
+          >
+            +{'\u2191'} Before
+          </button>
+          <button
+            type="button"
+            class="g-tb-btn"
+            data-tb-action="append-row-after"
+            disabled={!canInsertSibling}
+            title="Insert After (Ctrl+Enter)"
+            onClick={onInsertAfter}
+          >
+            +{'\u2193'} After
+          </button>
+          <button
+            type="button"
+            class="g-tb-btn"
+            data-tb-action="add-child"
+            disabled={!canAddChild}
+            title="Add Child (Ctrl+Alt+Enter)"
+            onClick={onAddChild}
+          >
+            + Child
+          </button>
+          <button
+            type="button"
+            class="g-tb-btn"
+            data-tb-action="delete"
+            disabled={!hasSelection}
+            title="Delete Selection (Del)"
+            onClick={onDeleteSelection}
+          >
+            {'\u2715'} Del
+          </button>
+        </>
+      )}
 
       <span class="g-tb-sep" />
 
@@ -167,15 +193,17 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
       >
         CSV
       </button>
-      <button
-        type="button"
-        class="g-tb-btn"
-        data-tb-action="paste"
-        title="Paste XML or CSV/Excel (Ctrl+V)"
-        onClick={onPaste}
-      >
-        Paste
-      </button>
+      {readOnly ? null : (
+        <button
+          type="button"
+          class="g-tb-btn"
+          data-tb-action="paste"
+          title="Paste XML or CSV/Excel (Ctrl+V)"
+          onClick={onPaste}
+        >
+          Paste
+        </button>
+      )}
 
       <span class="g-tb-sep" />
 

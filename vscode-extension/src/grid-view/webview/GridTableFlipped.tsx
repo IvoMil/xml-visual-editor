@@ -26,6 +26,7 @@ export interface FlippedTableProps {
     parentRowId: string,
     hostColumnId: string,
     key: string,
+    parentRow?: GridNode,
   ) => JSX.Element;
 }
 

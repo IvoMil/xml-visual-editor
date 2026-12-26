@@ -3,7 +3,32 @@
  * and the Interactive XSD Schema Viewer webview.
  */
 
-export type CompositorKind = 'sequence' | 'choice' | 'all';
+export type CompositorKind = 'sequence' | 'choice' | 'all' | 'group';
+export type SchemaViewMode = 'diagram' | 'list';
+
+export type SchemaListEntryKind =
+  | 'include'
+  | 'import'
+  | 'element'
+  | 'complexType'
+  | 'simpleType'
+  | 'group'
+  | 'attributeGroup'
+  | 'attribute'
+  | 'comment';
+
+export interface SchemaListEntry {
+  id: string;
+  kind: SchemaListEntryKind;
+  name: string;
+  typeName?: string;
+  location?: string;
+  namespaceUri?: string;
+  documentation?: string;
+  source?: SchemaSourceLocation;
+  /** True when the entry can open a content-model diagram (element, complexType, group, simpleType). */
+  canOpenDiagram?: boolean;
+}
 
 export interface SchemaSourceLocation {
   file: string;
@@ -34,6 +59,7 @@ export interface SchemaFacetsInfo {
 export interface SchemaCompositorNode {
   id: string;
   kind: CompositorKind;
+  label?: string;
   minOccurs: number;
   maxOccurs: number | null; // null = unbounded
   children: SchemaChildItem[];
@@ -70,7 +96,7 @@ export interface SchemaGlobalSymbol {
   id: string;
   name: string;
   prefix?: string;
-  kind: 'element' | 'complexType' | 'simpleType' | 'group';
+  kind: 'element' | 'complexType' | 'simpleType' | 'group' | 'attributeGroup';
   documentation?: string;
   source?: SchemaSourceLocation;
 }
@@ -84,6 +110,8 @@ export interface SchemaOverview {
   rootElements: SchemaGlobalSymbol[];
   complexTypes: SchemaGlobalSymbol[];
   simpleTypes: SchemaGlobalSymbol[];
+  groups?: SchemaGlobalSymbol[];
+  listEntries?: SchemaListEntry[];
 }
 
 export type HostToSchemaViewerMessage =
@@ -93,6 +121,11 @@ export type HostToSchemaViewerMessage =
       rootNode: SchemaElementNode;
       initialExpandedIds?: string[];
       selectedNodeId?: string;
+      initialViewMode?: SchemaViewMode;
+    }
+  | {
+      type: 'setViewMode';
+      mode: SchemaViewMode;
     }
   | {
       type: 'expandNodeResult';
@@ -128,5 +161,8 @@ export type SchemaViewerToHostMessage =
   | { type: 'copyXPath'; xpath: string }
   | { type: 'openSourceLocation'; file: string; line: number; fullPath?: string }
   | { type: 'switchToTextView'; file?: string; line?: number; fullPath?: string }
+  | { type: 'switchXsdView'; targetView: 'diagram' | 'list' | 'grid' | 'text'; symbolName?: string; line?: number }
+  | { type: 'openIncludeFile'; location: string }
   | { type: 'requestLoadSchema' }
-  | { type: 'exportSvg'; svgContent: string; suggestedFilename: string };
+  | { type: 'exportSvg'; svgContent: string; suggestedFilename: string }
+  | { type: 'generateSampleXml'; rootElement?: string };

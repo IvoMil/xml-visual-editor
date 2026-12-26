@@ -3,11 +3,14 @@
 #include "xmlvisualeditor/services/schema_service.h"
 
 #include <nlohmann/json.hpp>
+#include <pugixml.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <queue>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -199,6 +202,222 @@ inline auto FindPathToXsdTarget(ISchemaService* schema_service,
         }
     }
     return {};
+}
+
+inline auto LocalName(std::string_view qname) -> std::string_view {
+    const auto colon = qname.rfind(':');
+    return colon == std::string_view::npos ? qname : qname.substr(colon + 1);
+}
+
+inline auto TrimWhitespace(std::string_view s) -> std::string {
+    std::string out;
+    out.reserve(s.size());
+    bool in_ws = false;
+    for (unsigned char c : s) {
+        if (std::isspace(c)) {
+            if (!out.empty()) in_ws = true;
+        } else {
+            if (in_ws) {
+                out.push_back(' ');
+                in_ws = false;
+            }
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    return out;
+}
+
+inline auto ExtractDirectDocumentation(pugi::xml_node node) -> std::string {
+    for (auto ch = node.first_child(); ch; ch = ch.next_sibling()) {
+        if (ch.type() != pugi::node_element || LocalName(ch.name()) != "annotation") continue;
+        for (auto sub = ch.first_child(); sub; sub = sub.next_sibling()) {
+            if (sub.type() == pugi::node_element && LocalName(sub.name()) == "documentation") {
+                std::string doc = TrimWhitespace(sub.text().as_string());
+                if (!doc.empty()) return doc;
+            }
+        }
+    }
+    return {};
+}
+
+inline auto ComputeLineForOffset(const std::vector<std::size_t>& line_starts, std::ptrdiff_t off) -> int {
+    if (off < 0 || line_starts.empty()) return 1;
+    const auto target = static_cast<std::size_t>(off);
+    auto it = std::upper_bound(line_starts.begin(), line_starts.end(), target);
+    return static_cast<int>(it - line_starts.begin());
+}
+
+inline auto BuildFileListEntries(const std::string& file_path) -> nlohmann::json {
+    nlohmann::json entries = nlohmann::json::array();
+    if (file_path.empty() || !std::filesystem::exists(file_path)) return entries;
+
+    std::ifstream ifs(file_path, std::ios::binary);
+    if (!ifs) return entries;
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    const std::string raw = oss.str();
+
+    std::vector<std::size_t> line_starts = {0};
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == '\n') line_starts.push_back(i + 1);
+    }
+
+    pugi::xml_document doc;
+    if (!doc.load_buffer(raw.data(), raw.size(), pugi::parse_default | pugi::parse_comments)) {
+        return entries;
+    }
+
+    pugi::xml_node schema_root = doc.document_element();
+    if (!schema_root || LocalName(schema_root.name()) != "schema") return entries;
+
+    int comment_idx = 0;
+    int include_idx = 0;
+    for (auto ch = schema_root.first_child(); ch; ch = ch.next_sibling()) {
+        const int line = ComputeLineForOffset(line_starts, ch.offset_debug());
+        const auto src = MakeSourceJson(file_path, line);
+
+        if (ch.type() == pugi::node_comment) {
+            const std::string text = TrimWhitespace(ch.value());
+            if (text.empty()) continue;
+            ++comment_idx;
+            entries.push_back({{"id", "cm:" + std::to_string(comment_idx)},
+                               {"kind", "comment"},
+                               {"name", text},
+                               {"source", src}});
+            continue;
+        }
+        if (ch.type() != pugi::node_element) continue;
+
+        const std::string_view local = LocalName(ch.name());
+        const std::string doc_text = ExtractDirectDocumentation(ch);
+
+        if (local == "include" || local == "import") {
+            ++include_idx;
+            const std::string loc = ch.attribute("schemaLocation").as_string();
+            const std::string ns = ch.attribute("namespace").as_string();
+            nlohmann::json item = {{"id", std::string(local == "include" ? "inc:" : "imp:") +
+                                              std::to_string(include_idx) + ":" + loc},
+                                   {"kind", std::string(local)},
+                                   {"name", !loc.empty() ? loc : ns},
+                                   {"source", src}};
+            if (!loc.empty()) item["location"] = loc;
+            if (!ns.empty()) item["namespaceUri"] = ns;
+            if (!doc_text.empty()) item["documentation"] = doc_text;
+            entries.push_back(std::move(item));
+            continue;
+        }
+
+        const std::string name = ch.attribute("name").as_string();
+        if (name.empty()) continue;
+
+        if (local == "element" || local == "complexType" || local == "simpleType" ||
+            local == "group" || local == "attributeGroup" || local == "attribute") {
+            std::string prefix_id = "el:/";
+            bool can_diagram = true;
+            if (local == "complexType") prefix_id = "ct:";
+            else if (local == "simpleType") prefix_id = "st:";
+            else if (local == "group") prefix_id = "grp:";
+            else if (local == "attributeGroup") { prefix_id = "ag:"; can_diagram = false; }
+            else if (local == "attribute") { prefix_id = "attr:"; can_diagram = false; }
+
+            nlohmann::json item = {{"id", prefix_id + name},
+                                   {"kind", std::string(local)},
+                                   {"name", name},
+                                   {"canOpenDiagram", can_diagram},
+                                   {"source", src}};
+            std::string type_name = ch.attribute("type").as_string();
+            if (type_name.empty() && local == "simpleType") {
+                for (auto sub = ch.first_child(); sub; sub = sub.next_sibling()) {
+                    if (sub.type() == pugi::node_element && LocalName(sub.name()) == "restriction") {
+                        type_name = sub.attribute("base").as_string();
+                        break;
+                    }
+                }
+            }
+            if (!type_name.empty()) item["typeName"] = type_name;
+            if (!doc_text.empty()) item["documentation"] = doc_text;
+            entries.push_back(std::move(item));
+        }
+    }
+    return entries;
+}
+
+inline auto BuildOverviewListAndGroups(const std::vector<std::string>& files,
+                                       const nlohmann::json& root_els_json,
+                                       const nlohmann::json& ct_json,
+                                       const nlohmann::json& st_json,
+                                       const std::string& default_prefix)
+    -> std::pair<nlohmann::json, nlohmann::json> {
+    nlohmann::json list_entries = !files.empty() ? BuildFileListEntries(files[0]) : nlohmann::json::array();
+    if (list_entries.empty()) {
+        for (const auto& arr : {&root_els_json, &ct_json, &st_json}) {
+            for (const auto& sym : *arr) {
+                nlohmann::json item = sym;
+                item["canOpenDiagram"] = true;
+                list_entries.push_back(std::move(item));
+            }
+        }
+    }
+    nlohmann::json groups_json = nlohmann::json::array();
+    for (const auto& entry : list_entries) {
+        if (entry.value("kind", std::string{}) == "group") {
+            nlohmann::json g = {{"id", entry["id"]}, {"name", entry["name"]}, {"kind", "group"}};
+            if (!default_prefix.empty()) g["prefix"] = default_prefix;
+            if (entry.contains("documentation")) g["documentation"] = entry["documentation"];
+            if (entry.contains("source")) g["source"] = entry["source"];
+            groups_json.push_back(std::move(g));
+        }
+    }
+    return {std::move(list_entries), std::move(groups_json)};
+}
+
+inline auto ParseOccurs(const char* raw, int fallback) -> int {
+    if (!raw || !*raw) return fallback;
+    if (std::string_view(raw) == "unbounded") return kUnbounded;
+    try {
+        return std::stoi(raw);
+    } catch (...) {
+        return fallback;
+    }
+}
+
+inline auto ResolveNamedGroupContentModel(const std::vector<std::string>& files, const std::string& group_name)
+    -> std::optional<ContentModelInfo> {
+    if (group_name.empty()) return std::nullopt;
+    for (const auto& fpath : files) {
+        pugi::xml_document doc;
+        if (!doc.load_file(fpath.c_str())) continue;
+        pugi::xml_node root = doc.document_element();
+        if (!root) continue;
+        for (auto ch = root.first_child(); ch; ch = ch.next_sibling()) {
+            if (ch.type() != pugi::node_element || LocalName(ch.name()) != "group") continue;
+            if (group_name != ch.attribute("name").as_string()) continue;
+            for (auto comp = ch.first_child(); comp; comp = comp.next_sibling()) {
+                if (comp.type() != pugi::node_element) continue;
+                const auto kind = LocalName(comp.name());
+                if (kind != "sequence" && kind != "choice" && kind != "all") continue;
+                ContentModelInfo cm;
+                cm.model_type = std::string(kind);
+                cm.min_occurs = ParseOccurs(comp.attribute("minOccurs").as_string(), 1);
+                cm.max_occurs = ParseOccurs(comp.attribute("maxOccurs").as_string(), 1);
+                for (auto item = comp.first_child(); item; item = item.next_sibling()) {
+                    if (item.type() != pugi::node_element || LocalName(item.name()) != "element") continue;
+                    ElementInfo ei;
+                    ei.name = item.attribute("name").as_string();
+                    if (ei.name.empty()) ei.name = std::string(LocalName(item.attribute("ref").as_string()));
+                    if (ei.name.empty()) continue;
+                    ei.type_name = std::string(LocalName(item.attribute("type").as_string()));
+                    ei.min_occurs = ParseOccurs(item.attribute("minOccurs").as_string(), 1);
+                    ei.max_occurs = ParseOccurs(item.attribute("maxOccurs").as_string(), 1);
+                    ei.documentation = ExtractDirectDocumentation(item);
+                    ei.source_file = fpath;
+                    cm.elements.push_back(std::move(ei));
+                }
+                if (!cm.elements.empty()) return cm;
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 }  // namespace xve::detail

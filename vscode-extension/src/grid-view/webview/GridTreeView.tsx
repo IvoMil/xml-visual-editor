@@ -81,12 +81,27 @@ function renderDrillBox(
   hostColumnId: string,
   ctx: TreeRenderCtx,
   key: string,
+  parentRow?: GridNode,
 ): JSX.Element {
-  const innerCols = computeGridCols(host, {
-    isTableModeOn: (p) => ctx.toggleState.isTableModeOn(p.nodeId, p.isTableLike),
-    isFlipped: (p) => ctx.toggleState.isFlipped(p.nodeId),
-  });
+  const sameNameSiblings =
+    host.siblingCount > 1 && parentRow
+      ? parentRow.children.filter((c) => c.type === 'element' && c.name === host.name)
+      : [host];
+  const innerCols = Math.max(
+    1,
+    ...sameNameSiblings.map((sib) =>
+      computeGridCols(sib, {
+        isTableModeOn: (p) => ctx.toggleState.isTableModeOn(p.nodeId, p.isTableLike),
+        isFlipped: (p) => ctx.toggleState.isFlipped(p.nodeId),
+      }),
+    ),
+  );
   const isColSel = hostColumnId !== '' && ctx.selection.hasColumn(hostColumnId);
+  const useSubTable =
+    sameNameSiblings.length > 1 &&
+    Boolean(parentRow) &&
+    sameNameSiblings.every((s) => s.isTableCandidate || s.isHybridTableCandidate);
+
   return (
     <div
       key={key}
@@ -96,14 +111,39 @@ function renderDrillBox(
       style={{
         gridColumn,
         display: 'grid',
-        gridTemplateColumns: `repeat(${innerCols}, max-content) 1fr`,
+        gridTemplateColumns: useSubTable ? '1fr' : `repeat(${innerCols}, max-content) 1fr`,
         alignContent: 'start',
         columnGap: '1px',
       }}
     >
-      {renderAttributeRows(host, 0, ctx.selection)}
-      {renderSegmentedChildren(host, 0, ctx)}
-      {hasSeparateTextValueRow(host) ? renderTextValueRow(host, 0, ctx.selection) : null}
+      {useSubTable && parentRow ? (
+        <GridTableRegion
+          key={`dtbl-${parentRow.nodeId}-${host.name}`}
+          nodes={sameNameSiblings}
+          depth={0}
+          parentNodeId={parentRow.nodeId}
+          iconKey={`${host.nodeId}#group`}
+          flipped={ctx.toggleState.isFlipped(`${host.nodeId}#group`)}
+          selection={ctx.selection}
+          tableRuns={parentRow.tableRuns}
+          columnWidths={ctx.columnWidths}
+          diagnostics={ctx.diagnostics}
+          onStartResizeColumn={ctx.onStartResizeColumn}
+          onResetColumnWidth={ctx.onResetColumnWidth}
+          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
+            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
+          }
+          renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
+        />
+      ) : sameNameSiblings.length > 1 ? (
+        sameNameSiblings.flatMap((sib) => renderTreeNode(sib, 0, ctx))
+      ) : (
+        <>
+          {renderAttributeRows(host, 0, ctx.selection)}
+          {renderSegmentedChildren(host, 0, ctx)}
+          {hasSeparateTextValueRow(host) ? renderTextValueRow(host, 0, ctx.selection) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -265,8 +305,8 @@ function renderSegmentedChildren(
           diagnostics={ctx.diagnostics}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
-          renderDrillBox={(h, gc, pr, cid, k) =>
-            renderDrillBox(h, gc, pr, cid, ctx, k)
+          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
+            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
           }
           renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
         />,
@@ -389,8 +429,8 @@ export function renderTreeNode(
           diagnostics={ctx.diagnostics}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
-          renderDrillBox={(h, gc, pr, cid, k) =>
-            renderDrillBox(h, gc, pr, cid, ctx, k)
+          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
+            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
           }
           renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
         />,

@@ -56,7 +56,7 @@ jobs:
           & $vcpkgBin version
 
       - name: Export GitHub Actions cache variables
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const cacheUrl = process.env.ACTIONS_CACHE_URL || '';

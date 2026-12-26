@@ -134,8 +134,8 @@ Format XML documents with Pretty-Print (configurable indentation), Linearize (co
 
 ## License
 
-[MIT License](https://opensource.org/licenses/MIT)
+[MIT License](https://github.com/IvoMil/xml-visual-editor/blob/main/LICENSE)
 
 ## Third-Party Notices
 
-This extension uses [pugixml](https://pugixml.org/), [nlohmann/json](https://github.com/nlohmann/json), and [Preact](https://preactjs.com/), all under the MIT License. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full license texts.
+This extension uses [pugixml](https://pugixml.org/), [nlohmann/json](https://github.com/nlohmann/json), and [Preact](https://preactjs.com/), all under the MIT License. See [THIRD_PARTY_LICENSES.md](https://github.com/IvoMil/xml-visual-editor/blob/main/vscode-extension/THIRD_PARTY_LICENSES.md) for full license texts.

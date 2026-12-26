@@ -28,4 +28,4 @@ SortIncludes: CaseSensitive
 SpaceAfterCStyleCast: false
 SpaceAfterTemplateKeyword: true
 SpaceBeforeParens: ControlStatements
-Standard: c++20
+Standard: c++23

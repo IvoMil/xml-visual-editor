@@ -62,10 +62,16 @@ auto ParseJsonRpcRequest(const std::string& line) -> std::variant<JsonRpcRequest
             id, JsonRpcErrorCode::kInvalidRequest, "Invalid request: missing or invalid method field");
     }
 
+    // Validate params field (when present, must be a JSON object).
+    if (j.contains("params") && !j["params"].is_object()) {
+        return JsonRpcResponse::Error(
+            id, JsonRpcErrorCode::kInvalidParams, "Invalid params: expected JSON object");
+    }
+
     JsonRpcRequest request;
     request.jsonrpc = j["jsonrpc"].get<std::string>();
     request.method = j["method"].get<std::string>();
-    request.params = j.value("params", nlohmann::json::object());
+    request.params = j.contains("params") ? j["params"] : nlohmann::json::object();
     request.id = id;
 
     return request;

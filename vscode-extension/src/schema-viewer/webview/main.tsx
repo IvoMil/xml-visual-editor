@@ -3,7 +3,11 @@ import {
   HostToSchemaViewerMessage,
   SchemaViewerToHostMessage,
 } from '../../shared-protocol/schema-viewer-protocol';
-import { WebviewTransport } from '../../shared-protocol/webview-transport';
+import {
+  createVsCodeTransport,
+  VsCodeWebviewApi,
+  WebviewTransport,
+} from '../../shared-protocol/webview-transport';
 import { SchemaViewerStore } from '../model/schema-store';
 import { SchemaViewerApp } from './SchemaViewerApp';
 
@@ -33,11 +37,7 @@ export function mountSchemaViewer(
 
 declare global {
   interface Window {
-    acquireVsCodeApi?: () => {
-      postMessage(msg: unknown): void;
-      getState(): unknown;
-      setState(state: unknown): void;
-    };
+    acquireVsCodeApi?: () => VsCodeWebviewApi;
     __xveMountSchemaViewer?: typeof mountSchemaViewer;
   }
 }
@@ -45,21 +45,11 @@ declare global {
 window.__xveMountSchemaViewer = mountSchemaViewer;
 
 if (typeof window.acquireVsCodeApi === 'function') {
-  const vscode = window.acquireVsCodeApi();
   const root = document.getElementById('schema-viewer-root') ?? document.body;
-  const transport: WebviewTransport<SchemaViewerToHostMessage, HostToSchemaViewerMessage> = {
-    postMessage(msg): void {
-      vscode.postMessage(msg);
-    },
-    onMessage(handler): () => void {
-      const listener = (event: MessageEvent<HostToSchemaViewerMessage>): void => {
-        if (event.data && typeof event.data === 'object' && 'type' in event.data) {
-          handler(event.data);
-        }
-      };
-      window.addEventListener('message', listener);
-      return () => window.removeEventListener('message', listener);
-    },
-  };
-  mountSchemaViewer(root, transport);
+  mountSchemaViewer(
+    root,
+    createVsCodeTransport<SchemaViewerToHostMessage, HostToSchemaViewerMessage>(
+      window.acquireVsCodeApi(),
+    ),
+  );
 }

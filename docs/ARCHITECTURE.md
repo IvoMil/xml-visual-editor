@@ -47,10 +47,10 @@ Platform-independent shared library providing all XML/XSD processing logic.
 
 **Public headers** (`core/include/xmlvisualeditor/`):
 - `core/document.h` — XML document model and operations
-- `schema/schema_parser.h` & `schema/schema_types.h` — XSD 1.0 schema parser, types, and content models
+- `schema/schema_parser.h`, `schema/schema_types.h`, `schema/schema_doc_view.h`, `schema/schema_validator.h` — XSD 1.0 schema parser, types, shared-ownership parsed-DOM views, and content-model validator
 - `services/service_container.h` — Service façade (DI container)
 - `services/document_service.h` — Document lifecycle management
-- `services/schema_service.h` — Schema loading and queries
+- `services/schema_service.h` — Schema loading and queries (including `GetLoadedDocViews()`)
 - `services/validation_service.h` — XML well-formedness & XSD validation
 - `services/file_service.h` — File I/O abstraction
 - `services/helper_data_service.h` — Cursor-context-aware panel data and schema-ordered insertion
@@ -58,6 +58,7 @@ Platform-independent shared library providing all XML/XSD processing logic.
 - `services/grid_edit_service.h` — Atomic Grid View mutations (cell edits, renames, comments, paste, drag-move, schema hints)
 - `services/schema_graph_service.h` — Interactive XSD schema diagram graph, file-order declaration list, symbol search, and Sample XML generation
 - `jsonrpc/jsonrpc_server.h` — JSON-RPC 2.0 server (stdin/stdout)
+- `export.h` & `version.h` — Shared library export macros and semantic version constants
 
 **Key types** (namespace `xve`):
 - `Document` — parsed XML document handle
@@ -83,12 +84,12 @@ over stdin/stdout. Methods mirror the Service Layer API.
 - **Validation**: `validation.validateWellFormedness`, `validation.validateSchema`
 - **Helper**: `helper.getElementsPanelData`, `helper.getAttributesPanelData`, `helper.getNodeDetails`, `helper.insertElement`, `helper.insertRequiredChildren` — combines schema + document state for panel-ready data, schema-aware insertion, and recursive required subtree generation
 - **Grid View & Grid Edit (`gridView.*`, `gridEdit.*`)**: `gridView.getTreeData`, `gridEdit.setCellValue`, `renameNode`, `insertElement`, `setAttribute`, `insertRow`, `insertComment`, `deleteNodes`, `pasteXml`, `pasteTsv`, `pasteColumns`, `moveNodes`, `moveColumns`, `moveCellBlock`, `sortTableColumn`, `getCellSchemaHints`, `getRenameSchemaHints`
-- **Schema Graph & Sample XML (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`
+- **Schema Graph & Sample XML (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.getSampleXmlInitData`, `schema.generateSampleXml`
 
 ### 3. VS Code Extension (`vscode-extension/`)
 
-TypeScript extension spawning the engine binary and providing:
-- **Sidebar Helper Panels** (`Elements`, `Attributes`, `Info`, `XML Actions`) — live-synced across XML Text View, XML Grid View, and XSD inspection views, with double-click element insertion and 250 ms delayed hover annotation pop-ups when the Documentation column is hidden
+TypeScript extension spawning the engine binary and providing **7 `esbuild`-bundled Preact webviews** (`dist/webviews/*.js` + `*.css`) with per-load cryptographic script nonces (`script-src 'nonce-...'`) and zero `'unsafe-inline'` scripts:
+- **Sidebar Helper Panels** (`Elements`, `Attributes`, `Info`, `XML Actions`) — bundled Preact webviews (`dist/webviews/{elements,attributes,info,xml-actions}-panel.js`) live-synced across XML Text View, XML Grid View, and XSD inspection views, with double-click element insertion and 250 ms delayed hover annotation pop-ups (`DocTooltip.tsx`) when the Documentation column is hidden
 - Panel auto-activation: panels auto-reveal on XML file open/switch via focus+refocus pattern
 - Cursor tracking and context detection (client-side, 9 contexts A–I)
 - Schema auto-detection and loading (local + HTTP download with recursive resolution)
@@ -116,10 +117,7 @@ same `TextDocument`, so edits in either view are immediately available when swit
 **Key design decisions:**
 - **Custom Editor API** (toggle view) — user switches between Text and Grid View via a
   command; Custom Editor shares the underlying `TextDocument` for native undo/redo
-- **Custom MVC renderer** — the XMLSpy-style tree+table hybrid is not well-served by
-  MIT grid libraries (ag-grid Tree Data = Enterprise-only; Tabulator doesn't support
-  dynamic tree↔table toggle); MVC architecture (model/view/controller) ensures
-  maintainability
+- **Bundled Preact + `GridWebviewStore` renderer** — the XMLSpy-style tree+table hybrid is not well-served by off-the-shelf MIT grid libraries (ag-grid Tree Data is Enterprise-only; Tabulator doesn't support dynamic tree↔table toggle); a pure TypeScript `GridWebviewStore` model paired with `esbuild`-bundled Preact components (`GridApp.tsx`, `GridTreeView.tsx`, `GridTableRegion.tsx`, `GridTableFlipped.tsx`) keeps rendering fast, typed, and independently testable in headless Chromium
 - **Grid edits translate to WorkspaceEdit** — all grid edits go through the C++ engine,
   which returns updated XML; the extension applies `WorkspaceEdit` to the `TextDocument`,
   reusing native undo/redo and validation triggers
@@ -160,15 +158,14 @@ Windows-only C++ DLL linking core as a static library:
 
 ### 5. CLI Tools (`cli/`)
 
-Standalone command-line binaries:
-- `xve-validate` — XML validation with diagnostics
-- `xve-schema-info` — Schema structure display
+Standalone command-line binary linked against `xve-core`:
+- `xve-validate <file.xml> [--schema <file.xsd>]` — XML well-formedness and XSD schema validation with file:line:column diagnostics (`0` = valid, `1` = validation errors, `2` = usage/I/O error)
 
 ## Build System
 
-- **CMake 3.21+** with CMakePresets.json
-- **vcpkg** manifest mode for dependencies
-- **Targets**: xve-core (STATIC), xve-engine (EXE), xve-npp-plugin (DLL), xve-cli (EXE), xve-tests (EXE)
+- **CMake 3.21+** with `CMakePresets.json` (`debug`, `release`, `release-unix`, `ci`, `ci-linux`) and **C++23** (`cxx_std_23`)
+- **vcpkg** manifest mode for dependencies (`pugixml`, `nlohmann-json`, `catch2`)
+- **Targets**: `xve-core` (STATIC), `xve-engine` (EXE), `xve-validate` (EXE), `xve-tests` (EXE), `xve-bench-grid` (EXE), `xve-npp-plugin` (DLL, backlog)
 
 ## Layer Rules
 

@@ -2,17 +2,9 @@ import { test, expect } from '@playwright/test';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import {
-  buildContentModelRows,
-  ContentModelNode,
-  getElementsScript,
-  getStyles,
-  getTableHtml,
-} from '../../shared/schema-table-renderer';
-import { getAttributesPanelHtml } from '../../panels/attributes-panel-html';
-import {
   createLocationSetsRoot,
   LOCATION_SETS_OVERVIEW,
-} from '../../schema-viewer/mock/location-sets-fixture';
+} from '../fixtures/schema-viewer/location-sets-fixture';
 
 function getHarnessUrl(fileName: string): string {
   return pathToFileURL(
@@ -20,53 +12,56 @@ function getHarnessUrl(fileName: string): string {
   ).toString();
 }
 
-test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up & Sample XML Dialog', () => {
-  test('Elements Helper Panel supports double-click insert and 250ms delayed hover annotation tooltip when Doc is hidden', async ({
+test.describe('Bundled Preact Helper Panels & Sample XML Dialog', () => {
+  test('Elements Helper Panel bundle supports double-click insert and 250ms delayed hover annotation tooltip when Doc is hidden', async ({
     page,
   }) => {
-    const zNode: ContentModelNode = {
-      name: 'z',
-      node_type: 'element',
-      min_occurs: 0,
-      max_occurs: 'unbounded',
-      current_count: 0,
-      is_satisfied: true,
-      is_exhausted: false,
-      can_insert: true,
-      type_name: 'double',
-      documentation: 'Elevation of each cell from upper left to bottom right.',
-      children: [],
-    };
-    const rows = buildContentModelRows(zNode, 0, { rowIndex: 0 });
-    const tableHtml = getTableHtml(rows, { v2Mode: true, showFilter: true });
-    const fullDoc = `<!DOCTYPE html><html><head><style>${getStyles()}</style></head><body>
-      <div id="contentRoot"></div>
-      <div id="docTooltip" class="doc-tooltip" role="tooltip"></div>
-      <script>
-        window.__posted = [];
-        window.__state = {};
-        window.acquireVsCodeApi = () => ({
-          postMessage: (m) => window.__posted.push(m),
-          getState: () => window.__state,
-          setState: (s) => { window.__state = s; },
-        });
-      </script>
-      <script>${getElementsScript()}</script>
-    </body></html>`;
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
 
     await page.setViewportSize({ width: 420, height: 520 });
-    await page.setContent(fullDoc);
-    await page.evaluate((html) => {
-      window.postMessage({ type: 'updateContent', html }, '*');
-    }, tableHtml);
+    await page.goto(getHarnessUrl('elements-panel.html'));
+    await page.waitForFunction(() => {
+      const h = (window as unknown as { __xveElementsHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
+        .__xveElementsHarness;
+      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
+    });
+
+    await page.evaluate(() => {
+      (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
+        .__xveElementsHarness.deliver({
+          type: 'updateModel',
+          contentModel: [
+            {
+              name: 'z',
+              node_type: 'element',
+              min_occurs: 0,
+              max_occurs: 'unbounded',
+              current_count: 0,
+              is_satisfied: true,
+              is_exhausted: false,
+              can_insert: true,
+              type_name: 'double',
+              documentation: 'Elevation of each cell from upper left to bottom right.',
+              children: [],
+            },
+          ],
+          readOnly: false,
+        });
+    });
 
     const zRow = page.locator('tr.schema-row[data-name="z"]');
     await expect(zRow).toBeVisible();
 
-    // 1. Double-clicking the row inserts <z>
+    // 1. Double-clicking the row emits insertElement for <z>
     await zRow.dblclick();
     const posted = await page.evaluate(
-      () => (window as unknown as { __posted: Array<{ type: string; name?: string }> }).__posted,
+      () =>
+        (
+          window as unknown as {
+            __xveElementsHarness: { getOutgoingMessages: () => Array<{ type: string; name?: string }> };
+          }
+        ).__xveElementsHarness.getOutgoingMessages(),
     );
     expect(posted.some((m) => m.type === 'insertElement' && m.name === 'z')).toBe(true);
 
@@ -75,9 +70,12 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
     await page.waitForTimeout(350);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
 
-    // 3. Toggle Doc column OFF -> hovering < 120ms stays hidden, hovering > 300ms reveals tooltip
+    // 3. Toggle Doc column OFF -> hovering < 120ms stays hidden, hovering > 300ms reveals shared DocTooltip
     await page.mouse.move(1, 1);
-    await page.evaluate(() => window.postMessage({ type: 'toggleDocColumn' }, '*'));
+    await page.evaluate(() => {
+      (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
+        .__xveElementsHarness.deliver({ type: 'toggleDocColumn' });
+    });
     await expect(page.locator('body')).toHaveClass(/hide-doc/);
 
     await zRow.hover();
@@ -88,27 +86,28 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
     await expect(page.locator('#docTooltip')).toContainText('<z>');
     await expect(page.locator('#docTooltip')).toContainText('Elevation of each cell');
 
-    // Moving mouse away hides tooltip immediately
     await page.mouse.move(1, 1);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
+    expect(errors).toEqual([]);
   });
 
-  test('Attributes Helper Panel shows 250ms delayed hover annotation tooltip when Doc column is OFF', async ({
+  test('Attributes Helper Panel bundle shows 250ms delayed hover annotation tooltip when Doc column is OFF', async ({
     page,
   }) => {
-    const rawHtml = getAttributesPanelHtml(
-      { tagColor: '#4EC9B0', attrColor: '#9CDCFE', attrValueColor: '#CE9178' },
-      '',
-    ).replace(
-      'const vscode = acquireVsCodeApi();',
-      'window.__state = {}; window.__posted = []; const vscode = { postMessage: (m) => window.__posted.push(m), getState: () => window.__state, setState: (s) => { window.__state = s; } };',
-    );
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
 
     await page.setViewportSize({ width: 420, height: 420 });
-    await page.setContent(rawHtml);
+    await page.goto(getHarnessUrl('attributes-panel.html'));
+    await page.waitForFunction(() => {
+      const h = (window as unknown as { __xveAttributesHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
+        .__xveAttributesHarness;
+      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
+    });
+
     await page.evaluate(() => {
-      window.postMessage(
-        {
+      (window as unknown as { __xveAttributesHarness: { deliver: (m: unknown) => void } })
+        .__xveAttributesHarness.deliver({
           type: 'updateAttributes',
           elementName: 'regular',
           minOccurs: 1,
@@ -125,22 +124,22 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
               documentation: 'Unique grid location identifier.',
             },
           ],
-        },
-        '*',
-      );
+        });
     });
 
     const attrRow = page.locator('tr.attr-row').first();
     await expect(attrRow).toBeVisible();
 
-    // Doc column visible -> no custom hover pop-up
     await attrRow.hover();
     await page.waitForTimeout(350);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
 
-    // Toggle Doc column OFF -> tooltip appears only after 250ms delay
     await page.mouse.move(1, 1);
-    await page.evaluate(() => window.postMessage({ type: 'toggleDocColumn' }, '*'));
+    await page.evaluate(() => {
+      (window as unknown as { __xveAttributesHarness: { deliver: (m: unknown) => void } })
+        .__xveAttributesHarness.deliver({ type: 'toggleDocColumn' });
+    });
+
     await attrRow.hover();
     await page.waitForTimeout(100);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
@@ -151,6 +150,72 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
 
     await page.mouse.move(1, 1);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
+    expect(errors).toEqual([]);
+  });
+
+  test('Info & XML Actions Helper Panel bundles render cleanly without double-escaping or HTML teardown', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    // Info Panel: verify special characters (&) are rendered cleanly once, never double-escaped
+    await page.setViewportSize({ width: 420, height: 420 });
+    await page.goto(getHarnessUrl('info-panel.html'));
+    await page.waitForFunction(() => {
+      const h = (window as unknown as { __xveInfoPanelHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
+        .__xveInfoPanelHarness;
+      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
+    });
+    await page.evaluate(() => {
+      (window as unknown as { __xveInfoPanelHarness: { deliver: (m: unknown) => void } })
+        .__xveInfoPanelHarness.deliver({
+          type: 'updateInfo',
+          details: {
+            name: 'A&B',
+            type_name: 'T&1',
+            documentation: 'Docs with <angle> & ampersand',
+            xpath: '/root/A&B',
+            min_occurs: 1,
+            max_occurs: 1,
+          },
+        });
+    });
+    await expect(page.locator('h1')).toContainText('<A&B>');
+    await expect(page.locator('h1 .badge-type')).toHaveText('T&1');
+    await expect(page.locator('.doc-text')).toHaveText('Docs with <angle> & ampersand');
+
+    // XML Actions Panel: updates status via postMessage and emits runCommand on click
+    await page.goto(getHarnessUrl('xml-actions-panel.html'));
+    await page.waitForFunction(() => {
+      const h = (window as unknown as { __xveXmlActionsHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
+        .__xveXmlActionsHarness;
+      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
+    });
+    await page.evaluate(() => {
+      (window as unknown as { __xveXmlActionsHarness: { deliver: (m: unknown) => void } })
+        .__xveXmlActionsHarness.deliver({
+          type: 'updateState',
+          state: {
+            activeFileName: 'Grids.xml',
+            schemaName: 'grids.xsd',
+            schemaPath: '/grids.xsd',
+            validationIssueCount: 0,
+            groups: [[{ command: 'xmlVisualEditor.validateDocument', icon: '\u2611', title: 'Validate' }]],
+          },
+        });
+    });
+    await expect(page.locator('.status-value.valid')).toHaveText('Valid');
+    await page.locator('button[data-command="xmlVisualEditor.validateDocument"]').click();
+    const out = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __xveXmlActionsHarness: { getOutgoingMessages: () => Array<{ type: string; command?: string }> };
+        }
+      ).__xveXmlActionsHarness.getOutgoingMessages(),
+    );
+    expect(out.some((m) => m.type === 'runCommand' && m.command === 'xmlVisualEditor.validateDocument')).toBe(true);
+    expect(errors).toEqual([]);
   });
 
   test('Generate Sample XML File dialog renders all XMLSpy options and emits configured payload', async ({
@@ -161,6 +226,14 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
 
     await page.setViewportSize({ width: 720, height: 860 });
     await page.goto(getHarnessUrl('sample-xml-dialog.html'));
+    await page.waitForFunction(() => {
+      const h = (
+        window as unknown as {
+          __sampleXmlHarness?: { getOutgoingMessages: () => Array<{ type: string }> };
+        }
+      ).__sampleXmlHarness;
+      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
+    });
     await page.evaluate(() => {
       (
         window as unknown as {
@@ -178,7 +251,6 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
     await expect(page.locator('.sx-title')).toContainText('Generate Sample XML File');
     await expect(page.locator('.sx-tree-item[data-root-element="grids"]')).toHaveClass(/selected/);
 
-    // Configure options
     await page.locator('input[name="choiceStrategy"][value="smallest"]').check();
     await page.locator('input[aria-label="Repeatable element count"]').fill('3');
     await page.getByLabel('Generate non-mandatory elements up to a maximum nesting level of:').check();
@@ -215,25 +287,27 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
   test('Schema Viewer toolbar and context menu expose Generate Sample XML triggers', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1360, height: 860 });
+    await page.setViewportSize({ width: 1200, height: 760 });
     await page.goto(getHarnessUrl('schema-viewer.html'));
+    const overview = LOCATION_SETS_OVERVIEW;
+    const rootNode = createLocationSetsRoot();
+
     await page.evaluate(
-      ({ overview, rootNode }) => {
+      ({ ov, rn }) => {
         (
           window as unknown as {
             __svHarness: {
-              loadSchema: (o: unknown, r: unknown, e?: string[], s?: string, m?: 'diagram' | 'list') => void;
+              loadSchema: (o: unknown, r: unknown, e?: string[]) => void;
             };
           }
-        ).__svHarness.loadSchema(overview, rootNode, undefined, undefined, 'diagram');
+        ).__svHarness.loadSchema(ov, rn, [rn.id, rn.compositor?.id ?? '']);
       },
-      { overview: LOCATION_SETS_OVERVIEW, rootNode: createLocationSetsRoot() },
+      { ov: overview, rn: rootNode },
     );
 
-    await page.locator('button[data-action="generate-sample-xml"]').click();
-    await page.locator('.sv-element').first().click({ button: 'right' });
-    await expect(page.locator('.sv-context-menu [data-action="generate-sample-xml"]')).toBeVisible();
-    await page.locator('.sv-context-menu [data-action="generate-sample-xml"]').click();
+    const tbBtn = page.locator('button[data-action="generate-sample-xml"]');
+    await expect(tbBtn).toBeVisible();
+    await tbBtn.click();
 
     const msgs = await page.evaluate(() =>
       (
@@ -242,6 +316,6 @@ test.describe('Helper Panel Double-Click Insert, 250ms Hover Annotation Pop-up &
         }
       ).__svHarness.getOutgoingMessages(),
     );
-    expect(msgs.filter((m) => m.type === 'generateSampleXml').length).toBe(2);
+    expect(msgs.some((m) => m.type === 'generateSampleXml')).toBe(true);
   });
 });

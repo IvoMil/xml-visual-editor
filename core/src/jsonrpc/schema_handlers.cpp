@@ -185,6 +185,20 @@ void RegisterSchemaHandlers(JsonRpcServer& server) {
                                   params["schema_id"].get<std::string>(), query);
                           });
 
+    server.RegisterMethod("schema.getSampleXmlInitData",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              const auto schema_id = params["schema_id"].get<std::string>();
+                              auto* svc = container.GetSchemaService();
+                              if (!svc || !svc->IsSchemaLoaded(schema_id)) {
+                                  return {{"error", "Schema not loaded: " + schema_id}};
+                              }
+                              return {{"rootElements", svc->GetRootElements(schema_id)},
+                                      {"targetNamespace", svc->GetTargetNamespace(schema_id)}};
+                          });
+
     server.RegisterMethod("schema.generateSampleXml",
                           [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
                               if (!params.contains("schema_id") || !params["schema_id"].is_string()) {

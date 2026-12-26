@@ -1,5 +1,5 @@
 import { GridFocusedCell } from '../../shared-protocol/grid-protocol';
-import { commentColumnKey } from '../view/emit-hybrid-helpers';
+import { commentColumnKey } from './hybrid-columns';
 import { resolveGridElementPath } from './grid-cell-path';
 import { GridCellSelectionModel } from './grid-cell-selection';
 import { GridModel } from './grid-model';

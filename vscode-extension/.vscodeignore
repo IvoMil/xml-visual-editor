@@ -5,12 +5,13 @@ node_modules/**
 .eslintrc.json
 .prettierrc
 tsconfig.json
-**/*.map
 **/*.ts
 **/*.tsx
 !out/**/*.js
-!dist/webviews/**
 out/test/**
+!dist/webviews/*.js
+!dist/webviews/*.css
+**/*.map
 esbuild.config.mjs
 tsconfig.webview.json
 playwright.config.ts

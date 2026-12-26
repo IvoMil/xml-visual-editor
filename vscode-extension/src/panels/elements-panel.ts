@@ -1,15 +1,13 @@
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
 import { CursorContext } from '../services/cursor-tracking-service';
-import {
-  getStyles,
-  getElementsScript,
-  getTableHtml,
-  buildContentModelRows,
-  RowBuilderState,
-  ContentModelNode,
-} from '../shared/schema-table-renderer';
+import { ContentModelNode } from '../shared/schema-table-renderer';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
+import {
+  HostToElementsMessage,
+  HelperContentModelNode,
+} from '../shared-protocol/helper-panels-protocol';
 import {
   markCursorPosition,
   computeFocusedChild,
@@ -34,13 +32,10 @@ interface ElementsPanelData {
   focused_child?: string | null;
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 export class ElementsPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastContext: CursorContext | undefined;
+  private lastMessage: HostToElementsMessage | undefined;
   private readOnlyMode = false;
   private schemaModeSchemaId: string | undefined;
   private updateGeneration = 0;
@@ -56,7 +51,10 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
   private readonly _onSelectEnumValue = new vscode.EventEmitter<string>();
   readonly onSelectEnumValue = this._onSelectEnumValue.event;
 
-  constructor(private readonly engineClient: EngineClient) {}
+  constructor(
+    private readonly engineClient: EngineClient,
+    private readonly extensionUri?: vscode.Uri,
+  ) {}
 
   setInsertMode(_active: boolean): void {
     // Toggle text is shown via view/title menu commands in package.json
@@ -68,9 +66,23 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     _token: vscode.CancellationToken,
   ): void {
     this.view = webviewView;
-
-    webviewView.webview.options = { enableScripts: true };
-    webviewView.webview.html = this.getSkeletonHtml();
+    const roots = this.extensionUri
+      ? [vscode.Uri.joinPath(this.extensionUri, 'dist', 'webviews')]
+      : [];
+    webviewView.webview.options = { enableScripts: true, localResourceRoots: roots };
+    if (this.extensionUri) {
+      const colors = getXmlTokenColors();
+      const extraHeadStyle = `:root{--xve-tag-color:${colors.tagColor};--xve-attr-color:${colors.attrColor};}\n${getPanelFontCss()}`;
+      webviewView.webview.html = buildBundledWebviewHtml({
+        extensionUri: this.extensionUri,
+        webview: webviewView.webview,
+        scriptFile: 'elements-panel.js',
+        styleFile: 'elements-panel.css',
+        rootId: 'elements-panel-root',
+        allowInlineStyles: true,
+        extraHeadStyle,
+      });
+    }
 
     webviewView.webview.onDidReceiveMessage(
       (message: {
@@ -81,15 +93,20 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         compositorInsert?: boolean;
       }) => {
         switch (message.type) {
+          case 'ready':
+            this.sendColors();
+            if (this.lastMessage) {
+              void webviewView.webview.postMessage(this.lastMessage);
+            } else if (this.lastContext) {
+              void this.update(this.lastContext);
+            }
+            break;
           case 'selectNode': {
             const activeSchemaId = this.readOnlyMode
               ? this.schemaModeSchemaId
               : this.lastContext?.schemaId;
             if (message.name && message.nodeType === 'element' && activeSchemaId) {
-              this._onElementSelected.fire({
-                name: message.name,
-                schemaId: activeSchemaId,
-              });
+              this._onElementSelected.fire({ name: message.name, schemaId: activeSchemaId });
             }
             break;
           }
@@ -97,7 +114,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
             if (!this.readOnlyMode && message.name) {
               this._onInsertElement.fire({
                 name: message.name,
-                compositorInsert: !!message.compositorInsert,
+                compositorInsert: Boolean(message.compositorInsert),
               });
             }
             break;
@@ -122,19 +139,16 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
       }
     });
 
-    // If a cursor context was received before the view was ready, update now
     if (this.lastContext) {
       void this.update(this.lastContext);
     }
   }
 
-  /** Render read-only HTML directly (used for XSD 1.0 construct metadata inspection). */
-  showReadOnlyHtml(html: string): void {
+  /** Render structured read-only W3C XSD 1.0 construct children. */
+  showReadOnlyXsdMeta(tag: string, allowedChildren: string[]): void {
     ++this.updateGeneration;
     this.readOnlyMode = true;
-    if (this.view) {
-      void this.view.webview.postMessage({ type: 'updateContent', html });
-    }
+    this.post({ type: 'updateXsdMeta', tag, allowedChildren });
   }
 
   /** Show read-only schema structure & enumerations for an element selected in Schema Viewer. */
@@ -149,19 +163,12 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
 
     if (!this.view || !this.engineClient.isReady()) return;
 
-    void this.view.webview.postMessage({
-      type: 'updateContent',
-      html: '<div class="empty-state"><span class="loading">Loading schema structure...</span></div>',
-    });
+    this.post({ type: 'status', kind: 'loading', message: 'Loading schema structure...' });
 
     try {
       const result = (await this.engineClient.sendRequest(
         'helper.getElementsPanelData',
-        {
-          schema_id: schemaId,
-          element_name: elementName,
-          element_path: elementPath,
-        },
+        { schema_id: schemaId, element_name: elementName, element_path: elementPath },
         30000,
       )) as ElementsPanelData;
 
@@ -179,33 +186,35 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
           cursorOffset: 0,
           precedingSiblingName: null,
         };
-        const enumHtml = await this.getEnumValuesHtml(fakeCtx);
+        const enumData = await this.fetchEnumValues(fakeCtx);
         if (generation !== this.updateGeneration) return;
-        if (enumHtml) {
-          void this.view.webview.postMessage({ type: 'updateContent', html: enumHtml });
+        if (enumData) {
+          this.post({
+            type: 'updateEnums',
+            elementName,
+            values: enumData.values,
+            currentValue: enumData.currentValue,
+            readOnly: true,
+          });
           return;
         }
-        void this.view.webview.postMessage({
-          type: 'updateContent',
-          html: `<div class="empty-state">&lt;${escapeHtml(elementName)}&gt; has simple content (no child elements).</div>`,
+        this.post({
+          type: 'status',
+          kind: 'empty',
+          message: `<${elementName}> has simple content (no child elements).`,
         });
         return;
       }
 
-      const state: RowBuilderState = { rowIndex: 0 };
-      let rows = '';
-      for (const entry of result.content_model) {
-        rows += buildContentModelRows(entry, 0, state, 10, true, undefined, undefined);
-      }
-      const html = getTableHtml(rows, { v2Mode: true, showFilter: true });
-      void this.view.webview.postMessage({ type: 'updateContent', html });
+      this.post({
+        type: 'updateModel',
+        contentModel: result.content_model as HelperContentModelNode[],
+        readOnly: true,
+      });
     } catch (err) {
       if (generation !== this.updateGeneration) return;
       const msg = err instanceof Error ? err.message : String(err);
-      void this.view.webview.postMessage({
-        type: 'updateContent',
-        html: `<div class="empty-state">${escapeHtml(msg)}</div>`,
-      });
+      this.post({ type: 'status', kind: 'error', message: msg });
     }
   }
 
@@ -214,39 +223,21 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     this.lastContext = context;
     this.readOnlyMode = false;
 
-    if (!this.view) {
-      return;
-    }
-
+    if (!this.view) return;
     if (!context.schemaId) {
-      void this.view.webview.postMessage({
-        type: 'updateContent',
-        html: '<div class="empty-state">No schema loaded</div>',
-      });
+      this.post({ type: 'status', kind: 'empty', message: 'No schema loaded' });
       return;
     }
-
     if (!context.elementName) {
-      void this.view.webview.postMessage({
-        type: 'updateContent',
-        html: '<div class="empty-state">No element at cursor</div>',
-      });
+      this.post({ type: 'status', kind: 'empty', message: 'No element at cursor' });
       return;
     }
-
     if (!this.engineClient.isReady()) {
-      void this.view.webview.postMessage({
-        type: 'updateContent',
-        html: '<div class="empty-state">Engine not ready</div>',
-      });
+      this.post({ type: 'status', kind: 'empty', message: 'Engine not ready' });
       return;
     }
 
-    // Show loading spinner
-    void this.view.webview.postMessage({
-      type: 'updateContent',
-      html: '<div class="empty-state"><span class="loading">Loading elements...</span></div>',
-    });
+    this.post({ type: 'status', kind: 'loading', message: 'Loading elements...' });
 
     try {
       const result = (await this.engineClient.sendRequest(
@@ -260,33 +251,29 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         30000,
       )) as ElementsPanelData;
 
-      if (generation !== this.updateGeneration) return; // superseded by newer update
+      if (generation !== this.updateGeneration) return;
 
       if (!result?.content_model || result.content_model.length === 0) {
-        // Try to fetch enumeration values (works for simple-type elements)
-        const enumHtml = await this.getEnumValuesHtml(context);
+        const enumData = await this.fetchEnumValues(context);
         if (generation !== this.updateGeneration) return;
-        if (enumHtml) {
-          void this.view.webview.postMessage({ type: 'updateContent', html: enumHtml });
+        if (enumData) {
+          this.post({
+            type: 'updateEnums',
+            elementName: context.elementName,
+            values: enumData.values,
+            currentValue: enumData.currentValue,
+            readOnly: false,
+          });
           return;
         }
 
-        let msg: string;
-        if (!result?.content_model) {
-          msg = `&lt;${escapeHtml(context.elementName)}&gt; has simple content (text only). Use the Attributes panel to edit attributes.`;
-        } else if (result.content_model.length === 0) {
-          msg = `&lt;${escapeHtml(context.elementName)}&gt; has no child elements. Use the Attributes panel to edit attributes.`;
-        } else {
-          msg = `No child elements defined for &lt;${escapeHtml(context.elementName)}&gt;.`;
-        }
-        void this.view.webview.postMessage({
-          type: 'updateContent',
-          html: `<div class="empty-state">${msg}</div>`,
-        });
+        const msg = !result?.content_model
+          ? `<${context.elementName}> has simple content (text only). Use the Attributes panel to edit attributes.`
+          : `<${context.elementName}> has no child elements. Use the Attributes panel to edit attributes.`;
+        this.post({ type: 'status', kind: 'empty', message: msg });
         return;
       }
 
-      // Mark cursor position on content model nodes
       const precedingSibling = context.precedingSiblingName;
       if (
         precedingSibling &&
@@ -296,7 +283,6 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         markCursorPosition(result.content_model, precedingSibling);
       }
 
-      const state: RowBuilderState = { rowIndex: 0 };
       const focused = computeFocusedChild(
         result.content_model,
         precedingSibling,
@@ -313,35 +299,31 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         this._onFocusedChildChanged.fire(null);
       }
 
-      let rows = '';
-      for (const entry of result.content_model) {
-        rows += buildContentModelRows(entry, 0, state, 10, true, undefined, focused);
-      }
-
-      const html = getTableHtml(rows, {
-        v2Mode: true,
-        showFilter: true,
+      this.post({
+        type: 'updateModel',
+        contentModel: result.content_model as HelperContentModelNode[],
+        focusedChild: focused,
+        readOnly: false,
       });
-
-      void this.view.webview.postMessage({ type: 'updateContent', html });
     } catch (err) {
-      if (generation !== this.updateGeneration) return; // superseded
+      if (generation !== this.updateGeneration) return;
       const message = err instanceof Error ? err.message : String(err);
       const isTimeout = message.includes('timed out');
-      void this.view.webview.postMessage({
-        type: 'updateContent',
-        html: `<div class="empty-state${isTimeout ? '' : ' error'}">${isTimeout ? '⏳ ' : ''}${escapeHtml(message)}${isTimeout ? '. Data may still be loading — try moving cursor again.' : ''}</div>`,
+      this.post({
+        type: 'status',
+        kind: isTimeout ? 'empty' : 'error',
+        message: isTimeout
+          ? `\u23F3 ${message}. Data may still be loading — try moving cursor again.`
+          : message,
       });
     }
   }
 
-  private async getEnumValuesHtml(context: CursorContext): Promise<string | null> {
-    if (!context.schemaId || !context.elementName || !this.engineClient.isReady()) {
-      return null;
-    }
-
+  private async fetchEnumValues(
+    context: CursorContext,
+  ): Promise<{ values: string[]; currentValue: string } | null> {
+    if (!context.schemaId || !context.elementName || !this.engineClient.isReady()) return null;
     try {
-      // Use helper.getNodeDetails which does path-based resolution (handles name collisions)
       const details = (await this.engineClient.sendRequest('helper.getNodeDetails', {
         schema_id: context.schemaId,
         element_name: context.elementName,
@@ -352,42 +334,21 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
       const typeName = details?.type_name;
       let values = details?.enum_values ?? [];
       if (values.length === 0) {
-        // Built-in boolean type: provide true/false choices
         if (typeName && (typeName === 'boolean' || typeName.endsWith(':boolean'))) {
           values = ['true', 'false'];
         } else {
           return null;
         }
       }
-
-      // Extract current text content from document
-      const currentValue = this.extractTextContent(context);
-
-      // Build HTML list
-      const header = `<div class="enum-header">&lt;${escapeHtml(context.elementName)}&gt; allowed values:</div>`;
-      const items = values
-        .map((val) => {
-          const isSelected = val === currentValue;
-          const bullet = isSelected
-            ? '<span class="enum-ind-set">\u25CF</span>'
-            : '<span class="enum-ind">\u25CB</span>';
-          const cls = isSelected ? 'enum-value selected' : 'enum-value';
-          return `<div class="${cls}" data-value="${escapeHtml(val)}" style="cursor:pointer">${bullet} ${escapeHtml(val)}</div>`;
-        })
-        .join('\n');
-
-      return `<div class="enum-values">${header}\n${items}</div>`;
+      const currentValue = extractSimpleTextContent(
+        context.documentText,
+        context.cursorOffset,
+        context.elementName,
+      );
+      return { values, currentValue };
     } catch {
       return null;
     }
-  }
-
-  private extractTextContent(context: CursorContext): string {
-    return extractSimpleTextContent(
-      context.documentText,
-      context.cursorOffset,
-      context.elementName ?? '',
-    );
   }
 
   private async applyEnumValueEdit(value: string): Promise<void> {
@@ -405,16 +366,8 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
       if (text[i] === '<') {
         if (i + 1 < text.length && text[i + 1] === '/') continue;
         if (text.startsWith(openTag, i)) {
-          const afterName = i + openTag.length;
-          if (
-            afterName >= text.length ||
-            text[afterName] === ' ' ||
-            text[afterName] === '>' ||
-            text[afterName] === '/' ||
-            text[afterName] === '\t' ||
-            text[afterName] === '\n' ||
-            text[afterName] === '\r'
-          ) {
+          const ch = text[i + openTag.length];
+          if (ch === undefined || /[\s>/]/.test(ch)) {
             tagStart = i;
             break;
           }
@@ -437,30 +390,24 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     const closeTagStart = text.indexOf('</' + elementName, gtPos + 1);
     if (closeTagStart === -1) return;
 
-    const startPos = doc.positionAt(gtPos + 1);
-    const endPos = doc.positionAt(closeTagStart);
-
     await editor.edit((editBuilder) => {
-      editBuilder.replace(new vscode.Range(startPos, endPos), value);
+      editBuilder.replace(new vscode.Range(doc.positionAt(gtPos + 1), doc.positionAt(closeTagStart)), value);
     });
     this._onRequestRefresh.fire();
   }
 
   sendMessage(message: Record<string, unknown>): void {
-    if (this.view) {
-      void this.view.webview.postMessage(message);
-    }
+    if (this.view) void this.view.webview.postMessage(message);
   }
 
   sendColors(): void {
-    if (this.view) {
-      const colors = getXmlTokenColors();
-      void this.view.webview.postMessage({
-        type: 'updateColors',
-        tagColor: colors.tagColor,
-        attrColor: colors.attrColor,
-      });
-    }
+    if (!this.view) return;
+    const colors = getXmlTokenColors();
+    void this.view.webview.postMessage({
+      type: 'updateColors',
+      tagColor: colors.tagColor,
+      attrColor: colors.attrColor,
+    });
   }
 
   dispose(): void {
@@ -471,25 +418,8 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     this._onSelectEnumValue.dispose();
   }
 
-  private getSkeletonHtml(): string {
-    const colors = getXmlTokenColors();
-    const styles = getStyles({ tagColor: colors.tagColor, attrColor: colors.attrColor });
-    const script = getElementsScript();
-    const fontCss = getPanelFontCss();
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
-  <style>${styles}</style>
-  <style>${fontCss}</style>
-</head>
-<body>
-  <div id="contentRoot"><div class="empty-state">Open an XML file to see allowed elements</div></div>
-  <div id="docTooltip" class="doc-tooltip" role="tooltip"></div>
-  <script>${script}</script>
-</body>
-</html>`;
+  private post(msg: HostToElementsMessage): void {
+    this.lastMessage = msg;
+    if (this.view) void this.view.webview.postMessage(msg);
   }
 }

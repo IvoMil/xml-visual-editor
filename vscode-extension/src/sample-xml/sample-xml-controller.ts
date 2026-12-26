@@ -3,18 +3,17 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
 import { SchemaService } from '../services/schema-service';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
 import {
   HostToSampleXmlDialogMessage,
   SampleXmlDialogInitData,
   SampleXmlDialogToHostMessage,
 } from '../shared-protocol/sample-xml-protocol';
 
-interface GraphOverviewLite {
+interface SampleXmlInitResp {
   error?: string;
-  overview?: {
-    targetNamespace?: string;
-    rootElements?: Array<{ name: string }>;
-  };
+  rootElements?: string[];
+  targetNamespace?: string;
 }
 
 interface GenerateSampleResult {
@@ -48,23 +47,15 @@ function resolveTargetXsdUri(arg?: vscode.Uri): vscode.Uri | undefined {
 }
 
 function buildDialogHtml(extensionUri: vscode.Uri, webview: vscode.Webview): string {
-  const base = vscode.Uri.joinPath(extensionUri, 'dist', 'webviews');
-  const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'sample-xml-dialog.js'));
-  const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'sample-xml-dialog.css'));
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src ${webview.cspSource};">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${styleUri.toString()}">
-</head>
-<body>
-  <div id="sample-xml-root"></div>
-  <script src="${scriptUri.toString()}"></script>
-</body>
-</html>`;
+  return buildBundledWebviewHtml({
+    extensionUri,
+    webview,
+    scriptFile: 'sample-xml-dialog.js',
+    styleFile: 'sample-xml-dialog.css',
+    rootId: 'sample-xml-root',
+    title: 'Generate Sample XML',
+    allowInlineStyles: true,
+  });
 }
 
 /**
@@ -75,10 +66,16 @@ export async function openGenerateSampleXmlDialog(
   extensionUri: vscode.Uri,
   engineClient: EngineClient,
   schemaService: SchemaService,
-  uriArg?: vscode.Uri,
-  preferredRoot?: string,
+  uriArg?: unknown,
+  preferredRoot?: unknown,
 ): Promise<void> {
-  const xsdUri = resolveTargetXsdUri(uriArg);
+  const isUriLike =
+    Boolean(uriArg) &&
+    typeof uriArg === 'object' &&
+    typeof (uriArg as Partial<vscode.Uri>).scheme === 'string' &&
+    typeof (uriArg as Partial<vscode.Uri>).fsPath === 'string';
+  const xsdUri = resolveTargetXsdUri(isUriLike ? (uriArg as vscode.Uri) : undefined);
+  const safePreferredRoot = typeof preferredRoot === 'string' ? preferredRoot : undefined;
   if (!xsdUri) {
     void vscode.window.showWarningMessage(
       'Open an XSD schema file first to generate a sample XML document.',
@@ -100,19 +97,19 @@ export async function openGenerateSampleXmlDialog(
     return;
   }
 
-  const overviewResp = (await engineClient.sendRequest('schema.getGraphOverview', {
+  const initResp = (await engineClient.sendRequest('schema.getSampleXmlInitData', {
     schema_id: schemaId,
-  })) as GraphOverviewLite;
-  if (overviewResp?.error) {
-    void vscode.window.showErrorMessage(`Cannot inspect schema: ${overviewResp.error}`);
+  })) as SampleXmlInitResp;
+  if (initResp?.error) {
+    void vscode.window.showErrorMessage(`Cannot inspect schema: ${initResp.error}`);
     return;
   }
 
-  const rootElements = (overviewResp.overview?.rootElements ?? []).map((r) => r.name);
-  const targetNamespace = overviewResp.overview?.targetNamespace ?? '';
+  const rootElements = initResp.rootElements ?? [];
+  const targetNamespace = initResp.targetNamespace ?? '';
   const defaultRootElement =
-    preferredRoot && rootElements.includes(preferredRoot)
-      ? preferredRoot
+    safePreferredRoot && rootElements.includes(safePreferredRoot)
+      ? safePreferredRoot
       : (rootElements[0] ?? '');
 
   const initData: SampleXmlDialogInitData = {
@@ -147,6 +144,7 @@ export async function openGenerateSampleXmlDialog(
       return;
     }
     if (msg.type === 'generate') {
+      let panelDisposed = false;
       try {
         const schemaLocation =
           msg.options.schemaPathMode === 'absolute' ? schemaFilePath : schemaFileName;
@@ -162,6 +160,7 @@ export async function openGenerateSampleXmlDialog(
           void panel.webview.postMessage(errMsg);
           return;
         }
+        panelDisposed = true;
         panel.dispose();
         const openUris = new Set(vscode.workspace.textDocuments.map((d) => d.uri.toString()));
         const schemaDir = path.dirname(schemaFilePath);
@@ -183,11 +182,13 @@ export async function openGenerateSampleXmlDialog(
           3000,
         );
       } catch (err) {
-        const errMsg: HostToSampleXmlDialogMessage = {
-          type: 'error',
-          message: err instanceof Error ? err.message : String(err),
-        };
-        void panel.webview.postMessage(errMsg);
+        const message = err instanceof Error ? err.message : String(err);
+        if (panelDisposed) {
+          void vscode.window.showErrorMessage(`Failed to open generated sample XML: ${message}`);
+        } else {
+          const errMsg: HostToSampleXmlDialogMessage = { type: 'error', message };
+          void panel.webview.postMessage(errMsg);
+        }
       }
     }
   });

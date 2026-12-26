@@ -4,7 +4,7 @@ import { pathToFileURL } from 'url';
 import {
   createModifierDisplayRoot,
   MODIFIER_DISPLAY_OVERVIEW,
-} from '../../schema-viewer/mock/modifier-display-fixture';
+} from '../fixtures/schema-viewer/modifier-display-fixture';
 
 function getSchemaHarnessUrl(): string {
   const harnessPath = path.resolve(__dirname, '..', '..', '..', 'test-harness', 'schema-viewer.html');

@@ -1,0 +1,78 @@
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  padding: 4px 8px;
+  margin: 0;
+}
+.status-section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.status-icon {
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.status-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.valid {
+  color: var(--vscode-testing-iconPassed);
+}
+.invalid {
+  color: var(--vscode-problemsWarningIcon-foreground);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+}
+.toolbar-group {
+  display: flex;
+  gap: 1px;
+}
+.toolbar-sep {
+  width: 1px;
+  background: var(--vscode-panel-border);
+  margin: 2px 3px;
+  align-self: stretch;
+  min-height: 22px;
+}
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--vscode-foreground);
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 1;
+}
+.toolbar button:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  border-color: var(--vscode-toolbar-hoverOutline, transparent);
+}
+.toolbar button.active {
+  color: var(--vscode-inputOption-activeForeground);
+  background: var(--vscode-inputOption-activeBackground);
+  border-color: var(--vscode-inputOption-activeBorder, transparent);
+}

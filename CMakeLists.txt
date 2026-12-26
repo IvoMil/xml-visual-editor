@@ -2,13 +2,13 @@ cmake_minimum_required(VERSION 3.21)
 
 project(
     xml-visual-editor
-    VERSION 1.1.1
+    VERSION 1.2.0
     DESCRIPTION "Multi-platform XML editing toolkit with XSD schema awareness"
     LANGUAGES CXX
 )
 
-# ── C++20 Standard ──────────────────────────────────────────────────────────
-set(CMAKE_CXX_STANDARD 20)
+# ── C++23 Standard ──────────────────────────────────────────────────────────
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 

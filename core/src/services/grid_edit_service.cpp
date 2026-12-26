@@ -36,7 +36,9 @@ auto GridEditServiceImpl::SerializeAndSync(const std::string& doc_id) -> GridEdi
     auto original = document_service_->GetDocumentContent(doc_id);
     const std::string indent = original ? grid_edit::DetectIndent(*original) : "    ";
     std::string serialized = doc->ToString(true, indent, false);
-    document_service_->UpdateDocumentContent(doc_id, serialized);
+    if (!document_service_->UpdateDocumentContent(doc_id, serialized)) {
+        return {false, {}, "Failed to synchronize edited XML document"};
+    }
     return {true, std::move(serialized), {}};
 }
 
@@ -53,7 +55,8 @@ auto GridEditServiceImpl::SetCellValue(const std::string& doc_id,
     if (!row) return {false, {}, "Target node not found: " + row_node_id};
 
     if (row.type() == pugi::node_comment) {
-        row.set_value(value.c_str());
+        const std::string safe = grid_edit::SanitizeXmlCommentText(value);
+        row.set_value(safe.c_str());
         return SerializeAndSync(doc_id);
     }
 

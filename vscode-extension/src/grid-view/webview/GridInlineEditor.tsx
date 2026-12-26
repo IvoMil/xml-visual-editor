@@ -49,11 +49,12 @@ export function GridInlineEditor({
 }: GridInlineEditorProps): JSX.Element {
   const [val, setVal] = useState(session.seedText ?? session.initialValue);
   const [activeIdx, setActiveIdx] = useState(() =>
-    session.allowFreeText ? -1 : findMatchingEnumIndex(session.enumValues, session.initialValue),
+    findMatchingEnumIndex(session.enumValues, session.seedText ?? session.initialValue),
   );
   const committedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
+  const didInitialScrollRef = useRef(false);
   const hasEnums = Boolean(session.enumValues && session.enumValues.length > 0);
 
   const filteredEnums = hasEnums
@@ -89,19 +90,39 @@ export function GridInlineEditor({
   }, [session.seedText]);
 
   useEffect(() => {
-    if (session.allowFreeText) {
-      setActiveIdx(-1);
-      return;
-    }
     if (hasEnums && session.enumValues) {
-      setActiveIdx(findMatchingEnumIndex(session.enumValues, session.initialValue));
+      didInitialScrollRef.current = false;
+      setActiveIdx(findMatchingEnumIndex(session.enumValues, session.seedText ?? session.initialValue));
     }
-  }, [hasEnums, session.enumValues, session.initialValue, session.allowFreeText]);
+  }, [hasEnums, session.enumValues, session.initialValue, session.seedText]);
 
-  useEffect(() => {
-    if (activeIdx < 0) return;
-    const activeBtn = popupRef.current?.querySelector<HTMLElement>('.g-enum-option.active');
-    activeBtn?.scrollIntoView?.({ block: 'nearest' });
+  useLayoutEffect(() => {
+    if (activeIdx < 0) return undefined;
+    const popup = popupRef.current;
+    const activeBtn = popup?.querySelector<HTMLElement>('.g-enum-option.active');
+    if (!popup || !activeBtn) return undefined;
+    if (!didInitialScrollRef.current) {
+      didInitialScrollRef.current = true;
+      const centerActive = (): void => {
+        const p = popupRef.current;
+        const btn = p?.querySelector<HTMLElement>('.g-enum-option.active');
+        if (!p || !btn) return;
+        const targetTop = btn.offsetTop - Math.max(0, (p.clientHeight - btn.offsetHeight) / 2);
+        p.scrollTop = Math.max(0, targetTop);
+      };
+      centerActive();
+      const raf = window.requestAnimationFrame(centerActive);
+      return (): void => window.cancelAnimationFrame(raf);
+    }
+    // On keyboard navigation keep item visible without jumping under mouse hover
+    const btnTop = activeBtn.offsetTop;
+    const btnBot = btnTop + activeBtn.offsetHeight;
+    if (btnTop < popup.scrollTop) {
+      popup.scrollTop = btnTop;
+    } else if (btnBot > popup.scrollTop + popup.clientHeight) {
+      popup.scrollTop = btnBot - popup.clientHeight;
+    }
+    return undefined;
   }, [activeIdx, filteredEnums.length]);
 
   const handleKeyDown = (ev: KeyboardEvent): void => {
@@ -186,11 +207,13 @@ export function GridInlineEditor({
         onInput={(ev) => {
           const next = ev.currentTarget.value;
           setVal(next);
-          if (session.allowFreeText || !session.enumValues) {
+          if (!session.enumValues) {
             setActiveIdx(-1);
           } else {
-            const matchIdx = findMatchingEnumIndex(session.enumValues, next);
-            setActiveIdx(matchIdx);
+            const nextFiltered = session.enumValues.filter((opt) =>
+              opt.toLowerCase().includes(next.trim().toLowerCase()),
+            );
+            setActiveIdx(findMatchingEnumIndex(nextFiltered, next));
           }
         }}
         onKeyDown={handleKeyDown}

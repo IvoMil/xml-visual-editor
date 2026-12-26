@@ -1,48 +1,5 @@
 import { XsdHelperSnapshot } from '../schema-viewer/model/xsd-meta-catalog';
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/** Render read-only W3C XSD 1.0 allowed-child rows for the Elements Helper Panel. */
-export function renderXsdElementsMetaHtml(
-  snapshot: XsdHelperSnapshot,
-  declaredChildrenHtml?: string,
-): string {
-  const { construct, declaredName, declaredKind } = snapshot;
-  const sections: string[] = [];
-
-  if (declaredChildrenHtml && declaredName) {
-    sections.push(
-      `<div class="enum-header">Declared ${esc(declaredKind ?? 'component')}: &lt;${esc(declaredName)}&gt;</div>` +
-        declaredChildrenHtml,
-    );
-  }
-
-  const metaTitle = `&lt;xs:${esc(construct.tag)}&gt; — Allowed XSD 1.0 Children (Read-Only)`;
-  if (construct.allowedChildren.length === 0) {
-    sections.push(
-      `<div class="enum-header" style="margin-top:8px">${metaTitle}</div>` +
-        `<div class="empty-state">No child XSD elements permitted inside &lt;xs:${esc(construct.tag)}&gt;.</div>`,
-    );
-  } else {
-    const items = construct.allowedChildren
-      .map(
-        (child) =>
-          `<div class="enum-value" style="cursor:default;display:flex;align-items:center;gap:6px">` +
-          `<span style="color:var(--xve-tag-color,#4EC9B0);font-family:var(--vscode-editor-font-family,monospace)">&lt;xs:${esc(child)}&gt;</span>` +
-          `</div>`,
-      )
-      .join('\n');
-    sections.push(`<div class="enum-values" style="margin-top:6px"><div class="enum-header">${metaTitle}</div>\n${items}</div>`);
-  }
-  return sections.join('\n');
-}
-
 export interface ReadOnlyAttributeRow {
   name: string;
   type_name: string;

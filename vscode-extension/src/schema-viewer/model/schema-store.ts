@@ -17,6 +17,8 @@ import {
   createNavIndex,
   indexElements,
   NavIndex,
+  resolveElementForNavId,
+  resolveInitialListEntryId,
   SchemaSearchHit,
 } from './schema-nav-index';
 
@@ -88,19 +90,7 @@ export class SchemaViewerStore {
   }
 
   private resolveElementForNavId(navId: string | null): SchemaElementNode | null {
-    if (!navId) return null;
-    const direct = this.nav.byId.get(navId);
-    if (direct) return direct;
-    const attrOwner = this.nav.attrOwnerById.get(navId);
-    if (attrOwner) return this.nav.byId.get(attrOwner) ?? null;
-    // Compositor selected: resolve nearest ancestor element for Helper Panel context
-    let cur: string | undefined = this.nav.navParentById.get(navId);
-    while (cur) {
-      const el = this.nav.byId.get(cur);
-      if (el) return el;
-      cur = this.nav.navParentById.get(cur);
-    }
-    return null;
+    return resolveElementForNavId(this.nav, navId);
   }
 
   private emitSelection(): void {
@@ -203,18 +193,12 @@ export class SchemaViewerStore {
           : msg.rootNode.id;
       const entries = msg.overview.listEntries ?? [];
       const focusNode = this.resolveElementForNavId(this.selectedNodeId);
-      const matchedEntry = entries.find(
-        (e) =>
-          (focusNode?.typeName && e.name === focusNode.typeName) ||
-          (focusNode && e.name === focusNode.name) ||
-          e.name === msg.rootNode.name,
+      this.selectedListEntryId = resolveInitialListEntryId(
+        entries,
+        focusNode,
+        msg.rootNode.name,
+        this.selectedListEntryId,
       );
-      if (matchedEntry) {
-        this.selectedListEntryId = matchedEntry.id;
-      } else if (!this.selectedListEntryId || !entries.some((e) => e.id === this.selectedListEntryId)) {
-        const firstSym = entries.find((e) => e.kind === 'element') ?? entries[0] ?? null;
-        this.selectedListEntryId = firstSym?.id ?? null;
-      }
       this.notify();
       this.emitSelection();
       return;

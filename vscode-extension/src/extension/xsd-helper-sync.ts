@@ -12,7 +12,6 @@ import { buildXsdHelperSnapshot } from '../schema-viewer/model/xsd-meta-catalog'
 import {
   buildXsdAttributesPayload,
   buildXsdInfoDetails,
-  renderXsdElementsMetaHtml,
 } from '../panels/xsd-helper-renderer';
 
 export interface XsdHelperSyncDeps {
@@ -106,7 +105,10 @@ export function syncXsdHelperPanels(
   const snapshot = buildXsdHelperSnapshot(docText, offset, elementName);
   if (!snapshot) return Promise.resolve();
 
-  elementsPanelProvider.showReadOnlyHtml(renderXsdElementsMetaHtml(snapshot));
+  elementsPanelProvider.showReadOnlyXsdMeta(
+    snapshot.construct.tag,
+    snapshot.construct.allowedChildren,
+  );
   const attrPayload = buildXsdAttributesPayload(snapshot);
   attributesPanelProvider.showReadOnlyAttributes(attrPayload.elementName, attrPayload.attributes);
   infoPanelProvider.showReadOnlyDetails(buildXsdInfoDetails(snapshot));

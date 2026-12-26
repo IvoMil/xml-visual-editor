@@ -1,0 +1,204 @@
+/* Grid View Table Mode, Drill-Down Boxes, Toggles & Range Selection */
+
+.t-cell {
+  background-color: var(--grid-structural-bg);
+  padding: 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-cell.g-editable {
+  background-color: var(--grid-bg);
+}
+
+.t-header > .t-th {
+  font-weight: 600;
+  border-top: 1px solid var(--grid-border);
+  background-color: color-mix(
+    in srgb,
+    var(--grid-element-icon-color) 16%,
+    var(--grid-header-bg)
+  );
+}
+
+.t-header > .g-flip-corner {
+  border-top: 1px solid var(--grid-border);
+}
+
+.t-rowid {
+  background-color: color-mix(
+    in srgb,
+    var(--grid-element-icon-color) 16%,
+    var(--grid-header-bg)
+  );
+  border-left: 1px solid var(--grid-border);
+  font-weight: 600;
+  text-align: right;
+  padding-right: 6px;
+  min-width: 28px;
+}
+
+.g-table-box > .g-row > .t-cell:last-child {
+  border-right: 1px solid var(--grid-border);
+}
+
+.text-col-header {
+  color: var(--grid-attribute-icon-color);
+  font-style: italic;
+}
+
+.g-table-box {
+  background-color: var(--grid-border);
+  column-gap: 1px;
+  row-gap: 0;
+  align-content: start;
+  border-bottom: 1px solid var(--grid-border);
+}
+
+.g-table-box > .g-row > .g-indent {
+  background-color: var(--grid-bg);
+  border-left: 1px solid var(--grid-border);
+}
+
+.g-tree-ladder {
+  background-color: var(--grid-bg);
+  column-gap: 0;
+  row-gap: 0;
+  align-content: start;
+}
+
+.attr-col-header {
+  color: var(--grid-attribute-icon-color);
+}
+
+.elem-col-header {
+  color: var(--grid-element-icon-color);
+}
+
+.g-col-header {
+  cursor: pointer;
+}
+
+.g-col-header.column-selected {
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
+.t-cell.column-selected {
+  background-color: var(--vscode-editor-selectionHighlightBackground, var(--grid-selection-bg));
+}
+
+.g-drill-box {
+  background-color: var(--grid-bg);
+  border-left: 1px solid var(--grid-border);
+  align-content: start;
+  row-gap: 0;
+  padding: 0;
+}
+
+.g-drill-box.column-selected,
+.g-drill-box.column-selected .g-cell,
+.g-drill-box.column-selected .t-cell,
+.g-drill-box.column-selected .t-rowid,
+.g-drill-box.column-selected .g-indent {
+  background-color: var(--vscode-editor-selectionHighlightBackground, var(--grid-selection-bg));
+}
+
+.t-cell.selected {
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
+.cell-toggle {
+  font-size: 10px;
+  cursor: pointer;
+  margin-right: 2px;
+}
+
+.cell-elem-name {
+  font-weight: 500;
+  margin-right: 4px;
+  color: var(--grid-element-icon-color);
+}
+
+.cell-attr-summary,
+.cell-hybrid-summary {
+  opacity: 0.6;
+}
+
+.g-icon {
+  cursor: pointer;
+  user-select: none;
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.g-tm-on,
+.g-tm-off {
+  color: var(--vscode-icon-foreground, currentColor);
+}
+
+.g-tm-on-gutter,
+.g-tm-off-gutter {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 2px 3px 0 15px;
+  min-width: 38px;
+}
+
+.g-tm-on-gutter .toggle-icon,
+.g-tm-off-gutter .toggle-icon {
+  background-color: var(--grid-bg);
+}
+
+.ladder-abc {
+  color: var(--grid-attribute-icon-color);
+  opacity: 1;
+  margin-right: 6px;
+}
+
+.g-flip-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-icon {
+  background: transparent;
+  color: var(--grid-fg);
+  border: 1px solid var(--grid-border);
+  border-radius: 3px;
+  padding: 0 6px;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 16px;
+  height: 18px;
+  opacity: 0.75;
+}
+
+.toggle-icon:hover {
+  opacity: 1;
+  background-color: var(--grid-hover-bg);
+}
+
+.toggle-icon[aria-pressed="true"] {
+  opacity: 1;
+  background-color: var(--grid-selection-bg);
+  color: var(--grid-selection-fg);
+}
+
+/* Focused individual cell/element highlight & 2D rectangular cell block selection */
+.cell-in-range {
+  background-color: rgba(0, 127, 212, 0.24) !important;
+}
+
+.cell-focused {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: -2px;
+}

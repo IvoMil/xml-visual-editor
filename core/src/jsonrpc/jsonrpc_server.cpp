@@ -32,7 +32,13 @@ auto JsonRpcServer::HandleRequest(const JsonRpcRequest& request) -> JsonRpcRespo
             return JsonRpcResponse::Success(request.id, std::move(result));
         } catch (const std::invalid_argument& e) {
             return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
+        } catch (const nlohmann::json::type_error& e) {
+            return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
+        } catch (const nlohmann::json::out_of_range& e) {
+            return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
         } catch (const std::runtime_error& e) {
+            return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, e.what());
+        } catch (const std::exception& e) {
             return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, e.what());
         } catch (...) {
             return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, "Internal error");
@@ -50,7 +56,13 @@ auto JsonRpcServer::HandleRequest(const JsonRpcRequest& request) -> JsonRpcRespo
         return JsonRpcResponse::Success(request.id, std::move(result));
     } catch (const std::invalid_argument& e) {
         return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
+    } catch (const nlohmann::json::type_error& e) {
+        return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
+    } catch (const nlohmann::json::out_of_range& e) {
+        return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInvalidParams, e.what());
     } catch (const std::runtime_error& e) {
+        return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, e.what());
+    } catch (const std::exception& e) {
         return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, e.what());
     } catch (...) {
         return JsonRpcResponse::Error(request.id, JsonRpcErrorCode::kInternalError, "Internal error");
@@ -80,7 +92,16 @@ void JsonRpcServer::Run() {
                 } catch (const std::invalid_argument& e) {
                     err_response = JsonRpcResponse::Error(
                         request->id, JsonRpcErrorCode::kInvalidParams, e.what());
+                } catch (const nlohmann::json::type_error& e) {
+                    err_response = JsonRpcResponse::Error(
+                        request->id, JsonRpcErrorCode::kInvalidParams, e.what());
+                } catch (const nlohmann::json::out_of_range& e) {
+                    err_response = JsonRpcResponse::Error(
+                        request->id, JsonRpcErrorCode::kInvalidParams, e.what());
                 } catch (const std::runtime_error& e) {
+                    err_response = JsonRpcResponse::Error(
+                        request->id, JsonRpcErrorCode::kInternalError, e.what());
+                } catch (const std::exception& e) {
                     err_response = JsonRpcResponse::Error(
                         request->id, JsonRpcErrorCode::kInternalError, e.what());
                 } catch (...) {

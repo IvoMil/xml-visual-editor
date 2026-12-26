@@ -41,7 +41,19 @@ auto GridEditServiceImpl::PasteXml(const std::string& doc_id,
     auto* doc = document_service_->GetDocument(doc_id);
     if (!doc || !doc->Root()) return {false, {}, "Document not found"};
 
-    const std::string wrapped = "<__xve_paste_root__>" + xml_text + "</__xve_paste_root__>";
+    // Strip optional leading XML declaration (<?xml ...?>) so copied full documents paste cleanly.
+    std::string_view cleaned = xml_text;
+    while (!cleaned.empty() && std::isspace(static_cast<unsigned char>(cleaned.front()))) {
+        cleaned.remove_prefix(1);
+    }
+    if (cleaned.starts_with("<?xml")) {
+        const auto decl_end = cleaned.find("?>");
+        if (decl_end != std::string_view::npos) {
+            cleaned.remove_prefix(decl_end + 2);
+        }
+    }
+
+    const std::string wrapped = "<__xve_paste_root__>" + std::string(cleaned) + "</__xve_paste_root__>";
     pugi::xml_document frag_doc;
     const pugi::xml_parse_result parsed = frag_doc.load_string(wrapped.c_str());
     if (!parsed) {

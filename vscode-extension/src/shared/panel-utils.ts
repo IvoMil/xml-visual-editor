@@ -20,16 +20,37 @@ function getThemeLog(): vscode.LogOutputChannel {
 let cachedColors: XmlTokenColors | undefined;
 
 function getDefaultColors(): XmlTokenColors {
-  const kind = vscode.window.activeColorTheme.kind;
-  if (kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast) {
+  const kind = vscode.window.activeColorTheme?.kind;
+  if (kind === vscode.ColorThemeKind?.Dark || kind === vscode.ColorThemeKind?.HighContrast) {
     return { tagColor: '#569CD6', attrColor: '#9CDCFE', attrValueColor: '#CE9178' };
   }
   return { tagColor: '#800000', attrColor: '#FF0000', attrValueColor: '#0000FF' };
 }
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+export function sanitizeCssColor(value: string | undefined, fallback: string): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (HEX_COLOR_RE.test(trimmed)) return trimmed;
+  }
+  return fallback;
+}
+
+export function sanitizeCssFontFamily(value: string | undefined): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[<>{};\\\r\n]/g, '').trim();
+}
+
 /** Synchronous getter — reads from cache populated by resolveThemeColors() */
 export function getXmlTokenColors(): XmlTokenColors {
-  return cachedColors ?? getDefaultColors();
+  const defaults = getDefaultColors();
+  const c = cachedColors ?? defaults;
+  return {
+    tagColor: sanitizeCssColor(c.tagColor, defaults.tagColor),
+    attrColor: sanitizeCssColor(c.attrColor, defaults.attrColor),
+    attrValueColor: sanitizeCssColor(c.attrValueColor, defaults.attrValueColor),
+  };
 }
 
 /** Call on activation and on theme change to refresh cached colors */
@@ -276,15 +297,17 @@ function findColorForScope(
 
 export function getPanelFontCss(): string {
   const cfg = vscode.workspace.getConfiguration('xmlVisualEditor');
-  const fontSize = cfg.get<number>('panels.fontSize', 0);
-  const fontFamily = cfg.get<string>('panels.fontFamily', '');
+  const rawSize = cfg.get<number>('panels.fontSize', 0);
+  const rawFamily = cfg.get<string>('panels.fontFamily', '');
 
   let css = '';
-  if (fontSize > 0) {
-    css += `body { font-size: ${fontSize}px; }\n`;
+  if (typeof rawSize === 'number' && Number.isFinite(rawSize) && rawSize > 0) {
+    const clamped = Math.min(48, Math.max(8, Math.round(rawSize)));
+    css += `body { font-size: ${clamped}px; }\n`;
   }
-  if (fontFamily) {
-    css += `body { font-family: ${fontFamily}; }\n`;
+  const safeFamily = sanitizeCssFontFamily(rawFamily);
+  if (safeFamily) {
+    css += `body { font-family: ${safeFamily}; }\n`;
   }
   return css;
 }

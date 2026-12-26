@@ -9,7 +9,7 @@ export interface GridSelectionData {
 }
 
 function buildIndexedPathFromNodeId(nodeId: string): string[] {
-  if (!nodeId) return [];
+  if (typeof nodeId !== 'string' || !nodeId) return [];
   const clean = nodeId.trim().replace(/#group$/, '').replace(/\/#text$/, '');
   const result: string[] = [];
   for (const seg of clean.split('/')) {
@@ -60,7 +60,7 @@ export function buildGridCursorContext(
         cleanPath.push(localCol);
       }
     }
-  } else {
+  } else if (typeof sel.nodeId === 'string') {
     const attrMarker = sel.nodeId.lastIndexOf('/@');
     if (attrMarker > 0) {
       currentAttribute = sel.nodeId.slice(attrMarker + 2);

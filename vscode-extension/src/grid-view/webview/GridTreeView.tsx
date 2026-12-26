@@ -3,8 +3,8 @@ import { GridNode } from '../model/grid-node';
 import { GridSelectionModel } from '../model/grid-selection';
 import { ToggleState } from '../model/toggle-state';
 import { GridValidationDiagnostic } from '../../shared-protocol/grid-protocol';
-import { computeGridCols } from '../view/compute-grid-cols';
-import { groupChildSegments } from '../view/group-table-runs';
+import { computeGridCols } from '../model/compute-grid-cols';
+import { groupChildSegments } from '../model/group-table-runs';
 import { GridTableRegion } from './GridTableRegion';
 import { StyleObj } from './grid-table-shared';
 import {
@@ -106,12 +106,15 @@ function renderDrillBox(
     <div
       key={key}
       class={`g-drill-box${isColSel ? ' column-selected' : ''}`}
+      data-drill-host-id={host.nodeId}
       data-cell-column-id={hostColumnId || undefined}
       data-parent-row-id={parentRowId || undefined}
       style={{
         gridColumn,
         display: 'grid',
-        gridTemplateColumns: useSubTable ? '1fr' : `repeat(${innerCols}, max-content) 1fr`,
+        gridTemplateColumns: useSubTable
+          ? '1fr'
+          : `repeat(${innerCols}, max-content) minmax(max-content, 1fr)`,
         alignContent: 'start',
         columnGap: '1px',
       }}

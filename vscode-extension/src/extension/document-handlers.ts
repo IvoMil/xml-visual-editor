@@ -32,12 +32,15 @@ export async function handleDocumentOpen(
   // Try to auto-load schema
   const schemaLoadResult = (await schemaService?.loadSchemaForDocument(document)) ?? 'no-reference';
 
-  // Update actions panel with schema info
+  const isCurrentActiveDoc = (): boolean => {
+    const activeUri = vscode.window.activeTextEditor?.document.uri.toString();
+    return !activeUri || activeUri === document.uri.toString();
+  };
+
+  // Update actions panel with schema info (only if this document is still active)
   const schemaId = schemaService?.getSchemaIdForDocument(document.uri.toString());
-  if (schemaId) {
-    xmlActionsProvider?.setSchema(schemaId);
-  } else {
-    xmlActionsProvider?.setSchema('');
+  if (isCurrentActiveDoc()) {
+    xmlActionsProvider?.setSchema(schemaId ?? '');
   }
 
   // Sync document content to engine so panels can read current attribute values
@@ -53,18 +56,22 @@ export async function handleDocumentOpen(
   }
 
   // Refresh panels in case schema was just loaded
-  cursorTrackingService?.forceRefresh();
+  if (isCurrentActiveDoc()) {
+    cursorTrackingService?.forceRefresh();
+  }
 
   // Validate
   await validationService?.validateFull(document);
 
   // Update actions panel with validation status
-  const diagnosticCount = vscode.languages.getDiagnostics(document.uri).length;
-  if (schemaLoadResult === 'load-failed' && diagnosticCount === 0) {
-    // Schema reference found but couldn't be loaded — don't show misleading "Valid"
-    xmlActionsProvider?.setValidationStatus(-2);
-  } else {
-    xmlActionsProvider?.setValidationStatus(diagnosticCount);
+  if (isCurrentActiveDoc()) {
+    const diagnosticCount = vscode.languages.getDiagnostics(document.uri).length;
+    if (schemaLoadResult === 'load-failed' && diagnosticCount === 0) {
+      // Schema reference found but couldn't be loaded — don't show misleading "Valid"
+      xmlActionsProvider?.setValidationStatus(-2);
+    } else {
+      xmlActionsProvider?.setValidationStatus(diagnosticCount);
+    }
   }
 }
 

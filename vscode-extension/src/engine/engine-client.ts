@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
+import { StringDecoder } from 'string_decoder';
 import { JsonRpcRequest, JsonRpcResponse } from './types';
 
 const MAX_RESTART_ATTEMPTS = 3;
@@ -21,6 +22,9 @@ export class EngineClient implements vscode.Disposable {
   private restartCount = 0;
   private disposed = false;
   private lineBuffer = '';
+  private stdoutDecoder = new StringDecoder('utf8');
+  private stderrDecoder = new StringDecoder('utf8');
+  private startPromise: Promise<void> | null = null;
 
   private readonly onReadyEmitter = new vscode.EventEmitter<void>();
   private readonly onErrorEmitter = new vscode.EventEmitter<Error>();
@@ -35,20 +39,36 @@ export class EngineClient implements vscode.Disposable {
   }
 
   async start(): Promise<void> {
-    if (this.process) {
+    if (this.disposed) {
+      throw new Error('EngineClient has been disposed');
+    }
+    if (this.process && this.ready) {
       return;
     }
+    if (this.startPromise) {
+      return this.startPromise;
+    }
 
-    const enginePath = this.resolveEnginePath();
-    this.outputChannel.info(`Starting engine: ${enginePath}`);
+    const run = async (): Promise<void> => {
+      const enginePath = this.resolveEnginePath();
+      this.outputChannel.info(`Starting engine: ${enginePath}`);
+      this.lineBuffer = '';
+      this.stdoutDecoder = new StringDecoder('utf8');
+      this.stderrDecoder = new StringDecoder('utf8');
 
-    this.process = spawn(enginePath, [], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
+      this.process = spawn(enginePath, [], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+
+      this.setupProcessHandlers();
+      await this.waitForReady();
+    };
+
+    this.startPromise = run().finally(() => {
+      this.startPromise = null;
     });
-
-    this.setupProcessHandlers();
-    await this.waitForReady();
+    return this.startPromise;
   }
 
   async stop(): Promise<void> {
@@ -129,6 +149,24 @@ export class EngineClient implements vscode.Disposable {
     return this.ready;
   }
 
+  /** Resolves immediately if ready, otherwise waits for `onReady` up to `timeoutMs`. */
+  waitUntilReady(timeoutMs = 30000): Promise<void> {
+    if (this.ready) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        disposable.dispose();
+        reject(new Error('Engine startup timeout'));
+      }, timeoutMs);
+      const disposable = this.onReady(() => {
+        clearTimeout(timer);
+        disposable.dispose();
+        resolve();
+      });
+    });
+  }
+
   dispose(): void {
     void this.stop();
     this.onReadyEmitter.dispose();
@@ -173,14 +211,14 @@ export class EngineClient implements vscode.Disposable {
       return;
     }
 
-    // Handle stdout: line-delimited JSON-RPC responses
+    // Handle stdout: line-delimited JSON-RPC responses (UTF-8 chunk safe)
     this.process.stdout?.on('data', (chunk: Buffer) => {
-      this.handleStdoutData(chunk.toString('utf-8'));
+      this.handleStdoutData(this.stdoutDecoder.write(chunk));
     });
 
     // Handle stderr: log output and detect ready signal
     this.process.stderr?.on('data', (chunk: Buffer) => {
-      const text = chunk.toString('utf-8');
+      const text = this.stderrDecoder.write(chunk);
       this.outputChannel.trace(text.trimEnd());
     });
 
@@ -193,6 +231,9 @@ export class EngineClient implements vscode.Disposable {
       this.outputChannel.info(`Engine exited with code ${String(code)}`);
       this.ready = false;
       this.process = null;
+      this.lineBuffer = '';
+      this.stdoutDecoder = new StringDecoder('utf8');
+      this.stderrDecoder = new StringDecoder('utf8');
       this.rejectAllPending(`Engine exited with code ${String(code)}`);
       this.onExitEmitter.fire(code);
 
@@ -249,21 +290,35 @@ export class EngineClient implements vscode.Disposable {
 
   private waitForReady(): Promise<void> {
     return new Promise<void>((resolve, reject) => {
+      const proc = this.process;
+      const cleanup = (): void => {
+        clearTimeout(timeout);
+        proc?.stderr?.removeListener('data', onStderr);
+        proc?.removeListener('exit', onEarlyExit);
+      };
+
       const timeout = setTimeout(() => {
+        cleanup();
         reject(new Error('Engine failed to become ready within 10 seconds'));
       }, 10000);
+
+      const onEarlyExit = (code: number | null): void => {
+        cleanup();
+        reject(new Error(`Engine exited before becoming ready (code ${String(code)})`));
+      };
 
       const onStderr = (chunk: Buffer): void => {
         const text = chunk.toString('utf-8');
         if (text.includes(READY_SIGNAL)) {
-          clearTimeout(timeout);
-          this.process?.stderr?.removeListener('data', onStderr);
+          cleanup();
           this.ready = true;
           this.restartCount = 0;
           this.onReadyEmitter.fire();
           resolve();
         }
       };
+
+      proc?.once('exit', onEarlyExit);
 
       this.process?.stderr?.on('data', onStderr);
 

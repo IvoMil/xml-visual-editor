@@ -33,7 +33,8 @@ auto FileServiceImpl::WriteFile(const std::filesystem::path& path, std::string_v
 }
 
 bool FileServiceImpl::FileExists(const std::filesystem::path& path) const {
-    return std::filesystem::exists(path);
+    std::error_code ec;
+    return std::filesystem::exists(path, ec) && !ec;
 }
 
 }  // namespace xve

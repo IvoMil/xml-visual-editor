@@ -15,6 +15,7 @@ import { GridSessionRegistry } from './grid-session';
 import { GridViewEditController } from './grid-view-edit-controller';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { recordReadOnlyXsdGridSelection } from '../extension/xsd-helper-sync';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
 
 export { snapshotExpansionState, applyExpansionState } from './model/expansion-state';
 
@@ -54,10 +55,19 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   public static readonly LIVE_EDIT_DEBOUNCE_MS = 150;
 
   private readonly sessions = new GridSessionRegistry();
-  private readonly panelsByUri = new Map<string, ActivePanelEntry>();
+  private readonly panelsByUri = new Map<string, Set<ActivePanelEntry>>();
   private readonly pendingFocusByUri = new Map<string, string>();
+  private readonly requestGenByUri = new Map<string, number>();
   private readonly editController: GridViewEditController;
   private lastActiveUri: string | undefined;
+
+  private getPrimaryEntry(uriKey: string): ActivePanelEntry | undefined {
+    const set = this.panelsByUri.get(uriKey);
+    if (!set || set.size === 0) return undefined;
+    for (const e of set) if (e.panel.active) return e;
+    for (const e of set) if (e.panel.visible) return e;
+    return set.values().next().value;
+  }
 
   private readonly _onDidChangeGridSelection = new vscode.EventEmitter<GridSelectionContext>();
   readonly onDidChangeGridSelection: vscode.Event<GridSelectionContext> =
@@ -80,7 +90,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   /** Queue an XML nodeId to auto-expand & focus as soon as Grid View finishes loading `uriKey`. */
   setPendingFocusNode(uriKey: string, nodeId: string): void {
     if (!nodeId) return;
-    const existing = this.panelsByUri.get(uriKey);
+    const existing = this.getPrimaryEntry(uriKey);
     if (existing && this.sessions.get(uriKey)?.isWebviewReady) {
       const msg: HostToGridMessage = { type: 'selectNode', nodeId };
       void existing.panel.webview.postMessage(msg);
@@ -103,7 +113,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       return activeInput.viewType === GridViewPanel.viewType;
     }
     if (!this.lastActiveUri) return false;
-    const entry = this.panelsByUri.get(this.lastActiveUri);
+    const entry = this.getPrimaryEntry(this.lastActiveUri);
     return Boolean(entry && !entry.readOnly && entry.panel.visible && !vscode.window.activeTextEditor);
   }
 
@@ -115,7 +125,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       uriKey = activeInput.uri.toString();
     }
     if (!uriKey) return undefined;
-    const entry = this.panelsByUri.get(uriKey);
+    const entry = this.getPrimaryEntry(uriKey);
     if (!entry || entry.readOnly || !entry.panel.visible) return undefined;
     const sel = this.getLastSelection(uriKey);
     const fc = sel.focusedCell;
@@ -177,18 +187,20 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         activeInput.viewType === 'xmlVisualEditor.xsdGridView');
     const uriKey = isAnyGrid ? activeInput.uri.toString() : this.lastActiveUri;
     if (!uriKey) return;
-    const entry = this.panelsByUri.get(uriKey);
+    const entry = this.getPrimaryEntry(uriKey);
     if (!entry || (entry.readOnly && action !== 'copyValues')) return;
     const payload: HostToGridMessage = { type: 'triggerAction', action };
     void entry.panel.webview.postMessage(payload);
   }
 
-  /** Forward VS Code validation diagnostics for a document into its open Grid View tab. */
+  /** Forward VS Code validation diagnostics for a document into all open Grid View panes for it. */
   pushDiagnosticsForDocument(uri: vscode.Uri): void {
-    const entry = this.panelsByUri.get(uri.toString());
-    if (!entry) return;
+    const entries = this.panelsByUri.get(uri.toString());
+    if (!entries || entries.size === 0) return;
+    const first = entries.values().next().value;
+    if (!first) return;
     const raw = vscode.languages.getDiagnostics(uri);
-    const doc = entry.document;
+    const doc = first.document;
     const diagnostics: GridValidationDiagnostic[] = raw.map((d) => {
       const safeLine = Math.min(Math.max(0, d.range.start.line), Math.max(0, doc.lineCount - 1));
       const lineRange = doc.lineAt(safeLine).range;
@@ -202,7 +214,9 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       };
     });
     const payload: HostToGridMessage = { type: 'validationDiagnostics', diagnostics };
-    void entry.panel.webview.postMessage(payload);
+    for (const entry of entries) {
+      void entry.panel.webview.postMessage(payload);
+    }
   }
 
   resolveCustomTextEditor(
@@ -229,23 +243,19 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     readOnly: boolean,
   ): void {
     const uriKey = document.uri.toString();
-    const session = this.sessions.createOrReplace(uriKey);
-    this.panelsByUri.set(uriKey, { panel: webviewPanel, document, readOnly });
+    const session = this.sessions.get(uriKey) ?? this.sessions.createOrReplace(uriKey);
+    const entry: ActivePanelEntry = { panel: webviewPanel, document, readOnly };
+    const uriSet = this.panelsByUri.get(uriKey) ?? new Set<ActivePanelEntry>();
+    uriSet.add(entry);
+    this.panelsByUri.set(uriKey, uriSet);
     this.lastActiveUri = uriKey;
     if (readOnly && !this.pendingFocusByUri.has(uriKey)) {
       const trackedNodeId = this.activeElementTracker?.getGridNodeId(uriKey);
       if (trackedNodeId) this.pendingFocusByUri.set(uriKey, trackedNodeId);
     }
 
-    const webviewRoot = vscode.Uri.joinPath(
-      this.extensionContext.extensionUri,
-      'dist',
-      'webviews',
-    );
-    webviewPanel.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [webviewRoot],
-    };
+    const webviewRoot = vscode.Uri.joinPath(this.extensionContext.extensionUri, 'dist', 'webviews');
+    webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [webviewRoot] };
     webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
 
     const changeDocSub = vscode.workspace.onDidChangeTextDocument((e) => {
@@ -279,10 +289,14 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       changeDocSub.dispose();
       msgSub.dispose();
       viewStateSub.dispose();
-      this.sessions.dispose(uriKey);
-      this.panelsByUri.delete(uriKey);
-      if (this.lastActiveUri === uriKey) {
-        this.lastActiveUri = undefined;
+      const set = this.panelsByUri.get(uriKey);
+      set?.delete(entry);
+      if (!set || set.size === 0) {
+        this.panelsByUri.delete(uriKey);
+        this.sessions.dispose(uriKey);
+        if (this.lastActiveUri === uriKey) {
+          this.lastActiveUri = undefined;
+        }
       }
     });
   }
@@ -343,38 +357,26 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
           void vscode.window.setStatusBarMessage(`Grid View: ${label}`, 2000);
         });
         break;
-      case 'openInSchemaViewer': {
+      case 'openInSchemaViewer':
         this.activeElementTracker?.setPath(uriKey, msg.elementPath);
+        void vscode.commands.executeCommand('xmlVisualEditor.openSchemaViewer', document.uri, msg.elementPath);
+        break;
+      case 'openXsdView':
         void vscode.commands.executeCommand(
-          'xmlVisualEditor.openSchemaViewer',
+          msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView',
           document.uri,
-          msg.elementPath,
         );
         break;
-      }
-      case 'openXsdView': {
-        const cmd =
-          msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView';
-        void vscode.commands.executeCommand(cmd, document.uri);
-        break;
-      }
       case 'generateSampleXml':
         void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri);
         break;
-      case 'switchToTextView': {
+      case 'switchToTextView':
         this.activeElementTracker?.setPath(uriKey, msg.elementPath);
-        void vscode.commands.executeCommand(
-          'xmlVisualEditor.openTextView',
-          document.uri,
-          msg.nodeId,
-          msg.elementPath,
-        );
+        void vscode.commands.executeCommand('xmlVisualEditor.openTextView', document.uri, msg.nodeId, msg.elementPath);
         break;
-      }
-      case 'nodeSelected': {
+      case 'nodeSelected':
         this.lastActiveUri = uriKey;
         break;
-      }
       case 'toggleStateChanged': {
         getGridViewOutputChannel().appendLine(
           `[grid-view] toggleStateChanged uri=${uriKey} parent=${msg.parentNodeId} ` +
@@ -410,13 +412,16 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     documentId: string,
     documentContent: string,
   ): Promise<void> {
+    const reqGen = (this.requestGenByUri.get(documentId) ?? 0) + 1;
+    this.requestGenByUri.set(documentId, reqGen);
     if (!this.engineClient.isReady()) {
       try {
-        await this.waitForEngineReady();
+        await this.engineClient.waitUntilReady();
       } catch {
         return;
       }
     }
+    if (this.requestGenByUri.get(documentId) !== reqGen) return;
 
     try {
       await this.engineClient.sendRequest('document.update', {
@@ -433,10 +438,11 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         documentId,
       })) as GridTreeNodeData | null;
       const elapsed = Date.now() - t0;
-      if (!treeData) return;
+      if (!treeData || this.requestGenByUri.get(documentId) !== reqGen) return;
+      if (!this.panelsByUri.has(documentId)) return;
 
       const revision = this.sessions.nextRevision(documentId);
-      const isReadOnly = this.panelsByUri.get(documentId)?.readOnly ?? false;
+      const isReadOnly = this.getPrimaryEntry(documentId)?.readOnly ?? false;
       const payload: HostToGridMessage = {
         type: 'setTreeData',
         tree: treeData,
@@ -459,41 +465,20 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private waitForEngineReady(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      if (this.engineClient.isReady()) { resolve(); return; }
-      const timer = setTimeout(() => { disposable.dispose(); reject(new Error('Engine startup timeout')); }, 30000);
-      const disposable = this.engineClient.onReady(() => { clearTimeout(timer); disposable.dispose(); resolve(); });
-    });
-  }
-
   private async updateWebview(webview: vscode.Webview, document: vscode.TextDocument): Promise<void> {
     await this.requestGridData(webview, document.uri.toString(), document.getText());
     this.pushDiagnosticsForDocument(document.uri);
   }
 
   private getHtmlForWebview(webview: vscode.Webview): string {
-    const base = vscode.Uri.joinPath(this.extensionContext.extensionUri, 'dist', 'webviews');
-    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'grid-view.js'));
-    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(base, 'grid-view.css'));
-
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src ${webview.cspSource};">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${styleUri.toString()}">
-</head>
-<body>
-  <div id="grid-root-mount">
-    <div id="grid-container">
-      <div class="loading">Grid View loading...</div>
-    </div>
-  </div>
-  <script src="${scriptUri.toString()}"></script>
-</body>
-</html>`;
+    return buildBundledWebviewHtml({
+      extensionUri: this.extensionContext.extensionUri,
+      webview,
+      scriptFile: 'grid-view.js',
+      styleFile: 'grid-view.css',
+      rootId: 'grid-root-mount',
+      allowInlineStyles: true,
+      initialBodyHtml: '<div id="grid-container"><div class="loading">Grid View loading...</div></div>',
+    });
   }
 }

@@ -4,7 +4,7 @@ import {
   formatCardinality,
   wrapDocumentation,
 } from '../../schema-viewer/model/schema-layout';
-import { createModifierDisplayRoot } from '../../schema-viewer/mock/modifier-display-fixture';
+import { createModifierDisplayRoot } from '../fixtures/schema-viewer/modifier-display-fixture';
 
 describe('SchemaLayoutEngine — deterministic SVG geometry', () => {
   it('formats cardinality omitting 1..1 and 0..1 (XMLSpy convention) and rendering infinity for unbounded', () => {

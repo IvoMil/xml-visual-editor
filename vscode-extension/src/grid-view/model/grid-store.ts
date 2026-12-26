@@ -28,7 +28,7 @@ import {
   runBatchExpandOrCollapse,
 } from './grid-store-edits';
 import { focusNodeByIdInStore } from './grid-focus-node';
-import { RowDepthEntry } from '../scripts/batch-expand-helpers';
+import { RowDepthEntry } from './batch-expand-helpers';
 
 export interface ClickModifiers {
   ctrl?: boolean;
@@ -52,6 +52,7 @@ export class GridWebviewStore {
 
   private version = 0;
   private scrollToFocusNonce = 0;
+  private lastExpandedNodeId: string | null = null;
   private documentUri = '';
   private readOnly = false;
   private focusedCell: GridFocusedCell | null = null;
@@ -68,6 +69,7 @@ export class GridWebviewStore {
 
   getVersion(): number { return this.version; }
   getScrollToFocusNonce(): number { return this.scrollToFocusNonce; }
+  getLastExpandedNodeId(): string | null { return this.lastExpandedNodeId; }
   getDocumentUri(): string { return this.documentUri; }
   isReadOnly(): boolean { return this.readOnly; }
   getFocusedCell(): GridFocusedCell | null { return this.focusedCell; }
@@ -327,7 +329,10 @@ export class GridWebviewStore {
   toggleExpand(rawNodeId: string): boolean {
     const node = this.model.findNode(rawNodeId.replace(/#group$/, ''));
     if (!node) return false;
-    node.toggleExpanded(); this.reconcileSelection(); this.notify(); return true;
+    node.toggleExpanded();
+    this.lastExpandedNodeId = node.isExpanded ? node.nodeId : null;
+    if (node.isExpanded) this.scrollToFocusNonce += 1;
+    this.reconcileSelection(); this.notify(); return true;
   }
   /** Toggle table-mode or orientation flip for a section immediately. */
   setToggleState(parentNodeId: string, kind: 'tableMode' | 'flip', value: boolean): void {

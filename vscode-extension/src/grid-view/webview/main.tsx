@@ -3,7 +3,11 @@ import {
   GridToHostMessage,
   HostToGridMessage,
 } from '../../shared-protocol/grid-protocol';
-import { WebviewTransport } from '../../shared-protocol/webview-transport';
+import {
+  createVsCodeTransport,
+  VsCodeWebviewApi,
+  WebviewTransport,
+} from '../../shared-protocol/webview-transport';
 import { GridWebviewStore } from '../model/grid-store';
 import { GridApp } from './GridApp';
 
@@ -65,11 +69,7 @@ export function mountGridView(
 // Expose standalone mount hook on `window` for Playwright harnesses.
 declare global {
   interface Window {
-    acquireVsCodeApi?: () => {
-      postMessage(msg: unknown): void;
-      getState(): unknown;
-      setState(state: unknown): void;
-    };
+    acquireVsCodeApi?: () => VsCodeWebviewApi;
     __xveMountGridView?: typeof mountGridView;
   }
 }
@@ -78,21 +78,9 @@ window.__xveMountGridView = mountGridView;
 
 // Auto-mount when running inside a real VS Code webview.
 if (typeof window.acquireVsCodeApi === 'function') {
-  const vscode = window.acquireVsCodeApi();
   const rootEl = document.getElementById('grid-root-mount') ?? document.body;
-  const transport: WebviewTransport<GridToHostMessage, HostToGridMessage> = {
-    postMessage(msg): void {
-      vscode.postMessage(msg);
-    },
-    onMessage(handler): () => void {
-      const listener = (event: MessageEvent<HostToGridMessage>): void => {
-        if (event.data && typeof event.data === 'object' && 'type' in event.data) {
-          handler(event.data);
-        }
-      };
-      window.addEventListener('message', listener);
-      return () => window.removeEventListener('message', listener);
-    },
-  };
-  mountGridView(rootEl, transport);
+  mountGridView(
+    rootEl,
+    createVsCodeTransport<GridToHostMessage, HostToGridMessage>(window.acquireVsCodeApi()),
+  );
 }

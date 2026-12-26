@@ -1,6 +1,6 @@
 import { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { computeGridCols } from '../view/compute-grid-cols';
+import { computeGridCols } from '../model/compute-grid-cols';
 import { GridWebviewStore } from '../model/grid-store';
 import {
   collectOrderedColumnIds,
@@ -53,11 +53,54 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       .querySelectorAll('.cell-focused, .cell-in-range')
       .forEach((el) => el.classList.remove('cell-focused', 'cell-in-range'));
 
-    const maybeScroll = (el: HTMLElement): void => {
-      const nonce = store.getScrollToFocusNonce();
-      if (nonce !== lastScrollNonceRef.current) {
-        lastScrollNonceRef.current = nonce;
+    const scrollElementIntoView = (el: HTMLElement): void => {
+      const cRect = container.getBoundingClientRect();
+      const tRect = el.getBoundingClientRect();
+      if (tRect.width > 0 && tRect.height > 0 && cRect.width > 0 && cRect.height > 0) {
+        if (tRect.right > cRect.right - 12) {
+          const maxShift = Math.max(0, tRect.left - cRect.left - 12);
+          container.scrollLeft += Math.min(tRect.right - cRect.right + 20, maxShift);
+        } else if (tRect.left < cRect.left + 8) {
+          container.scrollLeft -= cRect.left - tRect.left + 12;
+        }
+        if (tRect.bottom > cRect.bottom - 12) {
+          const maxShiftY = Math.max(0, tRect.top - cRect.top - 44);
+          container.scrollTop += Math.min(tRect.bottom - cRect.bottom + 20, maxShiftY);
+        } else if (tRect.top < cRect.top + 36) {
+          container.scrollTop -= cRect.top + 40 - tRect.top;
+        }
+      } else {
         el.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+      }
+    };
+
+    const nonce = store.getScrollToFocusNonce();
+    let scrolledByExpand = false;
+    if (nonce !== lastScrollNonceRef.current) {
+      const expId = store.getLastExpandedNodeId();
+      if (expId) {
+        const escExp = expId.replace(/"/g, '\\"');
+        const drillEl = container.querySelector<HTMLElement>(
+          `.g-drill-box[data-drill-host-id="${escExp}"]`,
+        );
+        const rowEl = container.querySelector<HTMLElement>(`.g-row[data-node-id="${escExp}"]`);
+        const enclosingDrill = rowEl?.closest<HTMLElement>('.g-drill-box') ?? null;
+        const targetEl =
+          drillEl ??
+          enclosingDrill ??
+          rowEl?.querySelector<HTMLElement>(':scope > .c-name, :scope > .c-value');
+        if (targetEl) {
+          lastScrollNonceRef.current = nonce;
+          scrolledByExpand = true;
+          scrollElementIntoView(targetEl);
+        }
+      }
+    }
+
+    const maybeScroll = (el: HTMLElement): void => {
+      if (!scrolledByExpand && nonce !== lastScrollNonceRef.current) {
+        lastScrollNonceRef.current = nonce;
+        scrollElementIntoView(el);
       }
     };
 
@@ -319,7 +362,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       <div
         class="grid-root"
         role="tree"
-        style={{ gridTemplateColumns: `repeat(${totalCols}, max-content) 1fr` }}
+        style={{ gridTemplateColumns: `repeat(${totalCols}, max-content) minmax(max-content, 1fr)` }}
       >
         {root.preRootComments.map((c, idx) => renderCommentRow(c, 0, store.selection, `pre-${c.nodeId}-${idx}`))}
         {renderTreeNode(root, 0, ctx)}

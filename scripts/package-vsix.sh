@@ -43,11 +43,11 @@ echo "=== Target platform: $PLATFORM ==="
 # --- Build C++ engine (Release) ---
 echo ""
 echo "=== Building C++ engine (Release) ==="
-BUILD_DIR="$REPO_ROOT/build/release"
+BUILD_DIR="$REPO_ROOT/build/release-unix"
 
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
-    echo "Configuring CMake (Release)..."
-    cmake --preset release
+    echo "Configuring CMake (Release Unix)..."
+    cmake --preset release-unix
 fi
 
 cmake --build "$BUILD_DIR" --config Release

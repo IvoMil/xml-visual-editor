@@ -1,0 +1,222 @@
+/* Interactive XSD Schema Viewer — SVG Diagram Visual Grammar */
+
+.sv-enclosure-rect {
+  fill: var(--sv-enclosure-bg);
+  stroke: var(--sv-enclosure-border);
+  stroke-width: 1;
+}
+
+.sv-enclosure-label {
+  fill: var(--sv-enclosure-label);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sv-connector {
+  stroke: var(--sv-connector);
+  stroke-width: 1;
+  fill: none;
+}
+
+.sv-shadow {
+  fill: var(--sv-box-shadow);
+  stroke: none;
+}
+
+.sv-elem-rect,
+.sv-elem-back-card {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 1;
+}
+
+.sv-element {
+  cursor: pointer;
+}
+
+.sv-element:hover .sv-elem-rect {
+  stroke: var(--sv-ui-accent);
+  stroke-width: 1.3;
+}
+
+.sv-element.selected .sv-elem-rect {
+  fill: var(--sv-box-selected-fill);
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.5;
+}
+
+.sv-element.selected .sv-elem-name {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-element.match .sv-elem-rect {
+  fill: var(--sv-box-match-fill);
+  stroke: var(--sv-box-match-border);
+  stroke-width: 1.5;
+}
+
+.sv-simple-glyph line {
+  stroke: var(--sv-text-prefix);
+  stroke-width: 0.9;
+}
+
+.sv-attr-notch {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 0.9;
+}
+
+.sv-elem-text {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11.5px;
+}
+
+.sv-elem-prefix {
+  fill: var(--sv-text-prefix);
+  font-weight: 400;
+}
+
+.sv-elem-name {
+  fill: var(--sv-text-primary);
+  font-weight: 700;
+}
+
+.sv-recursive-badge {
+  fill: var(--sv-ui-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sv-cardinality {
+  fill: var(--sv-text-card);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 10px;
+}
+
+.sv-doc-line {
+  fill: var(--sv-text-doc);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 9.8px;
+}
+
+.sv-compositor {
+  cursor: pointer;
+}
+
+.sv-comp-body,
+.sv-comp-back {
+  fill: var(--sv-comp-fill);
+  stroke: var(--sv-comp-border);
+  stroke-width: 1;
+}
+
+.sv-compositor.selected .sv-comp-body {
+  fill: var(--sv-box-selected-fill);
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.6;
+}
+
+.sv-compositor.selected .sv-comp-symbol line {
+  stroke: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-compositor.selected .sv-comp-symbol circle {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-comp-symbol line {
+  stroke: var(--sv-text-primary);
+  stroke-width: 1.1;
+}
+
+.sv-comp-symbol circle {
+  fill: var(--sv-text-primary);
+}
+
+.sv-comp-group-label {
+  fill: var(--sv-text-primary);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.sv-compositor.selected .sv-comp-group-label {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-toggle-btn {
+  cursor: pointer;
+}
+
+.sv-toggle-box {
+  fill: var(--sv-toggle-fill);
+  stroke: var(--sv-toggle-border);
+  stroke-width: 0.9;
+}
+
+.sv-toggle-glyph {
+  stroke: var(--sv-text-primary);
+  stroke-width: 1.1;
+}
+
+/* Attributes Drawer inside SVG */
+.sv-attr-box {
+  cursor: pointer;
+}
+
+.sv-attr-rect {
+  fill: var(--sv-box-fill);
+  stroke: var(--sv-box-border);
+  stroke-width: 0.9;
+}
+
+.sv-attr-box.selected .sv-attr-rect {
+  stroke: var(--sv-box-selected-border);
+  stroke-width: 1.8;
+}
+
+.sv-attr-box.selected .sv-attr-header-bg {
+  fill: var(--sv-box-selected-fill);
+}
+
+.sv-attr-box.selected .sv-attr-header-text {
+  fill: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-attr-header-bg {
+  fill: var(--sv-attr-header-bg);
+}
+
+.sv-attr-header-text {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.sv-attr-dot.req {
+  fill: var(--sv-attr-req);
+  font-size: 9px;
+}
+
+.sv-attr-dot.opt {
+  fill: var(--sv-attr-opt);
+  font-size: 9px;
+}
+
+.sv-attr-name {
+  fill: var(--sv-text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sv-attr-type {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+}
+
+.sv-attr-more {
+  fill: var(--sv-text-prefix);
+  font-size: 9.5px;
+  font-style: italic;
+}

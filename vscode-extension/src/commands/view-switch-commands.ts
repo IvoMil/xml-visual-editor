@@ -79,6 +79,22 @@ async function openInPlaceOrNew(uri: vscode.Uri, viewType: string): Promise<void
   }
 }
 
+function isUriLike(value: unknown): value is vscode.Uri {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<vscode.Uri>;
+  return typeof candidate.scheme === 'string' && typeof candidate.fsPath === 'string';
+}
+
+function resolveCommandUri(argUri: unknown): vscode.Uri | undefined {
+  return isUriLike(argUri) ? argUri : getActiveTabUri();
+}
+
+function asStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const strings = value.filter((item): item is string => typeof item === 'string');
+  return strings.length > 0 && strings.length === value.length ? strings : undefined;
+}
+
 export function registerViewSwitchCommands(
   context: vscode.ExtensionContext,
   deps: ViewSwitchDeps,
@@ -92,8 +108,8 @@ export function registerViewSwitchCommands(
   } = deps;
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('xmlVisualEditor.toggleGridView', async (argUri?: vscode.Uri) => {
-      const uri = argUri ?? getActiveTabUri();
+    vscode.commands.registerCommand('xmlVisualEditor.toggleGridView', async (argUri?: unknown) => {
+      const uri = resolveCommandUri(argUri);
       if (!uri) return;
       const uriStr = uri.toString();
       const activeEd = vscode.window.activeTextEditor;
@@ -134,8 +150,8 @@ export function registerViewSwitchCommands(
 
     vscode.commands.registerCommand(
       'xmlVisualEditor.openSchemaViewer',
-      async (argUri?: vscode.Uri, explicitPath?: string[]) => {
-        const uri = argUri ?? getActiveTabUri();
+      async (argUri?: unknown, explicitPath?: unknown) => {
+        const uri = resolveCommandUri(argUri);
         if (!uri) return;
         const uriStr = uri.toString();
         const isXsd = uri.fsPath.toLowerCase().endsWith('.xsd');
@@ -148,9 +164,10 @@ export function registerViewSwitchCommands(
 
         // Case B: Invoked from an `.xml` Text Editor or Grid View -> open the referenced `.xsd`
         // as its own `*.xsd` tab focused at the selected XML element!
+        const safePath = asStringArray(explicitPath);
         let elementPath: string[] = [];
-        if (explicitPath && explicitPath.length > 0) {
-          elementPath = explicitPath.slice();
+        if (safePath && safePath.length > 0) {
+          elementPath = safePath.slice();
         } else if (
           vscode.window.activeTextEditor &&
           vscode.window.activeTextEditor.document.uri.toString() === uriStr
@@ -205,8 +222,8 @@ export function registerViewSwitchCommands(
 
     vscode.commands.registerCommand(
       'xmlVisualEditor.openXsdDiagramView',
-      async (argUri?: vscode.Uri) => {
-        const uri = argUri ?? getActiveTabUri();
+      async (argUri?: unknown) => {
+        const uri = resolveCommandUri(argUri);
         if (!uri) return;
         const uriStr = uri.toString();
         const activeEd = vscode.window.activeTextEditor;
@@ -234,8 +251,8 @@ export function registerViewSwitchCommands(
 
     vscode.commands.registerCommand(
       'xmlVisualEditor.openXsdListView',
-      async (argUri?: vscode.Uri) => {
-        const uri = argUri ?? getActiveTabUri();
+      async (argUri?: unknown) => {
+        const uri = resolveCommandUri(argUri);
         if (!uri) return;
         const uriStr = uri.toString();
         const activeEd = vscode.window.activeTextEditor;
@@ -256,8 +273,8 @@ export function registerViewSwitchCommands(
 
     vscode.commands.registerCommand(
       'xmlVisualEditor.openXsdGridView',
-      async (argUri?: vscode.Uri) => {
-        const uri = argUri ?? getActiveTabUri();
+      async (argUri?: unknown) => {
+        const uri = resolveCommandUri(argUri);
         if (!uri) return;
         const uriStr = uri.toString();
         const activeEd = vscode.window.activeTextEditor;
@@ -288,8 +305,8 @@ export function registerViewSwitchCommands(
 
     vscode.commands.registerCommand(
       'xmlVisualEditor.openTextView',
-      async (argUri?: vscode.Uri, explicitNodeId?: string, explicitPath?: string[]) => {
-        const uri = argUri ?? getActiveTabUri();
+      async (argUri?: unknown, explicitNodeId?: unknown, explicitPath?: unknown) => {
+        const uri = resolveCommandUri(argUri);
         if (!uri) return;
         const uriStr = uri.toString();
         // If switching from an active Schema Viewer tab, replace in-place at the selected element's line
@@ -301,7 +318,8 @@ export function registerViewSwitchCommands(
         const column = prevTab?.group.viewColumn ?? vscode.ViewColumn.Active;
         const gridSel = gridViewProvider.getLastSelection(uriStr);
         const fc = gridSel.focusedCell;
-        let targetNodeId = explicitNodeId || '';
+        // VS Code passes `{ groupId, ... }` as the 2nd arg for editor/title commands — accept only strings.
+        let targetNodeId = typeof explicitNodeId === 'string' ? explicitNodeId : '';
         if (!targetNodeId && fc) {
           if (fc.rowNodeId && fc.columnId && fc.columnId.includes('#col/')) {
             const suf = fc.columnId.slice(fc.columnId.indexOf('#col/') + 5);
@@ -317,9 +335,10 @@ export function registerViewSwitchCommands(
         if (!targetNodeId) {
           targetNodeId = gridSel.activeCursor ?? gridSel.nodeIds[0] ?? '';
         }
+        const safeExplicitPath = asStringArray(explicitPath);
         const targetPath =
-          explicitPath && explicitPath.length > 0
-            ? explicitPath
+          safeExplicitPath && safeExplicitPath.length > 0
+            ? safeExplicitPath
             : fc?.elementPath && fc.elementPath.length > 0
               ? fc.elementPath
               : activeElementTracker.getPath(uriStr) ?? [];

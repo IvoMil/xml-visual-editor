@@ -1,6 +1,7 @@
 import {
   SchemaCompositorNode,
   SchemaElementNode,
+  SchemaListEntry,
 } from '../../shared-protocol/schema-viewer-protocol';
 
 export interface SchemaSearchHit {
@@ -165,4 +166,40 @@ function collectCompositorHits(
       collectCompositorHits(ch.compositor, [...ancestors, ch.compositor.id], queryLower, out);
     }
   }
+}
+
+export function resolveElementForNavId(
+  nav: NavIndex,
+  navId: string | null,
+): SchemaElementNode | null {
+  if (!navId) return null;
+  const direct = nav.byId.get(navId);
+  if (direct) return direct;
+  const attrOwner = nav.attrOwnerById.get(navId);
+  if (attrOwner) return nav.byId.get(attrOwner) ?? null;
+  let cur: string | undefined = nav.navParentById.get(navId);
+  while (cur) {
+    const el = nav.byId.get(cur);
+    if (el) return el;
+    cur = nav.navParentById.get(cur);
+  }
+  return null;
+}
+
+export function resolveInitialListEntryId(
+  entries: SchemaListEntry[],
+  focusNode: SchemaElementNode | null,
+  rootNodeName: string,
+  previousId: string | null,
+): string | null {
+  const matched = entries.find(
+    (e) =>
+      (focusNode?.typeName && e.name === focusNode.typeName) ||
+      (focusNode && e.name === focusNode.name) ||
+      e.name === rootNodeName,
+  );
+  if (matched) return matched.id;
+  if (previousId && entries.some((e) => e.id === previousId)) return previousId;
+  const firstSym = entries.find((e) => e.kind === 'element') ?? entries[0] ?? null;
+  return firstSym?.id ?? null;
 }

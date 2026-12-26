@@ -2,7 +2,7 @@ import { JSX } from 'preact';
 import { GridNode } from '../model/grid-node';
 import { GridSelectionModel } from '../model/grid-selection';
 import { attrColumnId, elemColumnId } from '../model/grid-selection-entry';
-import { HybridColumn, resolveCell } from '../view/emit-hybrid-helpers';
+import { HybridColumn, resolveCell } from '../model/hybrid-columns';
 import {
   FlipIcon,
   IndentCells,

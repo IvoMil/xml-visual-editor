@@ -22,6 +22,7 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an i
 ### Schema-Aware Features
 
 - **Real-Time XSD Validation** — Validates on open, on save, and optionally as you type (500ms debounce); inline markers, gutter icons, Grid View cell badges, and Problems panel integration
+- **Interactive Helper Panels** — All four sidebar panels (**XML Actions**, **Elements**, **Attributes**, **Info**) run as lightweight bundled Preact webviews with strict nonce CSP and live multi-pane sync across Text View, Grid View, and XSD views
 - **Interactive Elements Panel** — Content model tree with compositor badges (sequence/choice/all), cardinality display, instance state styling, insert buttons + **double-click to insert**, 250 ms hover annotation tooltips when Docs are hidden, and focus algorithm (works in both Text View and Grid View)
 - **Interactive Attributes Panel** — Editable form with enum dropdowns, fixed-value locks, required/optional indicators, add/remove buttons, and 250 ms hover documentation pop-ups when Docs are hidden
 - **Interactive Info Panel** — Collapsible sections with type info, documentation, compositor context, instance state, and enumeration values

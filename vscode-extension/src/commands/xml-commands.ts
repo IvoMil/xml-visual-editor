@@ -54,7 +54,10 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
   // Document formatting provider (Shift+Alt+F)
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider(
-      { language: 'xml', scheme: 'file' },
+      [
+        { language: 'xml', scheme: 'file' },
+        { language: 'xml', scheme: 'untitled' },
+      ],
       {
         async provideDocumentFormattingEdits(
           document: vscode.TextDocument,

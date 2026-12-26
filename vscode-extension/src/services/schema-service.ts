@@ -8,9 +8,21 @@ import { EngineClient } from '../engine/engine-client';
 
 const SCHEMA_LOCATION_PATTERN = /xsi:noNamespaceSchemaLocation\s*=\s*["']([^"']+)["']/;
 const SCHEMA_LOCATION_NS_PATTERN = /xsi:schemaLocation\s*=\s*["']([^"']+)["']/;
-const SCHEMA_IMPORT_PATTERN = /<(?:xs|xsd)?:?(?:include|import)[^>]*schemaLocation="([^"]+)"/g;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 const DOWNLOAD_TIMEOUT_MS = 30_000;
+const MAX_REDIRECTS = 5;
+
+/** Extract all `schemaLocation` targets from `<xs:include>` and `<xs:import>` elements (pure, re-entrancy safe). */
+export function extractSchemaImportLocations(content: string): string[] {
+  const results: string[] = [];
+  const pattern = /<(?:xs|xsd)?:?(?:include|import)[^>]*\bschemaLocation\s*=\s*["']([^"']+)["']/g;
+  for (const match of content.matchAll(pattern)) {
+    if (match[1]) {
+      results.push(match[1]);
+    }
+  }
+  return results;
+}
 
 export type SchemaLoadResult = 'loaded' | 'no-reference' | 'load-failed';
 
@@ -224,7 +236,7 @@ export class SchemaService implements vscode.Disposable {
       },
       async (progress) => {
         await fs.promises.mkdir(this.cacheDir, { recursive: true });
-        const localPath = this.cachePathForUrl(url);
+        const localPath = await this.cachePathForUrl(url);
         progress.report({ message: path.basename(localPath) });
         await this.downloadSchemaRecursive(url, new Set<string>());
         return localPath;
@@ -239,7 +251,7 @@ export class SchemaService implements vscode.Disposable {
     }
     visited.add(url);
 
-    const localPath = this.cachePathForUrl(url);
+    const localPath = await this.cachePathForUrl(url);
     let content: string;
 
     if (fs.existsSync(localPath)) {
@@ -250,47 +262,42 @@ export class SchemaService implements vscode.Disposable {
       await fs.promises.writeFile(localPath, content, 'utf-8');
     }
 
-    // Parse for xs:import / xs:include schemaLocation references
-    const baseUrl = url.substring(0, url.lastIndexOf('/'));
-    let match: RegExpExecArray | null;
-    // Reset lastIndex for the global regex
-    SCHEMA_IMPORT_PATTERN.lastIndex = 0;
-    while ((match = SCHEMA_IMPORT_PATTERN.exec(content)) !== null) {
-      const ref = match[1];
-      const childUrl = HTTP_URL_PATTERN.test(ref) ? ref : `${baseUrl}/${ref}`;
+    // Parse for xs:import / xs:include schemaLocation references without shared mutable regex state
+    const refs = extractSchemaImportLocations(content);
+    for (const ref of refs) {
+      const childUrl = HTTP_URL_PATTERN.test(ref) ? ref : new URL(ref, url).toString();
       await this.downloadSchemaRecursive(childUrl, visited);
     }
   }
 
   /** Compute a local cache path for a schema URL, avoiding filename collisions. */
-  private cachePathForUrl(url: string): string {
+  private async cachePathForUrl(url: string): Promise<string> {
     const filename = path.basename(new URL(url).pathname);
     const candidate = path.join(this.cacheDir, filename);
-    // Use a hash prefix if the plain filename would collide with a different URL
     const markerPath = `${candidate}.url`;
-    if (fs.existsSync(markerPath)) {
-      const stored = fs.readFileSync(markerPath, 'utf-8').trim();
+    try {
+      const stored = (await fs.promises.readFile(markerPath, 'utf-8')).trim();
       if (stored === url) {
         return candidate;
       }
-      // Collision — use hash-prefixed name
       const hash = crypto.createHash('sha256').update(url).digest('hex').substring(0, 8);
       return path.join(this.cacheDir, `${hash}_${filename}`);
-    }
-    // First time: claim this filename
-    if (!fs.existsSync(candidate)) {
-      try {
-        fs.mkdirSync(this.cacheDir, { recursive: true });
-        fs.writeFileSync(markerPath, url, 'utf-8');
-      } catch {
-        // Best effort — proceed without marker
+    } catch {
+      // Marker does not exist yet — claim this filename best-effort
+      if (!fs.existsSync(candidate)) {
+        try {
+          await fs.promises.mkdir(this.cacheDir, { recursive: true });
+          await fs.promises.writeFile(markerPath, url, 'utf-8');
+        } catch {
+          // Best effort — proceed without marker
+        }
       }
+      return candidate;
     }
-    return candidate;
   }
 
-  /** Perform an HTTP(S) GET request using Node.js built-in modules. */
-  private httpGet(url: string): Promise<Buffer> {
+  /** Perform an HTTP(S) GET request using Node.js built-in modules with bounded redirect resolution. */
+  private httpGet(url: string, redirectsLeft = MAX_REDIRECTS): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const get = url.startsWith('https') ? https.get : http.get;
       const req = get(
@@ -305,14 +312,19 @@ export class SchemaService implements vscode.Disposable {
           },
         },
         (res) => {
-          // Follow redirects (3xx)
           if (
             res.statusCode &&
             res.statusCode >= 300 &&
             res.statusCode < 400 &&
             res.headers.location
           ) {
-            this.httpGet(res.headers.location).then(resolve, reject);
+            res.resume();
+            if (redirectsLeft <= 0) {
+              reject(new Error(`Too many redirects while downloading ${url}`));
+              return;
+            }
+            const nextUrl = new URL(res.headers.location, url).toString();
+            this.httpGet(nextUrl, redirectsLeft - 1).then(resolve, reject);
             return;
           }
           if (res.statusCode && res.statusCode >= 400) {

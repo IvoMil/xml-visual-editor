@@ -1,5 +1,5 @@
 import { GridWebviewStore } from '../model/grid-store';
-import { RowDepthEntry } from '../scripts/batch-expand-helpers';
+import { RowDepthEntry } from '../model/batch-expand-helpers';
 import { toggleTableModeForSelection } from './grid-app-handlers';
 import { runGridShortcutAction } from './grid-shortcut-actions';
 import { InlineEditSession } from './GridInlineEditor';

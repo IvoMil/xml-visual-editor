@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xmlvisualeditor/schema/schema_doc_view.h"
 #include "xmlvisualeditor/schema/schema_types.h"
 
 #include <pugixml.hpp>
@@ -70,6 +71,9 @@ public:
 
     /// Returns all loaded XSD file paths (root schema first, followed by included/imported files).
     auto GetLoadedFiles() const -> std::vector<std::string>;
+
+    /// Returns read-only views into all loaded XSD DOM documents (root + included/imported).
+    auto GetLoadedDocViews() const -> std::vector<SchemaDocView>;
 
     /// Returns names of all global xs:complexType definitions across root + included/imported files.
     auto GetGlobalComplexTypes() const -> std::vector<std::string>;
@@ -149,7 +153,7 @@ private:
     std::vector<std::string> root_elements_;
     mutable std::unordered_set<std::string> processing_types_;        // circular reference guard
     std::filesystem::path base_dir_;                                  // base directory for resolving includes/imports
-    std::vector<std::unique_ptr<LoadedSchemaDoc>> loaded_docs_;       // owns root + included/imported XSD docs
+    std::vector<std::shared_ptr<LoadedSchemaDoc>> loaded_docs_;       // owns root + included/imported XSD docs
     std::unordered_map<const void*, const LoadedSchemaDoc*> doc_lookup_;  // pugi root ptr -> owning doc
 };
 

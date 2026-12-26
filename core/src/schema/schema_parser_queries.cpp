@@ -25,6 +25,17 @@ auto SchemaParser::GetLoadedFiles() const -> std::vector<std::string> {
     return files;
 }
 
+auto SchemaParser::GetLoadedDocViews() const -> std::vector<SchemaDocView> {
+    std::vector<SchemaDocView> views;
+    views.reserve(loaded_docs_.size());
+    for (const auto& d : loaded_docs_) {
+        if (d && d->doc) {
+            views.push_back(SchemaDocView{d->file_path, &d->line_starts, d->doc->document_element(), d});
+        }
+    }
+    return views;
+}
+
 auto SchemaParser::GetGlobalComplexTypes() const -> std::vector<std::string> {
     return global_complex_types_;
 }

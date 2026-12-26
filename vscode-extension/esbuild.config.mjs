@@ -12,6 +12,8 @@ const webviewEntries = [
     cssSources: [
       'src/grid-view/styles/grid-theme.css',
       'src/grid-view/styles/grid-layout.css',
+      'src/grid-view/styles/grid-table.css',
+      'src/grid-view/styles/grid-controls.css',
     ],
     outCss: 'dist/webviews/grid-view.css',
   },
@@ -19,7 +21,11 @@ const webviewEntries = [
     name: 'schema-viewer',
     entry: 'src/schema-viewer/webview/main.tsx',
     outJs: 'dist/webviews/schema-viewer.js',
-    cssSources: ['src/schema-viewer/styles/schema-viewer.css'],
+    cssSources: [
+      'src/schema-viewer/styles/schema-viewer.css',
+      'src/schema-viewer/styles/schema-diagram.css',
+      'src/schema-viewer/styles/schema-list.css',
+    ],
     outCss: 'dist/webviews/schema-viewer.css',
   },
   {
@@ -28,6 +34,34 @@ const webviewEntries = [
     outJs: 'dist/webviews/sample-xml-dialog.js',
     cssSources: ['src/sample-xml/styles/sample-xml-dialog.css'],
     outCss: 'dist/webviews/sample-xml-dialog.css',
+  },
+  {
+    name: 'xml-actions-panel',
+    entry: 'src/panels/webview/xml-actions-main.tsx',
+    outJs: 'dist/webviews/xml-actions-panel.js',
+    cssSources: ['src/panels/styles/xml-actions-panel.css'],
+    outCss: 'dist/webviews/xml-actions-panel.css',
+  },
+  {
+    name: 'info-panel',
+    entry: 'src/panels/webview/info-main.tsx',
+    outJs: 'dist/webviews/info-panel.js',
+    cssSources: ['src/panels/styles/info-panel.css'],
+    outCss: 'dist/webviews/info-panel.css',
+  },
+  {
+    name: 'attributes-panel',
+    entry: 'src/panels/webview/attributes-main.tsx',
+    outJs: 'dist/webviews/attributes-panel.js',
+    cssSources: ['src/panels/styles/attributes-panel.css'],
+    outCss: 'dist/webviews/attributes-panel.css',
+  },
+  {
+    name: 'elements-panel',
+    entry: 'src/panels/webview/elements-main.tsx',
+    outJs: 'dist/webviews/elements-panel.js',
+    cssSources: ['src/panels/styles/elements-panel.css'],
+    outCss: 'dist/webviews/elements-panel.css',
   },
 ];
 

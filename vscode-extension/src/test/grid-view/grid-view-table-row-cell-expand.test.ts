@@ -5,7 +5,7 @@ import {
   collectCellChildIdsToFlip,
   directChildIdsOf,
   RowDepthEntry,
-} from '../../grid-view/scripts/batch-expand-helpers';
+} from '../../grid-view/model/batch-expand-helpers';
 
 /**
  * Table-row `+`/`-` expand/collapse: `+` on a row inside a table region

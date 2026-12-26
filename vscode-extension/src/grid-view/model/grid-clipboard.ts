@@ -5,7 +5,7 @@ import { GridColumnPastePayload } from '../../shared-protocol/grid-protocol';
 import {
   findRowCommentForSuffix,
   parseCommentColumnKey,
-} from '../view/emit-hybrid-helpers';
+} from './hybrid-columns';
 
 function escapeXmlText(text: string): string {
   return text

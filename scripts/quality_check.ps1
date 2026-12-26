@@ -66,7 +66,7 @@ Write-Host "`n--- Production File Size Gate ---" -ForegroundColor Yellow
 $oversized = Get-ChildItem core/include, core/src, vscode-extension/src -Recurse -Include *.cpp,*.h,*.ts,*.tsx |
     Where-Object { $_.FullName -notmatch '[/\\]test[/\\]' } |
     ForEach-Object {
-        $lines = (Get-Content $_.FullName | Measure-Object -Line).Lines
+        $lines = (Get-Content $_.FullName).Count
         if ($lines -gt 500) { "$($_.FullName): $lines lines" }
     }
 if ($oversized) {

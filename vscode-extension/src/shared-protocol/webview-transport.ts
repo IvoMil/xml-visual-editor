@@ -20,6 +20,38 @@ export interface MemoryTransportPair<TToHost, TToWebview> {
   deliverFromHost(message: TToWebview): void;
 }
 
+export interface VsCodeWebviewApi {
+  postMessage(message: unknown): void;
+  getState(): unknown;
+  setState(state: unknown): void;
+}
+
+interface MessageEventTargetLike {
+  addEventListener(type: 'message', listener: (ev: { data?: unknown }) => void): void;
+  removeEventListener(type: 'message', listener: (ev: { data?: unknown }) => void): void;
+}
+
+/** Browser-side adapter wrapping VS Code's `acquireVsCodeApi()` into `WebviewTransport`. */
+export function createVsCodeTransport<TToHost, TToWebview>(
+  api: VsCodeWebviewApi,
+  eventTarget: MessageEventTargetLike = globalThis as unknown as MessageEventTargetLike,
+): WebviewTransport<TToHost, TToWebview> {
+  return {
+    postMessage(message: TToHost): void {
+      api.postMessage(message);
+    },
+    onMessage(handler: (message: TToWebview) => void): () => void {
+      const listener = (event: { data?: unknown }): void => {
+        if (event.data && typeof event.data === 'object' && 'type' in event.data) {
+          handler(event.data as TToWebview);
+        }
+      };
+      eventTarget.addEventListener('message', listener);
+      return (): void => eventTarget.removeEventListener('message', listener);
+    },
+  };
+}
+
 /** Pure in-memory transport pair for deterministic Node & Playwright tests. */
 export function createMemoryTransport<TToHost, TToWebview>(): MemoryTransportPair<
   TToHost,

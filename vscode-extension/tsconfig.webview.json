@@ -20,14 +20,14 @@
     "src/shared-protocol/**/*.tsx",
     "src/grid-view/grid-view-types.ts",
     "src/grid-view/model/**/*.ts",
-    "src/grid-view/view/group-table-runs.ts",
     "src/grid-view/webview/**/*.ts",
     "src/grid-view/webview/**/*.tsx",
     "src/schema-viewer/model/**/*.ts",
-    "src/schema-viewer/mock/**/*.ts",
     "src/schema-viewer/webview/**/*.ts",
     "src/schema-viewer/webview/**/*.tsx",
     "src/sample-xml/webview/**/*.ts",
-    "src/sample-xml/webview/**/*.tsx"
+    "src/sample-xml/webview/**/*.tsx",
+    "src/panels/webview/**/*.ts",
+    "src/panels/webview/**/*.tsx"
   ]
 }

@@ -1,12 +1,29 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import {
+  HostToXmlActionsMessage,
+  XmlActionButton,
+  XmlActionsState,
+} from '../shared-protocol/helper-panels-protocol';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
 
-interface ActionButton {
-  command: string;
-  icon: string;
-  title: string;
-  active?: boolean;
-}
+const ALLOWED_ACTION_COMMANDS = new Set<string>([
+  'xmlVisualEditor.checkWellFormedness',
+  'xmlVisualEditor.validateDocument',
+  'xmlVisualEditor.loadSchema',
+  'xmlVisualEditor.openSchemaViewer',
+  'xmlVisualEditor.toggleGridView',
+  'xmlVisualEditor.toggleInsertRequired',
+  'xmlVisualEditor.toggleInsertRequiredActive',
+  'xmlVisualEditor.prettyPrint',
+  'xmlVisualEditor.linearize',
+  'xmlVisualEditor.stripWhitespace',
+  'xmlVisualEditor.toggleAutoClose',
+  'xmlVisualEditor.toggleAutoCloseActive',
+  'xmlVisualEditor.copyXmlPath',
+  'xmlVisualEditor.copyXmlPathWithPredicates',
+  'xmlVisualEditor.openSettings',
+]);
 
 export class XmlActionsProvider implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
@@ -17,22 +34,44 @@ export class XmlActionsProvider implements vscode.WebviewViewProvider {
   private insertRequiredActive = true;
   private autoCloseActive = true;
 
+  constructor(private readonly extensionUri?: vscode.Uri) {}
+
   resolveWebviewView(
     webviewView: vscode.WebviewView,
     _context: vscode.WebviewViewResolveContext,
     _token: vscode.CancellationToken,
   ): void {
     this.view = webviewView;
-    webviewView.webview.options = { enableScripts: true };
-    this.render();
+    const roots = this.extensionUri
+      ? [vscode.Uri.joinPath(this.extensionUri, 'dist', 'webviews')]
+      : [];
+    webviewView.webview.options = { enableScripts: true, localResourceRoots: roots };
+    if (this.extensionUri) {
+      webviewView.webview.html = buildBundledWebviewHtml({
+        extensionUri: this.extensionUri,
+        webview: webviewView.webview,
+        scriptFile: 'xml-actions-panel.js',
+        styleFile: 'xml-actions-panel.css',
+        rootId: 'xml-actions-root',
+        allowInlineStyles: true,
+      });
+    }
 
-    webviewView.webview.onDidReceiveMessage((message: { command: string }) => {
-      void vscode.commands.executeCommand(message.command);
+    webviewView.webview.onDidReceiveMessage((message: { type?: unknown; command?: unknown }) => {
+      if (message?.type === 'ready') {
+        this.pushState();
+        return;
+      }
+      if (typeof message?.command === 'string' && ALLOWED_ACTION_COMMANDS.has(message.command)) {
+        void vscode.commands.executeCommand(message.command);
+      }
     });
 
     webviewView.onDidChangeVisibility(() => {
-      if (webviewView.visible) this.render();
+      if (webviewView.visible) this.pushState();
     });
+
+    this.pushState();
   }
 
   setActiveFile(filePath: string): void {
@@ -40,53 +79,46 @@ export class XmlActionsProvider implements vscode.WebviewViewProvider {
     this.schemaName = '';
     this.schemaPath = '';
     this.validationIssueCount = -1;
-    this.render();
+    this.pushState();
   }
 
   setSchema(name: string, schemaPath?: string): void {
     this.schemaName = name;
     this.schemaPath = schemaPath ?? '';
-    this.render();
+    this.pushState();
   }
 
   setValidationStatus(issueCount: number): void {
     this.validationIssueCount = issueCount;
-    this.render();
+    this.pushState();
   }
 
   setInsertRequiredActive(active: boolean): void {
     this.insertRequiredActive = active;
-    this.render();
+    this.pushState();
   }
 
   setAutoCloseActive(active: boolean): void {
     this.autoCloseActive = active;
-    this.render();
+    this.pushState();
   }
 
-  private render(): void {
+  private pushState(): void {
     if (!this.view) return;
-    this.view.webview.html = this.getHtml();
+    const msg: HostToXmlActionsMessage = { type: 'updateState', state: this.buildState() };
+    void this.view.webview.postMessage(msg);
   }
 
-  private getButtons(): ActionButton[] {
+  private buildState(): XmlActionsState {
     const irCmd = this.insertRequiredActive
       ? 'xmlVisualEditor.toggleInsertRequiredActive'
       : 'xmlVisualEditor.toggleInsertRequired';
     const acCmd = this.autoCloseActive
       ? 'xmlVisualEditor.toggleAutoCloseActive'
       : 'xmlVisualEditor.toggleAutoClose';
-    return [
-      {
-        command: 'xmlVisualEditor.checkWellFormedness',
-        icon: '\u2713',
-        title: 'Check Well-Formedness',
-      },
-      {
-        command: 'xmlVisualEditor.validateDocument',
-        icon: '\u2611',
-        title: 'Validate with Schema',
-      },
+    const btns: XmlActionButton[] = [
+      { command: 'xmlVisualEditor.checkWellFormedness', icon: '\u2713', title: 'Check Well-Formedness' },
+      { command: 'xmlVisualEditor.validateDocument', icon: '\u2611', title: 'Validate with Schema' },
       { command: 'xmlVisualEditor.loadSchema', icon: '\u2295', title: 'Load Schema' },
       { command: 'xmlVisualEditor.openSchemaViewer', icon: '\u25C8', title: 'Open XSD Schema Viewer' },
       { command: 'xmlVisualEditor.toggleGridView', icon: '\u229E', title: 'Switch to Grid View' },
@@ -113,87 +145,21 @@ export class XmlActionsProvider implements vscode.WebviewViewProvider {
       },
       { command: 'xmlVisualEditor.openSettings', icon: '\u2699', title: 'Settings' },
     ];
+
+    return {
+      activeFileName: this.activeFileName,
+      schemaName: this.schemaName,
+      schemaPath: this.schemaPath,
+      validationIssueCount: this.validationIssueCount,
+      groups: [
+        btns.slice(0, 3),
+        btns.slice(3, 5),
+        [btns[5]],
+        btns.slice(6, 9),
+        [btns[9]],
+        btns.slice(10, 12),
+        [btns[12]],
+      ],
+    };
   }
-
-  private getHtml(): string {
-    const fileDisplay = this.activeFileName || 'No file open';
-    const schemaDisplay = this.schemaName || 'No schema loaded';
-
-    let validationText = 'Not validated';
-    let validationClass = 'neutral';
-    let validationIcon = '\u25CB'; // ○
-    if (this.validationIssueCount === -2) {
-      validationIcon = '\u26A0'; // ⚠
-      validationText = 'Schema unavailable';
-      validationClass = 'invalid';
-    } else if (this.validationIssueCount === 0) {
-      validationIcon = '\u2714'; // ✔
-      validationText = 'Valid';
-      validationClass = 'valid';
-    } else if (this.validationIssueCount > 0) {
-      validationIcon = '\u26A0'; // ⚠
-      validationText = `${this.validationIssueCount} issue${this.validationIssueCount !== 1 ? 's' : ''}`;
-      validationClass = 'invalid';
-    }
-
-    const btns = this.getButtons();
-    const groups = [
-      btns.slice(0, 3),
-      btns.slice(3, 5),
-      [btns[5]],
-      btns.slice(6, 9),
-      [btns[9]],
-      btns.slice(10, 12),
-      [btns[12]],
-    ];
-    const toolbarHtml = groups
-      .map((g) => `<span class="toolbar-group">${g.map((b) => this.buttonHtml(b)).join('')}</span>`)
-      .join('<span class="toolbar-sep"></span>');
-
-    return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
-<style>
-body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;margin:0;}
-.status-section{margin-top:4px;padding-top:4px;border-top:1px solid var(--vscode-panel-border);}
-.status-row{display:flex;align-items:center;gap:6px;padding:1px 0;font-size:12px;line-height:18px;}
-.status-icon{width:16px;text-align:center;flex-shrink:0;}
-.status-value{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.valid{color:var(--vscode-testing-iconPassed);}
-.invalid{color:var(--vscode-problemsWarningIcon-foreground);}
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 0;}
-.toolbar-group{display:flex;gap:1px;}
-.toolbar-sep{width:1px;background:var(--vscode-panel-border);margin:2px 3px;align-self:stretch;min-height:22px;}
-.toolbar button{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;background:transparent;border:1px solid transparent;border-radius:4px;cursor:pointer;color:var(--vscode-foreground);padding:0 4px;font-size:14px;line-height:1;}
-.toolbar button:hover{background:var(--vscode-toolbar-hoverBackground);border-color:var(--vscode-toolbar-hoverOutline,transparent);}
-.toolbar button.active{color:var(--vscode-inputOption-activeForeground);background:var(--vscode-inputOption-activeBackground);border-color:var(--vscode-inputOption-activeBorder,transparent);}
-</style></head><body>
-<div class="toolbar">${toolbarHtml}</div>
-<div class="status-section">
-<div class="status-row"><span class="status-icon">\uD83D\uDCC4</span><span class="status-value">${esc(fileDisplay)}</span></div>
-<div class="status-row"><span class="status-icon">\uD83D\uDCD6</span><span class="status-value" title="${esc(this.schemaPath)}">${esc(schemaDisplay)}</span></div>
-<div class="status-row"><span class="status-icon">${validationIcon}</span><span class="status-value ${validationClass}">${esc(validationText)}</span></div>
-</div>
-<script>
-const vscode=acquireVsCodeApi();
-document.querySelectorAll('.toolbar button').forEach(b=>{
-  b.addEventListener('click',()=>{const c=b.getAttribute('data-command');if(c)vscode.postMessage({command:c});});
-});
-function esc(t){return t;}
-</script></body></html>`;
-  }
-
-  private buttonHtml(btn: ActionButton): string {
-    const cls = btn.active ? ' active' : '';
-    return `<button data-command="${esc(btn.command)}" title="${esc(btn.title)}" class="${cls}"><span>${esc(btn.icon)}</span></button>`;
-  }
-}
-
-function esc(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }

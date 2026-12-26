@@ -28,7 +28,25 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ExtDir = Join-Path $RepoRoot "vscode-extension"
 $BinDir = Join-Path $ExtDir "bin"
-$CmakePath = "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+$CmakePath = $null
+$cmakeCmd = Get-Command cmake -ErrorAction SilentlyContinue
+if ($cmakeCmd) {
+    $CmakePath = $cmakeCmd.Source
+}
+if (-not $CmakePath) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $vsInstall = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.CMake.Project -property installationPath 2>$null
+        if ($vsInstall) {
+            $cand = Join-Path $vsInstall "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+            if (Test-Path $cand) { $CmakePath = $cand }
+        }
+    }
+}
+if (-not $CmakePath) {
+    $fallback = "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+    if (Test-Path $fallback) { $CmakePath = $fallback }
+}
 
 # ---------------------------------------------------------------------------
 # Multi-platform CI setup notes:

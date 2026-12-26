@@ -16,8 +16,12 @@ target_sources(xve-core
         src/services/file_service.cpp
         src/services/validation_service.cpp
         src/services/schema_service.cpp
+        src/services/schema_graph_helpers.cpp
+        src/services/schema_graph_compositor.cpp
+        src/services/sample_xml_generator.cpp
         src/services/schema_graph_service.cpp
         src/services/grid_view_service.cpp
+        src/services/grid_edit_helpers.cpp
         src/services/grid_edit_service.cpp
         src/services/grid_edit_paste.cpp
         src/services/grid_edit_move.cpp
@@ -62,7 +66,6 @@ target_link_libraries(xve-engine
 # ── Tests ───────────────────────────────────────────────────────────────────
 if(XVE_BUILD_TESTS)
     add_executable(xve-tests
-        tests/unit/test_placeholder.cpp
         tests/unit/test_document.cpp
         tests/unit/test_services.cpp
         tests/unit/test_schema_types.cpp
@@ -98,6 +101,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_grid_view_b1_fixture.cpp
         tests/unit/test_grid_view_perf.cpp
         tests/unit/test_grid_edit_service.cpp
+        tests/unit/test_jsonrpc_and_hardening.cpp
     )
 
     target_link_libraries(xve-tests
@@ -108,7 +112,7 @@ if(XVE_BUILD_TESTS)
 
     catch_discover_tests(xve-tests)
 
-    # Phase B.4 diagnostic benchmark. Not a test; run manually.
+    # Grid View diagnostic benchmark. Not a test; run manually.
     add_executable(xve-bench-grid tests/bench_grid_view_main.cpp)
     target_link_libraries(xve-bench-grid PRIVATE xve-core nlohmann_json::nlohmann_json)
 endif()

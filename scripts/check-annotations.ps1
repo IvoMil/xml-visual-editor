@@ -15,7 +15,7 @@
 [CmdletBinding()]
 param(
     [string[]] $Roots = @('core', 'vscode-extension/src'),
-    [string[]] $Include = @('*.ts', '*.cpp', '*.h', '*.hpp')
+    [string[]] $Include = @('*.ts', '*.tsx', '*.css', '*.cpp', '*.h', '*.hpp')
 )
 
 $ErrorActionPreference = 'Stop'

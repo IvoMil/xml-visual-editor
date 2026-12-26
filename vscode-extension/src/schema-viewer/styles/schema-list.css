@@ -1,0 +1,294 @@
+/* Interactive XSD Schema Viewer — Context Menu & XSD List View Table */
+
+/* Right-Click Context Menu */
+.sv-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 210px;
+  padding: 4px 0;
+  background: var(--vscode-menu-background, #252526);
+  color: var(--vscode-menu-foreground, #cccccc);
+  border: 1px solid var(--vscode-menu-border, #454545);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  font-size: 12px;
+}
+
+.sv-context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sv-context-item:hover {
+  background: var(--vscode-menu-selectionBackground, #094771);
+  color: var(--vscode-menu-selectionForeground, #ffffff);
+}
+
+.sv-context-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.sv-context-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--vscode-menu-separatorBackground, #454545);
+}
+
+/* XSD List View (Schema Overview Table) */
+.sv-list-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sv-text-primary);
+}
+
+.sv-list-ns-pill {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sv-ui-muted);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--sv-ui-surface);
+  border: 1px solid var(--sv-ui-border);
+}
+
+.sv-btn.sv-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sv-list-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+  background: var(--sv-canvas-bg);
+}
+
+.sv-list-filterbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  background: var(--sv-ui-bg);
+  border-bottom: 1px solid var(--sv-ui-border);
+}
+
+.sv-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--sv-ui-border);
+  border-radius: 11px;
+  background: var(--sv-ui-surface);
+  color: var(--sv-ui-text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sv-filter-chip:hover {
+  border-color: var(--sv-ui-accent);
+}
+
+.sv-filter-chip.active {
+  background: var(--sv-ui-btn-active);
+  border-color: var(--sv-ui-accent);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+  font-weight: 600;
+}
+
+.sv-filter-count {
+  opacity: 0.72;
+  font-size: 10px;
+}
+
+.sv-list-scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.sv-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+
+.sv-list-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  text-align: left;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sv-ui-muted);
+  background: var(--sv-ui-bg);
+  border-bottom: 1px solid var(--sv-ui-border);
+  border-right: 1px solid var(--sv-ui-border);
+}
+
+.sv-col-icon {
+  width: 38px;
+  text-align: center;
+}
+
+.sv-list-row td.sv-col-icon {
+  padding: 4px 4px;
+  text-overflow: clip;
+}
+
+.sv-col-kind {
+  width: 120px;
+}
+
+.sv-col-name {
+  width: 38%;
+}
+
+.sv-col-ann {
+  width: auto;
+}
+
+.sv-list-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--sv-ui-border);
+}
+
+.sv-list-row td {
+  padding: 4px 8px;
+  border-right: 1px solid var(--sv-ui-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.sv-list-row:hover {
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.14));
+}
+
+.sv-list-row.selected {
+  background: var(--vscode-list-activeSelectionBackground, #094771);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.sv-list-row.selected .sv-list-prefix,
+.sv-list-row.selected .sv-list-ann-text,
+.sv-list-row.selected .sv-list-type-pill,
+.sv-list-row.selected .sv-kind-badge {
+  color: inherit;
+  opacity: 0.92;
+}
+
+.sv-list-row.is-comment {
+  background: rgba(56, 138, 52, 0.06);
+}
+
+.sv-diagram-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--sv-ui-border);
+  border-radius: 3px;
+  background: var(--sv-ui-surface);
+  color: var(--sv-ui-accent);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sv-diagram-jump-btn:hover {
+  background: var(--sv-ui-btn-active);
+  color: #ffffff;
+  border-color: var(--sv-ui-accent);
+}
+
+.sv-kind-badge {
+  font-size: 11.5px;
+  color: var(--sv-ui-muted);
+}
+
+.sv-kind-element {
+  color: var(--vscode-symbolIcon-classForeground, #ee9d28);
+}
+
+.sv-kind-complex {
+  color: var(--vscode-symbolIcon-interfaceForeground, #75beff);
+}
+
+.sv-kind-simple {
+  color: var(--vscode-symbolIcon-enumForeground, #c586c0);
+}
+
+.sv-kind-group {
+  color: var(--vscode-charts-green, #4ec9b0);
+}
+
+.sv-kind-include {
+  color: var(--sv-ui-accent);
+}
+
+.sv-kind-comment {
+  color: var(--vscode-charts-green, #388a34);
+  font-style: italic;
+}
+
+.sv-list-sym-name {
+  font-weight: 600;
+  color: var(--sv-text-primary);
+}
+
+.sv-list-row.selected .sv-list-sym-name {
+  color: inherit;
+}
+
+.sv-list-type-pill {
+  margin-left: 8px;
+  font-size: 10.5px;
+  color: var(--sv-ui-muted);
+}
+
+.sv-list-prefix {
+  color: var(--sv-ui-muted);
+  margin-right: 4px;
+}
+
+.sv-list-ann-text {
+  color: var(--sv-text-doc);
+}
+
+.sv-list-comment-text {
+  color: var(--vscode-charts-green, #388a34);
+  font-style: italic;
+}
+
+.sv-list-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--sv-ui-muted);
+}

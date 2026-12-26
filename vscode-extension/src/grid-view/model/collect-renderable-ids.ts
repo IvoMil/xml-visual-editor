@@ -1,5 +1,5 @@
 import { GridNode } from './grid-node';
-import { groupChildSegments } from '../view/group-table-runs';
+import { groupChildSegments } from './group-table-runs';
 
 /**
  * Walk a GridModel tree and collect every `data-node-id` value that

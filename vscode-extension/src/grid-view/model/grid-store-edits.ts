@@ -10,7 +10,7 @@ import { GridColumnPastePayload } from '../../shared-protocol/grid-protocol';
 import {
   findRowCommentForSuffix,
   parseCommentColumnKey,
-} from '../view/emit-hybrid-helpers';
+} from './hybrid-columns';
 import {
   extractCopiedColumns,
   parseTsvMatrix,
@@ -19,7 +19,7 @@ import {
   serializeSelectionAsXml,
 } from './grid-clipboard';
 import { collectRenderableIds } from './collect-renderable-ids';
-import { RowDepthEntry, pickInnermostExpanded } from '../scripts/batch-expand-helpers';
+import { RowDepthEntry, pickInnermostExpanded } from './batch-expand-helpers';
 
 export interface PendingPasteSelection {
   tableParentId: string;

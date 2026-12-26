@@ -2,29 +2,22 @@ import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
 import { CursorContext } from '../services/cursor-tracking-service';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
-import { getAttributesPanelHtml } from './attributes-panel-html';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
+import {
+  HelperAttributeRow,
+  HostToAttributesMessage,
+} from '../shared-protocol/helper-panels-protocol';
 
 interface AttributesPanelData {
   element_name: string;
-  attributes: AttributeInstanceInfo[];
+  attributes: HelperAttributeRow[];
   min_occurs?: number;
-}
-
-interface AttributeInstanceInfo {
-  name: string;
-  type_name: string;
-  use: string;
-  is_set: boolean;
-  current_value: string;
-  default_value: string;
-  fixed_value: string;
-  enum_values: string[];
-  documentation: string;
 }
 
 export class AttributesPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastContext: CursorContext | undefined;
+  private lastMessage: HostToAttributesMessage | undefined;
   private readOnlyMode = false;
   private updateGeneration = 0;
 
@@ -35,6 +28,7 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
       value: string,
       remove: boolean,
     ) => Promise<void>,
+    private readonly extensionUri?: vscode.Uri,
   ) {}
 
   resolveWebviewView(
@@ -43,20 +37,49 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
     _token: vscode.CancellationToken,
   ): void {
     this.view = webviewView;
-
-    webviewView.webview.options = { enableScripts: true };
-    webviewView.webview.html = this.getWebviewHtml();
+    const roots = this.extensionUri
+      ? [vscode.Uri.joinPath(this.extensionUri, 'dist', 'webviews')]
+      : [];
+    webviewView.webview.options = { enableScripts: true, localResourceRoots: roots };
+    if (this.extensionUri) {
+      const colors = getXmlTokenColors();
+      const extraHeadStyle =
+        `:root{--xve-tag-color:${colors.tagColor};--xve-attr-color:${colors.attrColor};` +
+        `--xve-attr-value-color:${colors.attrValueColor};}\n${getPanelFontCss()}`;
+      webviewView.webview.html = buildBundledWebviewHtml({
+        extensionUri: this.extensionUri,
+        webview: webviewView.webview,
+        scriptFile: 'attributes-panel.js',
+        styleFile: 'attributes-panel.css',
+        rootId: 'attributes-panel-root',
+        allowInlineStyles: true,
+        extraHeadStyle,
+      });
+    }
 
     webviewView.webview.onDidReceiveMessage(
-      async (message: { type: string; name: string; value: string }) => {
-        if (this.readOnlyMode) return;
-        switch (message.type) {
-          case 'updateAttribute':
-            await this.onAttributeEditCallback(message.name, message.value, false);
-            break;
-          case 'removeAttribute':
-            await this.onAttributeEditCallback(message.name, '', true);
-            break;
+      async (message: { type: string; name?: string; value?: string }) => {
+        if (message.type === 'ready') {
+          this.sendColors();
+          if (this.lastMessage) {
+            void webviewView.webview.postMessage(this.lastMessage);
+          } else if (this.lastContext) {
+            void this.update(this.lastContext);
+          }
+          return;
+        }
+        if (this.readOnlyMode || !message.name) return;
+        try {
+          switch (message.type) {
+            case 'updateAttribute':
+              await this.onAttributeEditCallback(message.name, message.value ?? '', false);
+              break;
+            case 'removeAttribute':
+              await this.onAttributeEditCallback(message.name, '', true);
+              break;
+          }
+        } catch (err) {
+          console.error('[XVE AttributesPanel] Attribute edit failed:', err);
         }
       },
     );
@@ -67,27 +90,24 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
       }
     });
 
-    // If a cursor context was received before the view was ready, update now
     if (this.lastContext) {
       void this.update(this.lastContext);
     }
   }
 
   /** Render precomputed read-only attributes (used for XSD 1.0 construct metadata inspection). */
-  showReadOnlyAttributes(elementName: string, attributes: AttributeInstanceInfo[]): void {
+  showReadOnlyAttributes(elementName: string, attributes: HelperAttributeRow[]): void {
     ++this.updateGeneration;
     this.readOnlyMode = true;
-    if (this.view) {
-      void this.view.webview.postMessage({
-        type: 'updateAttributes',
-        elementName,
-        attributes,
-        minOccurs: 1,
-        readOnly: true,
-        cursorContext: null,
-        currentAttribute: null,
-      });
-    }
+    this.post({
+      type: 'updateAttributes',
+      elementName,
+      attributes,
+      minOccurs: 1,
+      readOnly: true,
+      cursorContext: null,
+      currentAttribute: null,
+    });
   }
 
   async showElementAttributes(
@@ -96,15 +116,11 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
     elementPath: string[],
     readOnly = false,
   ): Promise<void> {
+    const generation = ++this.updateGeneration;
     this.readOnlyMode = readOnly;
-    if (!this.view || !this.engineClient.isReady()) {
-      return;
-    }
+    if (!this.view || !this.engineClient.isReady()) return;
 
-    void this.view.webview.postMessage({
-      type: 'loading',
-      message: 'Loading attributes...',
-    });
+    this.post({ type: 'loading', message: 'Loading attributes...' });
 
     try {
       const result = (await this.engineClient.sendRequest(
@@ -118,7 +134,9 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
         30000,
       )) as AttributesPanelData;
 
-      void this.view.webview.postMessage({
+      if (generation !== this.updateGeneration) return;
+
+      this.post({
         type: 'updateAttributes',
         elementName: result?.element_name ?? elementName,
         attributes: result?.attributes ?? [],
@@ -128,9 +146,10 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
         currentAttribute: null,
       });
     } catch (err) {
+      if (generation !== this.updateGeneration) return;
       const message = err instanceof Error ? err.message : String(err);
       const isTimeout = message.includes('timed out');
-      void this.view.webview.postMessage({
+      this.post({
         type: isTimeout ? 'info' : 'error',
         message: isTimeout
           ? 'Loading attributes — schema may still be processing. Try again shortly.'
@@ -144,29 +163,13 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
     this.lastContext = context;
     this.readOnlyMode = false;
 
-    if (!this.view) {
+    if (!this.view) return;
+    if (!context.schemaId || !context.elementName || !this.engineClient.isReady()) {
+      this.post({ type: 'clear' });
       return;
     }
 
-    if (!context.schemaId) {
-      void this.view.webview.postMessage({ type: 'clear' });
-      return;
-    }
-
-    if (!context.elementName) {
-      void this.view.webview.postMessage({ type: 'clear' });
-      return;
-    }
-
-    if (!this.engineClient.isReady()) {
-      void this.view.webview.postMessage({ type: 'clear' });
-      return;
-    }
-
-    void this.view.webview.postMessage({
-      type: 'loading',
-      message: 'Loading attributes...',
-    });
+    this.post({ type: 'loading', message: 'Loading attributes...' });
 
     try {
       const result = (await this.engineClient.sendRequest(
@@ -180,9 +183,9 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
         30000,
       )) as AttributesPanelData;
 
-      if (generation !== this.updateGeneration) return; // superseded by newer update
+      if (generation !== this.updateGeneration) return;
 
-      void this.view.webview.postMessage({
+      this.post({
         type: 'updateAttributes',
         elementName: result?.element_name ?? context.elementName,
         attributes: result?.attributes ?? [],
@@ -191,9 +194,10 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
         currentAttribute: context.currentAttribute ?? null,
       });
     } catch (err) {
+      if (generation !== this.updateGeneration) return;
       const message = err instanceof Error ? err.message : String(err);
       const isTimeout = message.includes('timed out');
-      void this.view.webview.postMessage({
+      this.post({
         type: isTimeout ? 'info' : 'error',
         message: isTimeout
           ? 'Loading attributes — schema may still be processing. Try again shortly.'
@@ -203,24 +207,22 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
   }
 
   sendMessage(message: Record<string, unknown>): void {
-    if (this.view) {
-      void this.view.webview.postMessage(message);
-    }
+    if (this.view) void this.view.webview.postMessage(message);
   }
 
   sendColors(): void {
-    if (this.view) {
-      const colors = getXmlTokenColors();
-      void this.view.webview.postMessage({
-        type: 'updateColors',
-        tagColor: colors.tagColor,
-        attrColor: colors.attrColor,
-        attrValueColor: colors.attrValueColor,
-      });
-    }
+    if (!this.view) return;
+    const colors = getXmlTokenColors();
+    void this.view.webview.postMessage({
+      type: 'updateColors',
+      tagColor: colors.tagColor,
+      attrColor: colors.attrColor,
+      attrValueColor: colors.attrValueColor,
+    });
   }
 
-  private getWebviewHtml(): string {
-    return getAttributesPanelHtml(getXmlTokenColors(), getPanelFontCss());
+  private post(msg: HostToAttributesMessage): void {
+    this.lastMessage = msg;
+    if (this.view) void this.view.webview.postMessage(msg);
   }
 }

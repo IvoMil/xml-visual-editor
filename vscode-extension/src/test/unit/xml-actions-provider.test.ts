@@ -76,24 +76,27 @@ describe('XmlActionsProvider', () => {
     });
   });
 
-  describe('HTML structure', () => {
-    it('renders toolbar above status section', () => {
-      // Create a mock webview view to capture HTML
-      let capturedHtml = '';
+  describe('Preact state updates', () => {
+    it('pushes structured toolbar groups and status via postMessage without HTML teardown', () => {
+      const posted: Array<{ type: string; state?: { activeFileName: string; groups: unknown[][] } }> = [];
+      let htmlWrites = 0;
       const mockWebview = {
         options: {},
-        html: '',
         onDidReceiveMessage: () => ({ dispose: () => {} }),
+        postMessage: (m: { type: string; state?: { activeFileName: string; groups: unknown[][] } }) => {
+          posted.push(m);
+          return Promise.resolve(true);
+        },
         // eslint-disable-next-line @typescript-eslint/no-unsafe-return
         asWebviewUri: (uri: any) => uri,
         cspSource: '',
       };
       Object.defineProperty(mockWebview, 'html', {
-        set(value: string) {
-          capturedHtml = value;
+        set() {
+          htmlWrites++;
         },
         get() {
-          return capturedHtml;
+          return '';
         },
       });
       const mockView = {
@@ -113,13 +116,13 @@ describe('XmlActionsProvider', () => {
           onCancellationRequested: () => ({ dispose: () => {} }),
         } as any,
       );
+      provider.setValidationStatus(0);
 
-      // Toolbar div should come before status-section div
-      const toolbarIndex = capturedHtml.indexOf('class="toolbar"');
-      const statusIndex = capturedHtml.indexOf('class="status-section"');
-      assert.ok(toolbarIndex > -1, 'toolbar div should exist');
-      assert.ok(statusIndex > -1, 'status-section div should exist');
-      assert.ok(toolbarIndex < statusIndex, 'toolbar should appear before status-section in HTML');
+      assert.strictEqual(htmlWrites, 0, 'state changes must not rewrite webview.html');
+      const last = posted[posted.length - 1];
+      assert.strictEqual(last?.type, 'updateState');
+      assert.strictEqual(last?.state?.activeFileName, 'test.xml');
+      assert.ok((last?.state?.groups.length ?? 0) >= 6, 'toolbar button groups must be populated');
     });
   });
 });

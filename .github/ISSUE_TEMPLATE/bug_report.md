@@ -28,7 +28,7 @@ What actually happened.
 
 - **OS**: [e.g., Windows 11, Ubuntu 22.04, macOS 14]
 - **VS Code version**: [e.g., 1.96.0]
-- **Extension version**: [e.g., 0.4.1]
+- **Extension version**: [e.g., 1.2.0]
 
 ## Additional Context
 

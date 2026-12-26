@@ -12,7 +12,7 @@ import {
   mergeCommentColumn,
   mergeOrderedUnion,
   resolveCell,
-} from '../view/emit-hybrid-helpers';
+} from '../model/hybrid-columns';
 import {
   FlipIcon,
   IndentCells,

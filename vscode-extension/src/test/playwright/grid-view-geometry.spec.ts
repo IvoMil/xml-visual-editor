@@ -275,4 +275,206 @@ test.describe('Grid View — Real Chromium Layout & Geometry Regression Guards',
       });
     }
   });
+
+  test('wide table drill-box widens outer grid, renders unclipped leaf values, auto-scrolls on expand, and header rename selects & scrolls dropdown to current element', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 760, height: 620 });
+    await page.goto(getHarnessUrl());
+
+    const wideGridsTree = {
+      nodeId: '/grids[1]',
+      name: 'grids',
+      type: 'element',
+      value: '',
+      line: 1,
+      column: 1,
+      attributes: [
+        { name: 'xmlns', value: 'http://www.wldelft.nl/fews' },
+        { name: 'xsi:schemaLocation', value: 'http://www.wldelft.nl/fews http://fews.wldelft.nl/schemas/version1.0/grids.xsd' },
+      ],
+      isTableCandidate: true,
+      isHybridTableCandidate: true,
+      siblingIndex: 1,
+      siblingCount: 1,
+      childCount: 2,
+      tableRuns: [
+        {
+          tag: 'regular',
+          attrUnion: ['locationId'],
+          childUnion: ['description', 'rows', 'columns', 'geoDatum', 'firstCellCenter', 'xCellSize', 'yCellSize', 'gridCorners'],
+        },
+      ],
+      children: [
+        {
+          nodeId: '/grids[1]/regular[1]',
+          name: 'regular',
+          type: 'element',
+          value: '',
+          line: 4,
+          column: 1,
+          attributes: [{ name: 'locationId', value: 'AWRA' }],
+          isTableCandidate: false,
+          isHybridTableCandidate: false,
+          siblingIndex: 1,
+          siblingCount: 2,
+          childCount: 7,
+          children: [
+            { nodeId: '/grids[1]/regular[1]/description[1]', name: 'description', type: 'element', value: 'Coarse grid for sampling (Water Coach)', line: 5, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[1]/rows[1]', name: 'rows', type: 'element', value: '61', line: 6, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[1]/columns[1]', name: 'columns', type: 'element', value: '62', line: 7, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[1]/geoDatum[1]', name: 'geoDatum', type: 'element', value: 'WGS 1984', line: 8, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            {
+              nodeId: '/grids[1]/regular[1]/firstCellCenter[1]',
+              name: 'firstCellCenter',
+              type: 'element',
+              value: '',
+              line: 9,
+              column: 1,
+              attributes: [],
+              isTableCandidate: false,
+              siblingIndex: 1,
+              siblingCount: 1,
+              childCount: 2,
+              children: [
+                { nodeId: '/grids[1]/regular[1]/firstCellCenter[1]/x[1]', name: 'x', type: 'element', value: '149.95581', line: 10, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+                { nodeId: '/grids[1]/regular[1]/firstCellCenter[1]/y[1]', name: 'y', type: 'element', value: '-25.30683', line: 11, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+              ],
+            },
+            { nodeId: '/grids[1]/regular[1]/xCellSize[1]', name: 'xCellSize', type: 'element', value: '0.02026', line: 12, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[1]/yCellSize[1]', name: 'yCellSize', type: 'element', value: '0.01805', line: 13, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+          ],
+        },
+        {
+          nodeId: '/grids[1]/regular[2]',
+          name: 'regular',
+          type: 'element',
+          value: '',
+          line: 15,
+          column: 1,
+          attributes: [{ name: 'locationId', value: 'IMPROVER_Grid' }],
+          isTableCandidate: false,
+          isHybridTableCandidate: false,
+          siblingIndex: 2,
+          siblingCount: 2,
+          childCount: 5,
+          children: [
+            { nodeId: '/grids[1]/regular[2]/description[1]', name: 'description', type: 'element', value: 'Grid used for IMPROVER NWP', line: 16, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[2]/rows[1]', name: 'rows', type: 'element', value: '427', line: 17, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[2]/columns[1]', name: 'columns', type: 'element', value: '490', line: 18, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            { nodeId: '/grids[1]/regular[2]/geoDatum[1]', name: 'geoDatum', type: 'element', value: 'EPSG:3577', line: 19, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+            {
+              nodeId: '/grids[1]/regular[2]/gridCorners[1]',
+              name: 'gridCorners',
+              type: 'element',
+              value: '',
+              line: 20,
+              column: 1,
+              attributes: [],
+              isTableCandidate: false,
+              siblingIndex: 1,
+              siblingCount: 1,
+              childCount: 1,
+              children: [
+                {
+                  nodeId: '/grids[1]/regular[2]/gridCorners[1]/upperLeft[1]',
+                  name: 'upperLeft',
+                  type: 'element',
+                  value: '',
+                  line: 21,
+                  column: 1,
+                  attributes: [],
+                  isTableCandidate: false,
+                  siblingIndex: 1,
+                  siblingCount: 1,
+                  childCount: 2,
+                  children: [
+                    { nodeId: '/grids[1]/regular[2]/gridCorners[1]/upperLeft[1]/x[1]', name: 'x', type: 'element', value: '-149.95581', line: 22, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+                    { nodeId: '/grids[1]/regular[2]/gridCorners[1]/upperLeft[1]/y[1]', name: 'y', type: 'element', value: '-25.30683', line: 23, column: 1, attributes: [], children: [], childCount: 0, isTableCandidate: false, siblingIndex: 1, siblingCount: 1 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    await page.evaluate((t) => {
+      (window as unknown as { __harness: { loadTree: (x: unknown) => void } }).__harness.loadTree(t);
+    }, wideGridsTree);
+
+    // Expand root -> regular table -> gridCorners -> upperLeft
+    await page.locator('.g-row[data-node-id="/grids[1]"] .expand-toggle').click();
+    await page.locator('.g-row[data-node-id="/grids[1]/regular[1]#group"] .expand-toggle').click();
+    await page
+      .locator('.expand-toggle[data-node-id="/grids[1]/regular[2]/gridCorners[1]"]')
+      .click();
+    await page
+      .locator('.expand-toggle[data-node-id="/grids[1]/regular[2]/gridCorners[1]/upperLeft[1]"]')
+      .click();
+
+    // 1. Outer .grid-root must extend at least to the full right edge of .g-table-box
+    const widths = await page.evaluate(() => {
+      const rootRect = document.querySelector('.grid-root')!.getBoundingClientRect();
+      const tblRect = document.querySelector('.g-table-box')!.getBoundingClientRect();
+      const xVal = document.querySelector(
+        '.g-row[data-node-id="/grids[1]/regular[2]/gridCorners[1]/upperLeft[1]/x[1]"] > .c-value',
+      ) as HTMLElement;
+      const container = document.getElementById('grid-container')!;
+      return {
+        rootRight: rootRect.right,
+        tblRight: tblRect.right,
+        xValScrollW: xVal.scrollWidth,
+        xValClientW: xVal.clientWidth,
+        scrollLeft: container.scrollLeft,
+      };
+    });
+    expect(widths.rootRight).toBeGreaterThanOrEqual(widths.tblRight - 2);
+    expect(widths.xValScrollW).toBeLessThanOrEqual(widths.xValClientW + 2);
+    expect(widths.scrollLeft).toBeGreaterThan(0);
+
+    // 2. Double-clicking header `firstCellCenter` highlights & scrolls rename dropdown to `firstCellCenter`
+    const fccHeader = page.locator('.g-col-header', { hasText: 'firstCellCenter' }).first();
+    await fccHeader.scrollIntoViewIfNeeded();
+    await fccHeader.dblclick();
+    await page.evaluate(() => {
+      const h = (
+        window as unknown as {
+          __harness: { setRenameSchemaHints: (r: string, c: string, s: string[]) => void };
+        }
+      ).__harness;
+      h.setRenameSchemaHints('/grids[1]', '/grids[1]#col/firstCellCenter', [
+        'description',
+        'rows',
+        'columns',
+        'geoDatum',
+        'projectionFile',
+        'polarStereographic',
+        'rotatedNorthPole',
+        'rotatedSouthPole',
+        'lambertConformalConic',
+        'albersEqualArea',
+        'firstCellCenter',
+        'xCellSize',
+        'yCellSize',
+        'gridCorners',
+      ]);
+    });
+
+    const activeOpt = page.locator('.g-enum-option.active');
+    await expect(activeOpt).toHaveText('firstCellCenter');
+    const popupVis = await page.evaluate(() => {
+      const popup = document.querySelector('.g-enum-popup') as HTMLElement;
+      const active = popup.querySelector('.g-enum-option.active') as HTMLElement;
+      const pRect = popup.getBoundingClientRect();
+      const aRect = active.getBoundingClientRect();
+      return {
+        scrollTop: popup.scrollTop,
+        visibleInPopup: aRect.top >= pRect.top - 1 && aRect.bottom <= pRect.bottom + 1,
+      };
+    });
+    expect(popupVis.scrollTop).toBeGreaterThan(0);
+    expect(popupVis.visibleInPopup).toBe(true);
+  });
 });

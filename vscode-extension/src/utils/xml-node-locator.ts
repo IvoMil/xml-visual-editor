@@ -204,7 +204,7 @@ export function findXmlNodeOffset(
   nodeId?: string,
   fallbackPath?: readonly string[],
 ): XmlNodeSpan | null {
-  if (nodeId && nodeId.trim()) {
+  if (typeof nodeId === 'string' && nodeId.trim()) {
     const { segments, attrName } = parseNodeIdPath(nodeId);
     const exact = findWithSegments(xmlText, segments, attrName, false);
     if (exact) return exact;

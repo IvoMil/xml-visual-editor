@@ -111,9 +111,10 @@ auto SchemaParser::ResolveSourceLocation(pugi::xml_node node) const -> std::pair
 }
 
 void SchemaParser::RegisterLoadedDoc(std::unique_ptr<LoadedSchemaDoc> loaded) {
-    const void* key = loaded->doc->internal_object();
-    const LoadedSchemaDoc* raw = loaded.get();
-    loaded_docs_.push_back(std::move(loaded));
+    auto shared = std::shared_ptr<LoadedSchemaDoc>(std::move(loaded));
+    const void* key = shared->doc->internal_object();
+    const LoadedSchemaDoc* raw = shared.get();
+    loaded_docs_.push_back(std::move(shared));
     doc_lookup_[key] = raw;
 }
 
@@ -157,11 +158,12 @@ auto SchemaParser::ParseString(std::string_view xsd_content) -> std::expected<Sc
     loaded->content.assign(xsd_content);
     loaded->line_starts = ComputeLineStarts(loaded->content);
     loaded->doc = std::make_unique<pugi::xml_document>();
-    auto result = loaded->doc->load_buffer(loaded->content.data(), loaded->content.size());
+    auto result =
+        loaded->doc->load_buffer(loaded->content.data(), loaded->content.size(), pugi::parse_default | pugi::parse_comments);
     if (!result) {
         return std::unexpected(std::string("Failed to parse XSD: ") + result.description());
     }
-    auto schema_node = loaded->doc->first_child();
+    auto schema_node = loaded->doc->document_element();
     if (!schema_node) {
         return std::unexpected(std::string("XSD document has no root element"));
     }
@@ -185,11 +187,12 @@ auto SchemaParser::ParseFile(const std::filesystem::path& path) -> std::expected
     loaded->content = std::move(*content);
     loaded->line_starts = ComputeLineStarts(loaded->content);
     loaded->doc = std::make_unique<pugi::xml_document>();
-    auto result = loaded->doc->load_buffer(loaded->content.data(), loaded->content.size());
+    auto result =
+        loaded->doc->load_buffer(loaded->content.data(), loaded->content.size(), pugi::parse_default | pugi::parse_comments);
     if (!result) {
         return std::unexpected(std::string("Failed to load XSD file '") + path.string() + "': " + result.description());
     }
-    auto schema_node = loaded->doc->first_child();
+    auto schema_node = loaded->doc->document_element();
     if (!schema_node) {
         return std::unexpected(std::string("XSD document has no root element"));
     }
@@ -240,9 +243,10 @@ void SchemaParser::IndexSchemaFileRecursive(pugi::xml_node schema_node,
             inc_loaded->content = std::move(*bytes);
             inc_loaded->line_starts = ComputeLineStarts(inc_loaded->content);
             inc_loaded->doc = std::make_unique<pugi::xml_document>();
-            if (!inc_loaded->doc->load_buffer(inc_loaded->content.data(), inc_loaded->content.size()))
+            if (!inc_loaded->doc->load_buffer(inc_loaded->content.data(), inc_loaded->content.size(),
+                                              pugi::parse_default | pugi::parse_comments))
                 continue;
-            auto inc_schema = inc_loaded->doc->first_child();
+            auto inc_schema = inc_loaded->doc->document_element();
             if (!inc_schema)
                 continue;
             inc_loaded->xsd_prefix = FindXsdPrefix(inc_schema);

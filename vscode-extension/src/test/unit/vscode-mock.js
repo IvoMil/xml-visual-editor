@@ -14,8 +14,13 @@ module.exports = {
   },
   Range: class {
     constructor(startLine, startChar, endLine, endChar) {
-      this.start = { line: startLine, character: startChar };
-      this.end = { line: endLine, character: endChar };
+      if (typeof startLine === 'object') {
+        this.start = startLine;
+        this.end = startChar;
+      } else {
+        this.start = { line: startLine, character: startChar };
+        this.end = { line: endLine, character: endChar };
+      }
     }
   },
   Position: class {
@@ -55,7 +60,78 @@ module.exports = {
     constructor(id) { this.id = id; }
   },
   MarkdownString: class {
-    constructor(value) { this.value = value; }
+    constructor(value = '') {
+      this.value = value;
+      this.isTrusted = false;
+    }
+    appendMarkdown(str) {
+      this.value += str;
+      return this;
+    }
+    appendText(str) {
+      this.value += str;
+      return this;
+    }
+    appendCodeblock(code, lang = '') {
+      this.value += '```' + lang + '\n' + code + '\n```\n';
+      return this;
+    }
+  },
+  SnippetString: class {
+    constructor(value = '') {
+      this.value = value;
+    }
+  },
+  CompletionItemKind: {
+    Text: 0,
+    Method: 1,
+    Function: 2,
+    Constructor: 3,
+    Field: 4,
+    Variable: 5,
+    Class: 6,
+    Interface: 7,
+    Module: 8,
+    Property: 9,
+    Unit: 10,
+    Value: 11,
+    Enum: 12,
+    Keyword: 13,
+    Snippet: 14,
+    Color: 15,
+    File: 16,
+    Reference: 17,
+    Folder: 18,
+    EnumMember: 19,
+    Constant: 20,
+    Struct: 21,
+    Event: 22,
+    Operator: 23,
+    TypeParameter: 24,
+  },
+  CompletionItemTag: { Deprecated: 1 },
+  CompletionItem: class {
+    constructor(label, kind) {
+      this.label = label;
+      this.kind = kind;
+    }
+  },
+  CompletionList: class {
+    constructor(items = [], isIncomplete = false) {
+      this.items = items;
+      this.isIncomplete = isIncomplete;
+    }
+  },
+  TabInputCustom: class {
+    constructor(uri, viewType) {
+      this.uri = uri;
+      this.viewType = viewType;
+    }
+  },
+  TabInputText: class {
+    constructor(uri) {
+      this.uri = uri;
+    }
   },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
   Diagnostic: class {
@@ -85,6 +161,7 @@ module.exports = {
   },
   window: {
     activeTextEditor: undefined,
+    tabGroups: { activeTabGroup: undefined, all: [] },
     createTextEditorDecorationType: () => ({ dispose: () => {} }),
     createOutputChannel: () => ({ appendLine: () => {}, dispose: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {}, trace: () => {} }),
     setStatusBarMessage: () => ({ dispose: () => {} }),
@@ -95,8 +172,10 @@ module.exports = {
     showOpenDialog: () => Promise.resolve(undefined),
   },
   workspace: {
-    getConfiguration: () => ({ get: () => undefined, update: () => Promise.resolve() }),
+    getConfiguration: () => ({ get: (_k, def) => def, update: () => Promise.resolve() }),
     applyEdit: () => Promise.resolve(true),
+    onDidChangeTextDocument: () => ({ dispose: () => {} }),
+    textDocuments: [],
   },
   env: {
     clipboard: { writeText: () => Promise.resolve(), readText: () => Promise.resolve('') },
@@ -107,6 +186,10 @@ module.exports = {
   },
   Uri: {
     file: (f) => ({ fsPath: f, toString: () => f }),
+    joinPath: (base, ...segs) => {
+      const joined = [base.fsPath || base.toString(), ...segs].join('/');
+      return { fsPath: joined, toString: () => joined };
+    },
   },
   languages: {
     getDiagnostics: () => [],

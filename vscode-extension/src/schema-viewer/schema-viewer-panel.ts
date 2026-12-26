@@ -16,6 +16,7 @@ import {
   SchemaViewerToHostMessage,
 } from '../shared-protocol/schema-viewer-protocol';
 import {
+  buildNoSchemaFallbackHtml,
   buildSchemaViewerHtml,
   openXsdSourceFileAtLine,
   recordSchemaSelectionInTracker,
@@ -71,10 +72,18 @@ interface SchemaSession {
 export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'xmlVisualEditor.schemaViewer';
 
-  private readonly sessions = new Map<string, SchemaSession>();
+  private readonly sessions = new Map<string, Set<SchemaSession>>();
   private readonly _onDidSelectSchemaElement =
     new vscode.EventEmitter<SchemaElementSelectionEvent>();
   readonly onDidSelectSchemaElement = this._onDidSelectSchemaElement.event;
+
+  private getPrimarySession(uriKey: string): SchemaSession | undefined {
+    const set = this.sessions.get(uriKey);
+    if (!set || set.size === 0) return undefined;
+    for (const s of set) if (s.webviewPanel.active) return s;
+    for (const s of set) if (s.webviewPanel.visible) return s;
+    return set.values().next().value;
+  }
 
   constructor(
     private readonly extensionContext: vscode.ExtensionContext,
@@ -85,7 +94,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
 
   /** If an `.xsd` Schema Viewer tab is already open, immediately switch mode and focus `elementPath`. */
   async focusElementPath(xsdUriStr: string, elementPath: string[], mode?: SchemaViewMode): Promise<boolean> {
-    const session = this.sessions.get(xsdUriStr);
+    const session = this.getPrimarySession(xsdUriStr);
     if (!session || !session.schemaId) return false;
     session.webviewPanel.reveal(undefined, false);
     if (mode) this.postMessage(session.webviewPanel.webview, { type: 'setViewMode', mode });
@@ -104,7 +113,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
 
   /** If an `.xsd` Schema Viewer tab is already open, immediately expand & focus an XSD target. */
   async focusXsdTarget(xsdUriStr: string, target: XsdCursorTarget): Promise<boolean> {
-    const session = this.sessions.get(xsdUriStr);
+    const session = this.getPrimarySession(xsdUriStr);
     if (!session || !session.schemaId) return false;
     session.webviewPanel.reveal(undefined, false);
     await this.sendOverviewForSchema(
@@ -122,12 +131,12 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
 
   /** Read the most recent selection made in Diagram or List View for an `.xsd` URI. */
   getLastSelection(xsdUriStr: string): SchemaElementSelectionEvent | undefined {
-    return this.sessions.get(xsdUriStr)?.lastSelection;
+    return this.getPrimarySession(xsdUriStr)?.lastSelection;
   }
 
   /** Switch an open Schema Viewer tab in-place to XSD Text View at the selected element's line. */
   async switchActiveToTextView(xsdUriStr: string): Promise<boolean> {
-    const session = this.sessions.get(xsdUriStr);
+    const session = this.getPrimarySession(xsdUriStr);
     if (!session) return false;
     const docPath = session.schemaFilePath ?? vscode.Uri.parse(xsdUriStr).fsPath;
     const src = session.lastSelection?.source;
@@ -180,38 +189,27 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       schemaFilePath: document.uri.fsPath,
       schemaBaseDir: path.dirname(document.uri.fsPath),
     };
-    this.sessions.set(uriKey, session);
+    const uriSet = this.sessions.get(uriKey) ?? new Set<SchemaSession>();
+    uriSet.add(session);
+    this.sessions.set(uriKey, uriSet);
 
-    const webviewRoot = vscode.Uri.joinPath(
-      this.extensionContext.extensionUri,
-      'dist',
-      'webviews',
-    );
-    webviewPanel.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [webviewRoot],
-    };
-    webviewPanel.webview.html = buildSchemaViewerHtml(
-      this.extensionContext.extensionUri,
-      webviewPanel.webview,
-    );
+    const webviewRoot = vscode.Uri.joinPath(this.extensionContext.extensionUri, 'dist', 'webviews');
+    webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [webviewRoot] };
+    webviewPanel.webview.html = buildSchemaViewerHtml(this.extensionContext.extensionUri, webviewPanel.webview);
 
     const msgSub = webviewPanel.webview.onDidReceiveMessage((raw: unknown) => {
       if (!raw || typeof raw !== 'object' || !('type' in raw)) return;
-      const msg = raw as SchemaViewerToHostMessage;
-      void this.handleMessage(msg, document, webviewPanel.webview, session);
+      void this.handleMessage(raw as SchemaViewerToHostMessage, document, webviewPanel.webview, session);
     });
-
     const viewStateSub = webviewPanel.onDidChangeViewState(() => {
-      if (webviewPanel.active && session.lastSelection) {
-        this._onDidSelectSchemaElement.fire(session.lastSelection);
-      }
+      if (webviewPanel.active && session.lastSelection) this._onDidSelectSchemaElement.fire(session.lastSelection);
     });
-
     webviewPanel.onDidDispose(() => {
       msgSub.dispose();
       viewStateSub.dispose();
-      this.sessions.delete(uriKey);
+      const set = this.sessions.get(uriKey);
+      set?.delete(session);
+      if (!set || set.size === 0) this.sessions.delete(uriKey);
     });
   }
 
@@ -223,9 +221,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     const elementPath = this.activeElementTracker.getPath(xmlUri.toString());
     const xsdPath = await this.schemaService.resolveSchemaFilePathForDocument(xmlDocument);
     if (!xsdPath) {
-      webviewPanel.webview.html = `<!DOCTYPE html><html><body style="padding:24px;font-family:var(--vscode-font-family);color:var(--vscode-foreground);">
-        <p>No XSD schema is associated with <b>${path.basename(xmlUri.fsPath)}</b>. Use <b>XML Visual Editor: Load XSD Schema</b> first.</p>
-      </body></html>`;
+      webviewPanel.webview.html = buildNoSchemaFallbackHtml(xmlUri.fsPath);
       return;
     }
 
@@ -357,12 +353,15 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
             session.webviewPanel.viewColumn,
             true,
           );
-        } else if (msg.targetView === 'grid') {
-          await vscode.commands.executeCommand('xmlVisualEditor.openXsdGridView', document.uri);
-        } else if (msg.targetView === 'list') {
-          await vscode.commands.executeCommand('xmlVisualEditor.openXsdListView', document.uri);
-        } else if (msg.targetView === 'diagram') {
-          await vscode.commands.executeCommand('xmlVisualEditor.openXsdDiagramView', document.uri);
+          break;
+        }
+        const cmdMap: Record<string, string> = {
+          grid: 'xmlVisualEditor.openXsdGridView',
+          list: 'xmlVisualEditor.openXsdListView',
+          diagram: 'xmlVisualEditor.openXsdDiagramView',
+        };
+        if (cmdMap[msg.targetView]) {
+          await vscode.commands.executeCommand(cmdMap[msg.targetView], document.uri);
         }
         break;
       }
@@ -400,7 +399,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
   ): Promise<void> {
     if (!this.engineClient.isReady()) {
       try {
-        await this.waitForEngineReady();
+        await this.engineClient.waitUntilReady();
       } catch {
         this.postMessage(webview, {
           type: 'showMessage',
@@ -485,11 +484,5 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
 
   private postMessage(webview: vscode.Webview, msg: HostToSchemaViewerMessage): void {
     void webview.postMessage(msg);
-  }
-  private waitForEngineReady(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => { disposable.dispose(); reject(new Error('Engine startup timeout')); }, 30000);
-      const disposable = this.engineClient.onReady(() => { clearTimeout(timer); disposable.dispose(); resolve(); });
-    });
   }
 }

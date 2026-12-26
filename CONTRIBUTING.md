@@ -13,6 +13,8 @@ Please use [GitHub Issues](https://github.com/IvoMil/xml-visual-editor/issues) w
 - **XML/XSD snippets** that trigger the bug (if applicable)
 - **Screenshots** if the issue is visual
 
+For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
 ## How to Suggest Features
 
 Open a [GitHub Issue](https://github.com/IvoMil/xml-visual-editor/issues) using the **Feature Request** template. Describe the problem you're trying to solve and your proposed solution.
@@ -28,43 +30,55 @@ Open a [GitHub Issue](https://github.com/IvoMil/xml-visual-editor/issues) using 
 ### Build Prerequisites
 
 - **CMake** 3.21+
-- **vcpkg** (manifest mode — dependencies are auto-installed)
-- **C++20 compiler**: MSVC 17+, GCC 12+, or Clang 15+
-- **Node.js** 18+ (for the VS Code extension)
+- **vcpkg** (manifest mode — dependencies are auto-installed via `VCPKG_ROOT`)
+- **C++23 compiler**: MSVC 17.8+ (Visual Studio 2022+), GCC 13+, or Clang 17+
+- **Node.js** 20+ and **npm** (for the VS Code extension and Playwright UI tests)
 
-### Building
+### Building & Testing
 
-**C++ core engine:**
+**C++ core engine & Catch2 tests:**
 ```bash
+# Windows
 cmake --preset ci
-cmake --build build/ci
+cmake --build build/ci --config Release
+ctest --test-dir build/ci -C Release --output-on-failure
+
+# Linux / macOS
+cmake --preset ci-linux
+cmake --build build/ci-linux
+ctest --test-dir build/ci-linux --output-on-failure
 ```
 
-**C++ tests:**
-```bash
-ctest --test-dir build/ci
-```
-
-**VS Code extension:**
+**VS Code extension, Mocha L2 unit tests & Playwright Chromium L3 UI tests:**
 ```bash
 cd vscode-extension
 npm install
 npm run compile
-npm test
+npm run lint
+npm run test:unit
+npm run test:webview
+```
+
+**Full quality gate (recommended before opening a PR):**
+```bash
+./scripts/quality_check.sh    # Linux / macOS
+.\scripts\quality_check.ps1   # Windows
 ```
 
 ### Coding Standards
 
-- **C++**: Google style, 120-character line limit, 4-space indent, `xve::` namespace
-- **TypeScript**: Strict mode, ESLint (airbnb-typescript-prettier), Prettier
-- **Naming**: PascalCase (types), snake_case (functions/variables), kPascalCase (constants)
-- **File size limit**: Keep individual source files under 500 lines
-- **Tests**: Catch2 for C++, Mocha for TypeScript — all changes must include tests
+See [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md) for the full guide:
+
+- **C++**: C++23, Google style, 120-character line limit, 4-space indent, `xve::` namespace
+- **TypeScript**: Strict mode, `@typescript-eslint/recommended`, Prettier
+- **Webviews**: Bundled Preact + `esbuild` under `dist/webviews/` with strict nonce CSP (zero `'unsafe-inline'` scripts)
+- **File size limit**: Keep individual production source files under 500 lines
+- **Tests**: Catch2 (C++), Mocha (TS unit/suite), and Playwright headless Chromium (webview DOM/layout/theme invariants) — all changes must include regression tests
 
 ### Submitting a Pull Request
 
-1. Ensure all tests pass (`ctest` for C++, `npm test` for TypeScript)
-2. Run formatting and linting checks
+1. Ensure `scripts/quality_check.ps1` / `scripts/quality_check.sh` passes cleanly
+2. Keep diffs focused and update documentation/changelog as appropriate
 3. Submit a PR against `main` with a descriptive title and description
 4. Reference any related issues in the PR description
 

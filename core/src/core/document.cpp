@@ -266,7 +266,7 @@ std::string Document::ToString(bool pretty_print, const std::string& indent, boo
 
 bool Document::SaveToFile(const std::filesystem::path& path, bool pretty_print) const {
     unsigned int flags = pretty_print ? pugi::format_indent : pugi::format_raw;
-    return doc_.save_file(path.string().c_str(), pretty_print ? "    " : "", flags);
+    return doc_.save_file(path.c_str(), pretty_print ? "    " : "", flags);
 }
 
 std::string Document::Version() const {

@@ -2,7 +2,7 @@
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
   "description": "Advanced XSD schema-aware XML editing with an interactive XMLSpy-style Grid Editor, Interactive XSD Schema Viewer, validation, completions, and live helper panels",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",
@@ -893,7 +893,8 @@
     }
   },
   "scripts": {
-    "compile": "tsc -p ./ && npm run typecheck:webview && npm run build:webviews",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\"",
+    "compile": "npm run clean && tsc -p ./ && npm run typecheck:webview && npm run build:webviews",
     "typecheck:webview": "tsc -p tsconfig.webview.json --noEmit",
     "build:webviews": "node esbuild.config.mjs",
     "watch:webviews": "node esbuild.config.mjs --watch",
@@ -905,7 +906,8 @@
     "pretest": "npm run compile",
     "test:unit:bdd": "mocha --ui bdd --require ./src/test/unit/mocha-setup.js \"out/test/unit/**/*.test.js\"",
     "test:unit:grid": "mocha --ui tdd --require ./src/test/unit/mocha-setup.js \"out/test/grid-view/**/*.test.js\"",
-    "test:unit": "npm run test:unit:bdd && npm run test:unit:grid",
+    "test:unit:suite": "mocha --ui tdd --require ./src/test/unit/mocha-setup.js \"out/test/suite/**/*.test.js\"",
+    "test:unit": "npm run test:unit:bdd && npm run test:unit:grid && npm run test:unit:suite",
     "test:webview": "playwright test",
     "test:all": "npm run test:unit && npm run test:webview",
     "test": "node ./out/test/runTest.js"

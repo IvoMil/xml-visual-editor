@@ -356,6 +356,7 @@ export class GridSelectionModel {
     this._activeCursor = state.activeCursor;
     this._fingerprints = state.fingerprints;
     this._initialReconcileDone = state.initialReconcileDone;
+    this._columnSel.reconcile(new Set(existingIds));
   }
 
   // ---- Axis-aware column selection API ----
@@ -439,21 +440,15 @@ export class GridSelectionModel {
     this._columnSel.setActiveCursor(columnId);
   }
 
-  /** Drop every column entry + anchor/cursor. Does NOT touch rows. */
-  clearColumns(): void {
-    this._columnSel.clear();
-  }
+  /** Drop every column entry + anchor/cursor without touching rows. */
+  clearColumns(): void { this._columnSel.clear(); }
 
-  /** Drop column entries whose parent nodeId no longer exists. Column
-   *  ids are synthesized (`${parent}#col/...`) so the engine never
-   *  emits them directly; the parent-existence check is the only
-   *  reconcile criterion. */
+  /** Drop column entries whose parent nodeId no longer exists. */
   reconcileColumns(existingParentIds: ReadonlySet<string>): void {
     this._columnSel.reconcile(existingParentIds);
   }
 
-  /** Debug invariant check. Throws on violation. Tests call this
-   *  directly after every mutation. */
+  /** Debug invariant check; throws on violation. */
   assertInvariants(): void {
     if (this._nodeIds.size > 0 && this._columnSel.size > 0) {
       throw new Error('GridSelectionModel: rows and columns both non-empty');
@@ -461,8 +456,7 @@ export class GridSelectionModel {
     this._columnSel.assertInvariants();
   }
 
-  /** Reset to fresh-open state; next reconcile behaves like the very
-   *  first (no fallback to first visible id). */
+  /** Reset to fresh-open state. */
   clear(): void {
     this.clearInternal();
     this._fingerprints = new Map();
@@ -476,27 +470,17 @@ export class GridSelectionModel {
     this._activeCursor = null;
   }
 
-  /** Drop row state without touching fingerprints / columns / initial
-   *  flag. Used by column-adding mutators to enforce mutual exclusion. */
   private clearRowInternal(): void {
-    if (this._nodeIds.size === 0 && this._anchor === null && this._activeCursor === null) {
-      return;
-    }
+    if (this._nodeIds.size === 0 && this._anchor === null && this._activeCursor === null) return;
     this._nodeIds = new Set();
     this._anchor = null;
     this._activeCursor = null;
   }
 
-  /**
-   * After a toggle that removed the current cursor, pick a replacement.
-   * Prefers the anchor when it survived; otherwise any remaining id.
-   * Called only when the set is guaranteed non-empty.
-   */
   private pickFallbackCursor(removedId: string): string {
     if (this._anchor !== null && this._anchor !== removedId && this._nodeIds.has(this._anchor)) {
       return this._anchor;
     }
-    const first = this._nodeIds.values().next().value;
-    return first as string;
+    return this._nodeIds.values().next().value as string;
   }
 }

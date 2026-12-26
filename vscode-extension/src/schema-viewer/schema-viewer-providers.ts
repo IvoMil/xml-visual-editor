@@ -1,7 +1,7 @@
-import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { buildBundledWebviewHtml } from '../shared/webview-html';
 import { GridViewPanel } from '../grid-view/grid-view-panel';
 import { SchemaSourceLocation, SchemaViewMode } from '../shared-protocol/schema-viewer-protocol';
 import { ActiveElementTracker } from '../services/active-element-tracker';
@@ -230,29 +230,28 @@ export async function replaceWithTextEditorAtLine(
   editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 }
 
+/** Escape and wrap a safe CSP-protected fallback HTML notice when an XML has no associated XSD. */
+export function buildNoSchemaFallbackHtml(xmlFilePath: string): string {
+  const safeName = path
+    .basename(xmlFilePath)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"></head><body style="padding:24px;font-family:var(--vscode-font-family);color:var(--vscode-foreground);"><p>No XSD schema is associated with <b>${safeName}</b>. Use <b>XML Visual Editor: Load XSD Schema</b> first.</p></body></html>`;
+}
+
 /** Build the CSP-hardened HTML shell for the bundled Schema Viewer webview. */
 export function buildSchemaViewerHtml(extensionUri: vscode.Uri, webview: vscode.Webview): string {
-  const nonce = crypto.randomBytes(16).toString('hex');
-  const scriptUri = webview.asWebviewUri(
-    vscode.Uri.joinPath(extensionUri, 'dist', 'webviews', 'schema-viewer.js'),
-  );
-  const styleUri = webview.asWebviewUri(
-    vscode.Uri.joinPath(extensionUri, 'dist', 'webviews', 'schema-viewer.css'),
-  );
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';" />
-  <link rel="stylesheet" href="${styleUri.toString()}" />
-  <title>XSD Schema Viewer</title>
-</head>
-<body>
-  <div id="schema-viewer-root"></div>
-  <script nonce="${nonce}" src="${scriptUri.toString()}"></script>
-</body>
-</html>`;
+  return buildBundledWebviewHtml({
+    extensionUri,
+    webview,
+    scriptFile: 'schema-viewer.js',
+    styleFile: 'schema-viewer.css',
+    rootId: 'schema-viewer-root',
+    title: 'XSD Schema Viewer',
+    allowInlineStyles: false,
+  });
 }
 
 /** Create a thin CustomTextEditorProvider wrapper that opens `SchemaViewerPanel` in Diagram or List mode. */

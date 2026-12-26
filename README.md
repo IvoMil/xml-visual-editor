@@ -4,7 +4,7 @@ Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an i
 
 ## Overview
 
-XML Visual Editor is a VS Code extension (with shared C++20 core engine, CLI tools, and planned Notepad++ plugin) that provides:
+XML Visual Editor is a VS Code extension (with shared C++23 core engine, CLI validator, and planned Notepad++ plugin) that provides:
 - **Interactive Grid View**: Full XMLSpy-style visual XML editor with auto-detected hybrid tables, inline editing, schema-aware header autocomplete & floating enum pickers, 2D spreadsheet selection, dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` Excel paste with automatic row/column creation), inline `<!--` comment columns (`Ctrl+K`), drag-and-drop reordering, Expand Fully / Collapse Unselected, live Helper Panel sync, and zero-prompt in-place Text ↔ Grid switching.
 - **XSD Multi-View Inspection Suite & Sample XML Generation**: Inspect any `.xsd` schema across four in-place views — **Text Editor** (default, configurable via `xmlVisualEditor.xsd.defaultView`), **XSD Diagram View** (dynamic XMLSpy-style SVG diagram with arbitrary-depth nested compositors & `<group ref>` pills), **XSD List View** (file-order declaration table with kind filters & direct `xs:include` jump), and **Read-Only XSD Grid View** — plus an XMLSpy-style **Generate Sample XML File** dialog opening valid generated XML directly in a new `Untitled-*.xml` tab.
 - **Text View with Schema-Aware Editing**: Context- and schema-aware IntelliSense completions, "Insert Required" mode, Tag Autoclose, `Ctrl+K` comment insertion, Pretty-Print / Linearize / Strip Whitespace, and Copy XPath.
@@ -13,10 +13,10 @@ XML Visual Editor is a VS Code extension (with shared C++20 core engine, CLI too
 
 All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`) built with `pugixml` and `nlohmann_json`, delivered as:
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
-- **CLI Tools** — Command-line XML validation and schema introspection
+- **CLI Tools** — Command-line XML well-formedness & XSD validation (`xve-validate`)
 - **Notepad++ Plugin** — C++ DLL with direct core engine integration (Windows, backlog)
 
-## Current Features (v1.1.1)
+## Current Features (v1.2.0)
 
 ### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity
@@ -25,7 +25,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - Atomic `IGridEditService` mutations (`gridEdit.*` JSON-RPC methods): cell edits, node/column renames with schema hints, schema-ordered element/row/comment insertion, multi-node/column/cell-block deletion, XML/CSV/TSV/column paste, drag-and-drop moves, and cell schema hints
 - `ISchemaGraphService` (`schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`) with arbitrary-depth nested compositors, `<group ref>` pills, file-order declaration list entries, and schema-conformant Sample XML generation
 - Direct-to-string JSON serialization for fast Grid View tree generation
-- Catch2 unit test suite (**175 test cases, 2,472 assertions**)
+- Catch2 unit test suite (**179 test cases, 2,530 assertions**)
 
 ### VS Code Extension (`vscode-extension/`)
 - **Interactive Grid Editor** (`dist/webviews/grid-view.js` — Preact + `esbuild`):
@@ -44,10 +44,10 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
   - **Elements**, **Attributes**, and **Info** panels live-synced with Text View, Grid View, and XSD views (including indexed sibling row tracking, double-click element insertion, and 250 ms delayed hover annotation pop-ups when Documentation is hidden)
   - Schema-aware completions, Insert Required mode, Pretty-Print / Linearize / Strip Whitespace, Tag Autoclose, Copy XPath, and real-time XSD validation
 - **Autonomous Test Suite**:
-  - L1: C++ Catch2 (`175` test cases / `2,472` assertions)
-  - L2: Node Mocha BDD + Grid View TDD (`675` unit tests)
-  - L3: Playwright headless Chromium real-DOM, geometry & interaction tests (`33` specs)
-  - Static gates: ESLint (`0` errors / `0` warnings), production file-size ceiling, and annotation gate
+  - L1: C++ Catch2 (`179` test cases / `2,530` assertions, tested on Windows + Ubuntu Linux CI)
+  - L2: Node Mocha BDD + Grid View TDD + Suite tests (`530` unit tests)
+  - L3: Playwright headless Chromium real-DOM, geometry, interaction, and Dark/Light WCAG contrast & narrow-sidebar overflow invariants (`43` tests across `9` specs)
+  - Static gates: ESLint (`0` errors / `0` warnings), strict `<= 500`-line file-size ceiling, and annotation gate
 
 ## Project Status
 
@@ -63,13 +63,13 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 | 7 | Interactive XMLSpy-Style XSD Schema Viewer | ✅ Complete |
 | 8 | Interactive Schema-Aware Grid Editor, Helper Panel Sync & Excel Copy/Paste (**v1.0.0**) | ✅ Complete |
 | 9 | XSD Multi-View Inspection Suite (Diagram, List, Read-Only Grid & Nested Compositors) | ✅ Complete |
-| 10 | Helper Panel UX (Double-Click Insert, Hover Tooltips) & Generate Sample XML File (**v1.1.0**) | ✅ Complete |
-| 11 | Architecture Hardening, Simplification & Test-Pyramid Closure | 📋 Planned |
-| Backlog | Notepad++ Plugin, CLI Tools & Multi-Platform CI VSIX | 📋 Backlog |
+| 10 | Helper Panel UX (Double-Click Insert, Hover Tooltips) & Generate Sample XML File (**v1.1.1**) | ✅ Complete |
+| 11 | Architecture Hardening, Preact Helper Panels, CLI Validator & Visual QA Suite (**v1.2.0**) | ✅ Complete |
+| Backlog | Notepad++ Plugin & Multi-Platform CI VSIX Releases | 📋 Backlog |
 
 ## Prerequisites
 
-- **C++20 compiler**: MSVC 17+ (Visual Studio 2022+), GCC 12+, or Clang 15+
+- **C++23 compiler**: MSVC 17.8+ (Visual Studio 2022+), GCC 13+, or Clang 17+
 - **CMake 3.21+**
 - **vcpkg** (package manager)
 - **Node.js 20+** and **npm** (for VS Code extension)
@@ -85,8 +85,8 @@ cd xml-visual-editor
 cmake --preset debug
 
 # Build & run C++ tests
-cmake --build build/debug
-ctest --test-dir build/debug -V
+cmake --build build/debug --config Debug
+ctest --test-dir build/debug -C Debug -V
 
 # Build & test VS Code extension (including Playwright Chromium UI suite)
 cd vscode-extension
@@ -99,16 +99,17 @@ npm run test:all
 
 ```
 xml-visual-editor/
-├── core/                    → C++20 core engine (static library + JSON-RPC server)
+├── core/                    → C++23 core engine (static library + JSON-RPC server)
 │   ├── include/             → Public headers
 │   ├── src/                 → Implementation
 │   └── tests/               → Catch2 unit tests
-├── vscode-extension/        → VS Code extension (TypeScript + Preact/esbuild webviews)
+├── vscode-extension/        → VS Code extension (TypeScript + 7 Preact/esbuild webviews)
 ├── notepad-plus-plus/       → Notepad++ plugin (C++ DLL, Windows — backlog)
-├── cli/                     → CLI tools (standalone binaries)
+├── cli/                     → CLI tools (`xve-validate`)
 ├── docs/                    → Public documentation (ARCHITECTURE, CHANGELOG, CODING_STANDARDS)
 ├── scripts/                 → Quality check & VSIX packaging scripts
-├── .github/                 → CI workflows, issue templates
+├── .github/                 → CI workflows, Dependabot, issue templates
+├── SECURITY.md              → Security & vulnerability disclosure policy
 ├── CMakeLists.txt           → Root build configuration
 ├── vcpkg.json               → Package dependencies
 └── CMakePresets.json        → Build presets
@@ -121,6 +122,7 @@ xml-visual-editor/
 - [Coding Standards](docs/CODING_STANDARDS.md)
 - [Changelog](docs/CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
 ## Quality Checks
 

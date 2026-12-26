@@ -1,55 +1,33 @@
 import * as assert from 'assert';
-import {
-  buildContentModelRows,
-  ContentModelNode,
-  getElementsScript,
-} from '../../shared/schema-table-renderer';
-import { getAttributesPanelHtml } from '../../panels/attributes-panel-html';
+import * as fs from 'fs';
+import * as path from 'path';
 import { createDefaultSampleXmlOptions } from '../../shared-protocol/sample-xml-protocol';
 
-describe('Helper Panel UX (Double-Click Insert & 250ms Hover Tooltips) & Sample XML Defaults', () => {
-  it('stamps data-insert-name and data-doc on insertable Elements rows and omits insert on wildcards', () => {
-    const elemNode: ContentModelNode = {
-      name: 'z',
-      node_type: 'element',
-      min_occurs: 0,
-      max_occurs: 'unbounded',
-      current_count: 0,
-      is_satisfied: true,
-      is_exhausted: false,
-      can_insert: true,
-      type_name: 'double',
-      documentation: 'Elevation of each cell',
-      children: [],
-    };
-    const html = buildContentModelRows(elemNode, 0, { rowIndex: 0 });
-    assert.ok(html.includes('data-insert-name="z"'));
-    assert.ok(html.includes('data-compositor-insert="false"'));
-    assert.ok(html.includes('data-doc="Elevation of each cell"'));
-
-    const wildNode: ContentModelNode = {
-      ...elemNode,
-      name: '*',
-      is_wildcard: true,
-      can_insert: false,
-    };
-    const wildHtml = buildContentModelRows(wildNode, 0, { rowIndex: 0 });
-    assert.ok(!wildHtml.includes('data-insert-name='));
-  });
-
-  it('includes delegated dblclick insert and 250ms hover tooltip logic in Elements & Attributes scripts', () => {
-    const elemScript = getElementsScript();
-    assert.ok(elemScript.includes("addEventListener('dblclick'"));
-    assert.ok(elemScript.includes('DOC_HOVER_DELAY_MS = 250'));
-    assert.ok(elemScript.includes('hide-doc'));
-
-    const attrHtml = getAttributesPanelHtml(
-      { tagColor: '#4EC9B0', attrColor: '#9CDCFE', attrValueColor: '#CE9178' },
-      '',
-    );
-    assert.ok(attrHtml.includes('id="docTooltip"'));
-    assert.ok(attrHtml.includes('DOC_HOVER_DELAY_MS = 250'));
-    assert.ok(attrHtml.includes('docColumnVisible'));
+describe('Helper Panel UX (Bundled Preact & 250ms Hover Tooltips) & Sample XML Defaults', () => {
+  it('ships bundled Preact webviews for all 4 Helper Panels with zero unsafe-inline scripts', () => {
+    const distDir = path.resolve(__dirname, '..', '..', '..', 'dist', 'webviews');
+    for (const name of [
+      'elements-panel',
+      'attributes-panel',
+      'info-panel',
+      'xml-actions-panel',
+    ]) {
+      assert.ok(fs.existsSync(path.join(distDir, `${name}.js`)), `missing ${name}.js`);
+      assert.ok(fs.existsSync(path.join(distDir, `${name}.css`)), `missing ${name}.css`);
+    }
+    const panelsDir = path.resolve(__dirname, '..', '..', '..', 'src', 'panels');
+    for (const file of [
+      'elements-panel.ts',
+      'attributes-panel.ts',
+      'info-panel.ts',
+      'xml-actions-provider.ts',
+    ]) {
+      const src = fs.readFileSync(path.join(panelsDir, file), 'utf8');
+      assert.ok(
+        !src.includes("script-src 'unsafe-inline'"),
+        `${file} must not allow unsafe-inline scripts`,
+      );
+    }
   });
 
   it('produces sensible XMLSpy-matching defaults for Sample XML generation', () => {

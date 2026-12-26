@@ -8,7 +8,6 @@ import {
 import {
   buildXsdAttributesPayload,
   buildXsdInfoDetails,
-  renderXsdElementsMetaHtml,
 } from '../../panels/xsd-helper-renderer';
 import { SchemaViewerStore } from '../../schema-viewer/model/schema-store';
 import {
@@ -18,7 +17,7 @@ import {
 import {
   createLocationSetsRoot,
   LOCATION_SETS_OVERVIEW,
-} from '../../schema-viewer/mock/location-sets-fixture';
+} from '../fixtures/schema-viewer/location-sets-fixture';
 import { GridWebviewStore } from '../../grid-view/model/grid-store';
 import { GridToHostMessage } from '../../shared-protocol/grid-protocol';
 import {
@@ -88,11 +87,6 @@ describe('XSD 1.0 Construct Metadata Catalog & Contextual Helper Renderers', () 
     assert.strictEqual(attrPayload.elementName, 'xs:schema');
     assert.ok(attrPayload.attributes.some((a) => a.name === 'xmlns:fews' && a.is_set));
     assert.ok(attrPayload.attributes.some((a) => a.name === 'version' && a.current_value === '1.0'));
-
-    const elementsHtml = renderXsdElementsMetaHtml(elSnap, '<div>mock children</div>');
-    assert.ok(elementsHtml.includes('Declared element'));
-    assert.ok(elementsHtml.includes('Allowed XSD 1.0 Children'));
-    assert.ok(elementsHtml.includes('&lt;xs:complexType&gt;'));
 
     const info = buildXsdInfoDetails(elSnap, 'Root documentation', ['A', 'B']);
     assert.strictEqual(info.name, 'xs:element');

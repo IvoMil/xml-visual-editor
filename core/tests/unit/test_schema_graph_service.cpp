@@ -503,7 +503,44 @@ TEST_CASE("SampleXmlGenerator produces valid XML honoring choice strategies, opt
         REQUIRE(grids_xml.find("<regular locationId=") != std::string::npos);
         auto diags = container.GetValidationService()->ValidateAgainstSchema(grids_xml, "grids_sx");
         REQUIRE(diags.empty());
+
+        xve::JsonRpcRequest init_req{
+            .jsonrpc = "2.0",
+            .method = "schema.getSampleXmlInitData",
+            .params = {{"schema_id", "grids_sx"}},
+            .id = 100,
+        };
+        auto init_resp = server.HandleRequest(init_req);
+        REQUIRE_FALSE(init_resp.error.has_value());
+        REQUIRE(init_resp.result.has_value());
+        REQUIRE((*init_resp.result)["targetNamespace"] == "http://www.wldelft.nl/fews");
+        REQUIRE((*init_resp.result)["rootElements"].size() == 1);
+        REQUIRE((*init_resp.result)["rootElements"][0] == "grids");
     }
+
+    // 5. In-memory LoadSchemaFromString with leading comment uses cached SchemaDocView for listEntries & group pills
+    const std::string mem_xsd = R"(<?xml version="1.0"?>
+<!-- Leading schema comment -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <!-- Section comment -->
+  <xs:element name="doc" type="DocType"/>
+  <xs:group name="SharedGrp">
+    <xs:sequence>
+      <xs:element name="alpha" type="xs:string"/>
+    </xs:sequence>
+  </xs:group>
+  <xs:complexType name="DocType">
+    <xs:sequence>
+      <xs:group ref="SharedGrp"/>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>)";
+    REQUIRE(container.GetSchemaService()->LoadSchemaFromString("mem_sx", mem_xsd));
+    auto mem_ov = container.GetSchemaGraphService()->GetGraphOverview("mem_sx");
+    REQUIRE_FALSE(mem_ov.contains("error"));
+    REQUIRE(mem_ov["overview"]["listEntries"].size() >= 4);
+    REQUIRE(mem_ov["rootNode"]["compositor"]["children"][0]["compositor"]["kind"] == "group");
+    REQUIRE(mem_ov["rootNode"]["compositor"]["children"][0]["compositor"]["label"] == "SharedGrp");
 
     std::filesystem::remove_all(tmp_dir);
 }

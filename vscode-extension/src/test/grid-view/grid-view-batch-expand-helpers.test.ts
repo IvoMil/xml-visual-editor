@@ -3,7 +3,7 @@ import {
   computeIdDelta,
   pickInnermostExpanded,
   RowDepthEntry,
-} from '../../grid-view/scripts/batch-expand-helpers';
+} from '../../grid-view/model/batch-expand-helpers';
 
 /**
  * Pure unit tests for the batch-expand helper primitives:

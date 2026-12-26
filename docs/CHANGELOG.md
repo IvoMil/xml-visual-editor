@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+### Highlights
+- **Architecture Hardening & Security Upgrade**: Migrated all four sidebar Helper Panels to `esbuild`-bundled Preact webviews with strict cryptographic script-nonce CSP (zero `'unsafe-inline'` scripts across the entire extension), unified C++ XSD DOM caching with shared-ownership `SchemaDocView`, delivered a working `xve-validate` CLI binary, cleaned up VSIX packaging, and expanded autonomous Dark/Light Playwright visual QA (`43` real-Chromium tests).
+
+### Added
+- **Working `xve-validate` CLI Tool**: Implemented `cli/src/validate_main.cpp` via `ServiceContainer` (`xve-validate <file.xml> [--schema <file.xsd>]`) returning standard exit codes (`0` = valid, `1` = validation errors, `2` = usage/I/O error) with `file:line:column` diagnostics.
+- **Autonomous Dark/Light Visual, Contrast & Layout Invariants Suite**: Added Playwright Chromium visual-invariants tests (`visual-invariants.spec.ts`) checking all 7 compiled webview bundles in both Dark and Light themes (WCAG 2.1 contrast ratios `>= 4.5:1`, narrow `260px` sidebar overflow checks, `DocTooltip` viewport clamping, flipped Grid table overlap, SVG Diagram geometry, and zero runtime/console errors).
+- **Open-Source Security & Dependency Governance**: Added `SECURITY.md`, `.github/dependabot.yml`, and `.github/ISSUE_TEMPLATE/config.yml`, plus updated `CONTRIBUTING.md`, `docs/CODING_STANDARDS.md`, `docs/ARCHITECTURE.md`, and `README.md` to C++23 and current architecture.
+
+### Changed
+- **Bundled Preact Sidebar Helper Panels (`XML Actions`, `Elements`, `Attributes`, `Info`)**: Migrated all four sidebar Helper Panels from inline HTML/JS strings to `esbuild`-bundled Preact webviews with strict cryptographic script-nonce CSP (`script-src 'nonce-...'`, zero `'unsafe-inline'` scripts across the entire extension), typed host-webview message contracts, zero HTML-teardown status updates in `XML Actions`, and a single shared `<DocTooltip delayMs={250} />` hover annotation component.
+- **Single-Source C++ XSD DOM Caching & Faster Schema Operations**: Exposed shared-ownership `SchemaDocView` snapshots directly from `SchemaParser` / `ISchemaService` so XSD Diagram View (`schema.getGraphOverview`, `schema.expandGraphNode`), XSD List View, and Sample XML generation (`schema.generateSampleXml`) read directly from already-parsed in-memory XSD DOMs with zero redundant disk re-reads, and added lightweight `schema.getSampleXmlInitData` for instant Sample XML dialog startup.
+- **Leaner Extension Packaging & Codebase Cleanup**: Removed over 3,000 lines of obsolete legacy Grid View and inline Helper Panel string-renderer code, relocated test fixtures out of production `src/`, split monolithic CSS/TS/C++ modules cleanly under the 500-line ceiling, added clean-before-compile (`npm run clean`), fixed `.vscodeignore` so sourcemaps (`*.map`) and compiled `out/test/**` files are never packaged into `.vsix`, and added a `release-unix` CMake preset for Linux/macOS packaging.
+
+### Fixed
+- **Grid View Drill-Box Width, Auto-Scroll on Expand, & Header Rename Dropdown Focus**: Sized `.grid-root` to `width: max-content; min-width: calc(100% - 12px)` and drill-box value tracks to `minmax(max-content, 1fr)` so wide tables and rightmost nested drill-boxes (`gridCorners` → `upperLeft` → `x`/`y`) extend outer borders evenly without clipping leaf values; auto-scrolled the Grid View viewport onto newly expanded drill-boxes/nodes; and updated the double-click header rename autocomplete dropdown to highlight and synchronously scroll to the currently edited column/element name.
+- **Editor Titlebar View-Switch Argument Guard (`nodeId.trim is not a function`)**: Guarded `openTextView`, `openSchemaViewer`, `openGenerateSampleXmlDialog`, `findXmlNodeOffset`, and `buildGridCursorContext` against VS Code passing non-string context objects (`{ groupId, editorIndex }`) as the second command argument when invoked from editor titlebar icons, and registered XML document formatting (`Shift+Alt+F`) for `untitled:` XML files.
+- **Narrow Sidebar & Light-Theme Visual Polish**: Fixed horizontal overflow in the `Attributes` Helper Panel at narrow (`260px`) sidebar widths (`table-layout: fixed` + ellipsis truncation) and fixed low-contrast text in `XSD List View` under VS Code Light themes.
+- **C++ Core, JSON-RPC & Extension Runtime Hardening**:
+  - Mapped malformed JSON-RPC `params` and `nlohmann::json::type_error` / `out_of_range` to `-32602 Invalid params` instead of `-32603 Internal error`.
+  - Sanitized `--` and trailing `-` in Grid View XML comment edits, stripped leading `<?xml ...?>` declarations during Grid View XML paste, and used native `std::filesystem::path::c_str()` for Windows Unicode save paths and `std::error_code` in `FileExists()`.
+  - Hardened `EngineClient` with `StringDecoder('utf8')` (preventing multi-byte UTF-8 corruption across stdout chunk boundaries), cleared `lineBuffer` on engine restart, coalesced concurrent `start()` calls, and cleaned up `waitForReady` listeners.
+  - Sanitized CSS color/font settings in `panel-utils.ts`, sent `document.close` on `onDidCloseTextDocument` to prevent engine memory leaks, added generation guards to `GridViewPanel.requestGridData`, `InfoPanelProvider.showElementInfo`, `AttributesPanelProvider`, `GridHelperBridge`, and `handleDocumentOpen`, reconciled column selections during `GridSelectionModel.reconcileWithFingerprints`, and guarded disposed webviews in `sample-xml-controller.ts`.
+- **Multi-Pane Split Editor Safety**: Updated `GridViewPanel` and `SchemaViewerPanel` to track multiple open webview panes per document URI so closing one split pane never clobbers a surviving pane or drops its diagnostics/session state.
+- **HTTP Schema Download & Helper Panel Hardening**: Fixed re-entrant `/g` regex matching for `<xs:include>`/`<xs:import>` downloads (now supporting both single and double quotes), added a 5-hop redirect cap and relative `Location` URL resolution in `SchemaService.httpGet()`, allowlisted executable commands in `XmlActionsProvider`, eliminated double-escaping of `&`/`<`/`>` in the `Info` panel, and escaped filenames with strict CSP in `SchemaViewerPanel`'s no-schema fallback notice.
+- **Cross-Platform CI & Test Coverage**: Wired all 11 previously skipped `src/test/suite/` test suites plus new C++ JSON-RPC/hardening Catch2 tests and TS host-controller/view-switch unit tests into automated checks, and added an `ubuntu-latest` C++ build + Catch2 CI matrix job alongside `windows-latest`.
+
 ## [1.1.1] - 2026-12-26
 
 ### Fixed

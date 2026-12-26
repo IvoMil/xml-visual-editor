@@ -217,6 +217,13 @@ auto SchemaServiceImpl::GetLoadedFiles(const std::string& schema_id) -> std::vec
     return parser->GetLoadedFiles();
 }
 
+auto SchemaServiceImpl::GetLoadedDocViews(const std::string& schema_id) const -> std::vector<SchemaDocView> {
+    const auto* parser = FindSchema(schema_id);
+    if (!parser)
+        return {};
+    return parser->GetLoadedDocViews();
+}
+
 auto SchemaServiceImpl::GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> {
     auto* parser = FindSchema(schema_id);
     if (!parser)

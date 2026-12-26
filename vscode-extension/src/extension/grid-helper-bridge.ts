@@ -57,6 +57,8 @@ export function registerCustomEditorHelperBridge(
     onCursorContextUpdated,
   } = deps;
 
+  let gridSelGen = 0;
+
   context.subscriptions.push(
     schemaViewerProvider.onDidSelectSchemaElement((sel) => {
       void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
@@ -76,47 +78,55 @@ export function registerCustomEditorHelperBridge(
     }),
 
     gridViewProvider.onDidChangeGridSelection(async (sel) => {
-      const uriKey = sel.document.uri.toString();
-      if (isXsdDocumentUri(sel.document.uri.fsPath)) {
-        const text = sel.document.getText();
-        const span = findXmlNodeOffset(text, sel.nodeId, sel.elementPath);
-        const tag = sel.elementPath[sel.elementPath.length - 1] ?? 'schema';
-        await syncXsdHelperPanels(sel.document.uri, text, span?.startOffset ?? 0, tag, {
-          engineClient,
-          schemaService,
-          elementsPanelProvider,
-          attributesPanelProvider,
-          infoPanelProvider,
-          xmlActionsProvider,
-        });
-        return;
+      const myGen = ++gridSelGen;
+      try {
+        const uriKey = sel.document.uri.toString();
+        if (isXsdDocumentUri(sel.document.uri.fsPath)) {
+          const text = sel.document.getText();
+          const span = findXmlNodeOffset(text, sel.nodeId, sel.elementPath);
+          const tag = sel.elementPath[sel.elementPath.length - 1] ?? 'schema';
+          await syncXsdHelperPanels(sel.document.uri, text, span?.startOffset ?? 0, tag, {
+            engineClient,
+            schemaService,
+            elementsPanelProvider,
+            attributesPanelProvider,
+            infoPanelProvider,
+            xmlActionsProvider,
+          });
+          return;
+        }
+
+        void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
+        xmlActionsProvider.setActiveFile(sel.document.uri.fsPath);
+
+        let schemaId = schemaService.getSchemaIdForDocument(uriKey);
+        if (!schemaId) {
+          await schemaService.loadSchemaForDocument(sel.document).catch(() => 'no-reference');
+          if (myGen !== gridSelGen) return;
+          schemaId = schemaService.getSchemaIdForDocument(uriKey);
+        }
+        xmlActionsProvider.setSchema(schemaId ?? '');
+        xmlActionsProvider.setValidationStatus(
+          vscode.languages.getDiagnostics(sel.document.uri).length,
+        );
+
+        const ctx = buildGridCursorContext(
+          {
+            documentUri: uriKey,
+            documentText: sel.document.getText(),
+            nodeId: sel.nodeId,
+            columnId: sel.columnId,
+            elementPath: sel.elementPath,
+          },
+          schemaId,
+        );
+        onCursorContextUpdated(ctx);
+        void elementsPanelProvider.update(ctx);
+        void attributesPanelProvider.update(ctx);
+        void infoPanelProvider.update(ctx);
+      } catch (err) {
+        console.error('[XVE GridHelperBridge] Selection sync failed:', err);
       }
-
-      void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
-      xmlActionsProvider.setActiveFile(sel.document.uri.fsPath);
-
-      let schemaId = schemaService.getSchemaIdForDocument(uriKey);
-      if (!schemaId) {
-        await schemaService.loadSchemaForDocument(sel.document).catch(() => 'no-reference');
-        schemaId = schemaService.getSchemaIdForDocument(uriKey);
-      }
-      xmlActionsProvider.setSchema(schemaId ?? '');
-      xmlActionsProvider.setValidationStatus(vscode.languages.getDiagnostics(sel.document.uri).length);
-
-      const ctx = buildGridCursorContext(
-        {
-          documentUri: uriKey,
-          documentText: sel.document.getText(),
-          nodeId: sel.nodeId,
-          columnId: sel.columnId,
-          elementPath: sel.elementPath,
-        },
-        schemaId,
-      );
-      onCursorContextUpdated(ctx);
-      void elementsPanelProvider.update(ctx);
-      void attributesPanelProvider.update(ctx);
-      void infoPanelProvider.update(ctx);
     }),
 
     elementsPanelProvider.onElementSelected((selection) => {

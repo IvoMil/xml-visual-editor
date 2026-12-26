@@ -2,7 +2,7 @@
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
   "description": "Advanced XSD schema-aware XML editing with an interactive XMLSpy-style Grid Editor, Interactive XSD Schema Viewer, validation, completions, and live helper panels",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",

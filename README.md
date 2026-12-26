@@ -16,7 +16,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - **CLI Tools** — Command-line XML validation and schema introspection
 - **Notepad++ Plugin** — C++ DLL with direct core engine integration (Windows, backlog)
 
-## Current Features (v1.1.0)
+## Current Features (v1.1.1)
 
 ### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity

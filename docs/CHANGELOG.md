@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-26
+
+### Fixed
+- **Marketplace License & Third-Party Notice Links**: Fixed the `THIRD_PARTY_LICENSES.md` link in `vscode-extension/README.md` (which `vsce` previously rewrote to a non-existent root path), pointed the License link directly to the public repository `LICENSE`, and added the MIT license text for Preact in `vscode-extension/THIRD_PARTY_LICENSES.md`.
+
 ## [1.1.0] - 2026-12-26
 
 ### Highlights

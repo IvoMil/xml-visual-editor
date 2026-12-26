@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 project(
     xml-visual-editor
-    VERSION 1.1.0
+    VERSION 1.1.1
     DESCRIPTION "Multi-platform XML editing toolkit with XSD schema awareness"
     LANGUAGES CXX
 )

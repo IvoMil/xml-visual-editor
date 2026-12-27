@@ -67,7 +67,7 @@ suite('XmlCompletionProvider — element completions', () => {
         makeNode({
           name: 'items',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           current_count: 3,
           is_satisfied: true,
           is_exhausted: false,

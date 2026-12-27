@@ -10,7 +10,7 @@ function mockEngineClient(opts: { ready?: boolean; result?: ValidationResult } =
     isReady: () => opts.ready ?? true,
     sendRequest: (method: string, params?: unknown) => {
       recorded.calls.push({ method, params });
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+       
       return Promise.resolve(opts.result ?? defaultResult);
     },
   };
@@ -122,7 +122,7 @@ describe('ValidationService', () => {
       await svc.validateDocument(doc);
       assert.strictEqual(engine.calls.length, 1);
       assert.strictEqual(engine.calls[0].method, 'validation.validateWellFormedness');
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+       
       assert.ok(
         engine.calls[0].params && (engine.calls[0].params as Record<string, unknown>).content,
       );
@@ -164,7 +164,7 @@ describe('ValidationService', () => {
       await svc.validateWithSchema(doc, 'schema_abc');
       assert.strictEqual(engine.calls.length, 1);
       assert.strictEqual(engine.calls[0].method, 'validation.validateSchema');
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+       
       assert.strictEqual(
         (engine.calls[0].params as Record<string, unknown>).schema_id,
         'schema_abc',

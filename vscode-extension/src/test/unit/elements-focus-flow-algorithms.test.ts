@@ -36,7 +36,7 @@ describe('Elements Panel - focus algorithms', () => {
         type_name: '',
         documentation: '',
         children: [moduleInstanceId, moduleInstanceSetId],
-      } as ContentModelNode;
+      };
 
       const valueType = makeNode({
         name: 'valueType',
@@ -88,7 +88,7 @@ describe('Elements Panel - focus algorithms', () => {
         type_name: '',
         documentation: '',
         children: [locationId, locationSetId],
-      } as ContentModelNode;
+      };
 
       const model: ContentModelNode[] = [
         description,
@@ -250,16 +250,16 @@ describe('Elements Panel - focus algorithms', () => {
         node_type: 'compositor',
         name: null,
         min_occurs: 1,
-        max_occurs: 'unbounded' as any,
+        max_occurs: 'unbounded',
         current_count: 1,
         is_satisfied: true,
         is_exhausted: false,
         can_insert: true,
         type_name: '',
         documentation: '',
-        active_branch: 'activity' as any,
+        active_branch: 'activity',
         children: [activity, parallel, sequence],
-      } as ContentModelNode;
+      };
 
       const model: ContentModelNode[] = [properties, choiceNode];
 
@@ -303,16 +303,16 @@ describe('Elements Panel - focus algorithms', () => {
         node_type: 'compositor',
         name: null,
         min_occurs: 1,
-        max_occurs: 'unbounded' as any,
+        max_occurs: 'unbounded',
         current_count: 1,
         is_satisfied: true,
         is_exhausted: false,
         can_insert: true,
         type_name: '',
         documentation: '',
-        active_branch: 'activity' as any,
+        active_branch: 'activity',
         children: [activity, parallel, sequence],
-      } as ContentModelNode;
+      };
       const model: ContentModelNode[] = [
         makeNode({
           name: 'properties',
@@ -375,9 +375,9 @@ describe('Elements Panel - focus algorithms', () => {
         can_insert: false,
         type_name: '',
         documentation: '',
-        active_branch: 'activity' as any,
+        active_branch: 'activity',
         children: [activity, parallel, sequence],
-      } as ContentModelNode;
+      };
 
       const model: ContentModelNode[] = [properties, choiceNode];
 

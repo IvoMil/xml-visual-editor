@@ -149,9 +149,9 @@ describe('Elements Panel - focus algorithms', () => {
         can_insert: false,
         type_name: '',
         documentation: '',
-        active_branch: 'timeZeroFormattingString' as any,
+        active_branch: 'timeZeroFormattingString',
         children: [simpleString, timeZeroFormattingString, currentTimeFormattingString],
-      } as ContentModelNode;
+      };
 
       const model: ContentModelNode[] = [choiceNode];
 

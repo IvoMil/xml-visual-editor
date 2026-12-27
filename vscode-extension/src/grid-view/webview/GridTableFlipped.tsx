@@ -55,7 +55,7 @@ export function FlippedTableRegion({
       key={`fhdr-${iconKey}`}
       class="g-row r-trow t-header r-flipped g-col-headers d-0"
       data-depth={0}
-      style={{ '--depth': 0 } as StyleObj}
+      style={{ '--depth': 0 }}
     >
       {externalGutter ? null : (
         <span
@@ -118,7 +118,7 @@ export function FlippedTableRegion({
         class={`g-row r-trow r-flipped d-0${isColSel ? ' selected column-selected' : ''}`}
         data-column-id={cid}
         data-depth={0}
-        style={{ '--depth': 0 } as StyleObj}
+        style={{ '--depth': 0 }}
       >
         {externalGutter ? null : <IndentCells count={1} gridRowSpan={spanCount} />}
         <span
@@ -214,7 +214,7 @@ export function FlippedTableRegion({
   }
 
   return (
-    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth } as StyleObj}>
+    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth }}>
       <IndentCells count={depth} />
       {externalGutter ? (
         <span

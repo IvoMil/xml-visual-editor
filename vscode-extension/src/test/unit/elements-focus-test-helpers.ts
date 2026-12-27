@@ -13,5 +13,5 @@ export function makeNode(overrides: Partial<ContentModelNode> & { name: string }
     documentation: '',
     children: [],
     ...overrides,
-  } as ContentModelNode;
+  };
 }

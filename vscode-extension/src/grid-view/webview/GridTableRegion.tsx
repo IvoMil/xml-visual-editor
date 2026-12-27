@@ -177,7 +177,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       key={`hdr-${iconKey}`}
       class="g-row r-trow t-header g-col-headers d-0"
       data-depth={0}
-      style={{ '--depth': 0 } as StyleObj}
+      style={{ '--depth': 0 }}
     >
       {externalGutter ? null : (
         <span
@@ -223,7 +223,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
                 class="g-col-resizer"
                 title="Drag to resize column; double-click to auto-fit"
                 onMouseDown={(ev) => {
-                  const hdr = (ev.currentTarget as HTMLElement).parentElement;
+                  const hdr = (ev.currentTarget).parentElement;
                   if (hdr) onStartResizeColumn(ev, cid, hdr);
                 }}
                 onDblClick={(ev) => {
@@ -267,7 +267,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
         data-node-id={node.nodeId}
         data-node-type="element"
         data-depth={0}
-        style={{ '--depth': 0 } as StyleObj}
+        style={{ '--depth': 0 }}
       >
         {externalGutter ? null : <IndentCells count={1} gridRowSpan={spanCount} />}
         <span
@@ -374,7 +374,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
   }
 
   return (
-    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth } as StyleObj}>
+    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth }}>
       <IndentCells count={depth} />
       {externalGutter ? (
         <span

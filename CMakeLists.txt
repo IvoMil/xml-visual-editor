@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.21)
 
 project(
     xml-visual-editor
-    VERSION 1.2.0
-    DESCRIPTION "Multi-platform XML editing toolkit with XSD schema awareness"
+    VERSION 1.2.1
+    DESCRIPTION "VS Code XML editing toolkit with XSD schema awareness"
     LANGUAGES CXX
 )
 
@@ -15,7 +15,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ── Options ─────────────────────────────────────────────────────────────────
 option(XVE_BUILD_TESTS "Build unit and integration tests" ON)
 option(XVE_BUILD_BENCHMARKS "Build benchmarks" OFF)
-option(XVE_BUILD_NPP_PLUGIN "Build Notepad++ plugin (Windows only)" OFF)
 option(XVE_BUILD_CLI "Build CLI tools" ON)
 
 # ── Dependencies (vcpkg) ───────────────────────────────────────────────────
@@ -37,8 +36,4 @@ add_subdirectory(core)
 
 if(XVE_BUILD_CLI)
     add_subdirectory(cli)
-endif()
-
-if(XVE_BUILD_NPP_PLUGIN AND WIN32)
-    add_subdirectory(notepad-plus-plus)
 endif()

@@ -41,8 +41,6 @@ vscode-extension/*.vsix
 # Resource schemas (local analysis only, not committed)
 resources/Delft_FEWS_schemas/
 
-# Notepad++ plugin
-notepad-plus-plus/*.dll
 
 # OS
 .DS_Store

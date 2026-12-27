@@ -195,7 +195,7 @@ suite('XmlCompletionProvider — completion filter regression tests', () => {
           name: null,
           node_type: 'choice',
           is_exhausted: false,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           children: [
             makeNode({ name: 'optX', is_exhausted: false }),
             makeNode({ name: 'optY', is_exhausted: false }),
@@ -223,7 +223,7 @@ suite('Bug A regression — Rule 2b parentChoiceNode.cursor_adjacent guard', () 
           name: null,
           node_type: 'choice',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           is_exhausted: false,
           cursor_adjacent: true,
           children: [
@@ -263,7 +263,7 @@ suite('Bug A regression — Rule 2b parentChoiceNode.cursor_adjacent guard', () 
           name: null,
           node_type: 'choice',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           is_exhausted: false,
           cursor_adjacent: false,
           children: [
@@ -308,7 +308,7 @@ suite('Bug A regression — Rule 2b parentChoiceNode.cursor_adjacent guard', () 
           name: null,
           node_type: 'choice',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           is_exhausted: false,
           // cursor_adjacent not set → undefined
           children: [

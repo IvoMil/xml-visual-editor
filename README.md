@@ -1,10 +1,10 @@
 # XML Visual Editor
 
-Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid Editor**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
+VS Code extension and C++23 toolkit for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid Editor**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
 
 ## Overview
 
-XML Visual Editor is a VS Code extension (with shared C++23 core engine, CLI validator, and planned Notepad++ plugin) that provides:
+XML Visual Editor is a VS Code extension backed by a shared C++23 core engine (plus a standalone CLI validator) that provides:
 - **Interactive Grid View**: Full XMLSpy-style visual XML editor with auto-detected hybrid tables, inline editing, schema-aware header autocomplete & floating enum pickers, 2D spreadsheet selection, dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` Excel paste with automatic row/column creation), inline `<!--` comment columns (`Ctrl+K`), drag-and-drop reordering, Expand Fully / Collapse Unselected, live Helper Panel sync, and zero-prompt in-place Text ↔ Grid switching.
 - **XSD Multi-View Inspection Suite & Sample XML Generation**: Inspect any `.xsd` schema across four in-place views — **Text Editor** (default, configurable via `xmlVisualEditor.xsd.defaultView`), **XSD Diagram View** (dynamic XMLSpy-style SVG diagram with arbitrary-depth nested compositors & `<group ref>` pills), **XSD List View** (file-order declaration table with kind filters & direct `xs:include` jump), and **Read-Only XSD Grid View** — plus an XMLSpy-style **Generate Sample XML File** dialog opening valid generated XML directly in a new `Untitled-*.xml` tab.
 - **Text View with Schema-Aware Editing**: Context- and schema-aware IntelliSense completions, "Insert Required" mode, Tag Autoclose, `Ctrl+K` comment insertion, Pretty-Print / Linearize / Strip Whitespace, and Copy XPath.
@@ -14,9 +14,8 @@ XML Visual Editor is a VS Code extension (with shared C++23 core engine, CLI val
 All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`) built with `pugixml` and `nlohmann_json`, delivered as:
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
 - **CLI Tools** — Command-line XML well-formedness & XSD validation (`xve-validate`)
-- **Notepad++ Plugin** — C++ DLL with direct core engine integration (Windows, backlog)
 
-## Current Features (v1.2.0)
+## Current Features (v1.2.1)
 
 ### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity
@@ -65,14 +64,15 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 | 9 | XSD Multi-View Inspection Suite (Diagram, List, Read-Only Grid & Nested Compositors) | ✅ Complete |
 | 10 | Helper Panel UX (Double-Click Insert, Hover Tooltips) & Generate Sample XML File (**v1.1.1**) | ✅ Complete |
 | 11 | Architecture Hardening, Preact Helper Panels, CLI Validator & Visual QA Suite (**v1.2.0**) | ✅ Complete |
-| Backlog | Notepad++ Plugin & Multi-Platform CI VSIX Releases | 📋 Backlog |
+| 11.x | Maintenance: ESLint 10 Flat Config, TypeScript 5.9, Node 22 CI & Notepad++ Scaffold Removal (**v1.2.1**) | ✅ Complete |
+| Backlog | Multi-Platform CI VSIX Releases & Validation Quick Fixes | 📋 Backlog |
 
 ## Prerequisites
 
 - **C++23 compiler**: MSVC 17.8+ (Visual Studio 2022+), GCC 13+, or Clang 17+
 - **CMake 3.21+**
 - **vcpkg** (package manager)
-- **Node.js 20+** and **npm** (for VS Code extension)
+- **Node.js 20.19+ / 22 LTS** and **npm** (for VS Code extension)
 
 ## Quick Start
 
@@ -104,7 +104,6 @@ xml-visual-editor/
 │   ├── src/                 → Implementation
 │   └── tests/               → Catch2 unit tests
 ├── vscode-extension/        → VS Code extension (TypeScript + 7 Preact/esbuild webviews)
-├── notepad-plus-plus/       → Notepad++ plugin (C++ DLL, Windows — backlog)
 ├── cli/                     → CLI tools (`xve-validate`)
 ├── docs/                    → Public documentation (ARCHITECTURE, CHANGELOG, CODING_STANDARDS)
 ├── scripts/                 → Quality check & VSIX packaging scripts

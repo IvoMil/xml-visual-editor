@@ -184,7 +184,7 @@ suite('XmlCompletionProvider — choice group filtering', () => {
           name: null,
           node_type: 'choice',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           is_exhausted: false,
           cursor_adjacent: true,
           children: [
@@ -422,7 +422,7 @@ suite('XmlCompletionProvider — inactive branches and exhausted satisfied eleme
           name: null,
           node_type: 'choice',
           min_occurs: 1,
-          max_occurs: 'unbounded' as any,
+          max_occurs: 'unbounded',
           is_exhausted: false,
           cursor_adjacent: true,
           active_branch: 'activity',

@@ -1,25 +1,25 @@
-# Architecture — XML Visual Editor (C++ Multi-Platform)
+# Architecture — XML Visual Editor
 
 ## Overview
 
-XML Visual Editor is a multi-platform XML editing toolkit with XSD schema awareness.
-A shared C++ core engine provides XML/XSD processing, exposed through platform-specific
-frontends for VS Code, Notepad++, and command-line use.
+XML Visual Editor is a VS Code XML editing toolkit with XSD schema awareness.
+A shared platform-independent C++23 core engine provides all XML/XSD processing,
+exposed through the VS Code extension (JSON-RPC) and a standalone CLI validator.
 
 ## Architecture Diagram
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Platform Frontends                         │
-│                                                               │
-│  ┌──────────────────┐  ┌──────────────┐  ┌───────────────┐  │
-│  │  VS Code Extension│  │ Notepad++    │  │  CLI Tools    │  │
-│  │  (TypeScript)     │  │ Plugin (C++) │  │  (C++)        │  │
-│  │  JSON-RPC Client  │  │ Static Link  │  │  Static Link  │  │
-│  └────────┬─────────┘  └──────┬───────┘  └───────┬───────┘  │
-│           │ JSON-RPC           │ Direct C++ API    │ C++ API  │
-│           │ stdin/stdout       │                   │          │
-│  ┌────────┴────────────────────┴───────────────────┴───────┐ │
+│                         Frontends                           │
+│                                                             │
+│  ┌──────────────────────────────┐  ┌─────────────────────┐  │
+│  │  VS Code Extension           │  │  CLI Validator      │  │
+│  │  (TypeScript + Preact)       │  │  (xve-validate)     │  │
+│  │  JSON-RPC Client             │  │  Static Link        │  │
+│  └──────────────┬───────────────┘  └──────────┬──────────┘  │
+│                 │ JSON-RPC                    │ C++ API     │
+│                 │ stdin/stdout                │             │
+│  ┌──────────────┴─────────────────────────────┴──────────┐  │
 │  │                  C++ Core Engine                         │ │
 │  │  ┌─────────────────────────────────────────────────┐    │ │
 │  │  │              Service Layer                       │    │ │
@@ -58,7 +58,7 @@ Platform-independent shared library providing all XML/XSD processing logic.
 - `services/grid_edit_service.h` — Atomic Grid View mutations (cell edits, renames, comments, paste, drag-move, schema hints)
 - `services/schema_graph_service.h` — Interactive XSD schema diagram graph, file-order declaration list, symbol search, and Sample XML generation
 - `jsonrpc/jsonrpc_server.h` — JSON-RPC 2.0 server (stdin/stdout)
-- `export.h` & `version.h` — Shared library export macros and semantic version constants
+- `version.h` — Semantic version constant
 
 **Key types** (namespace `xve`):
 - `Document` — parsed XML document handle
@@ -104,8 +104,7 @@ TypeScript extension spawning the engine binary and providing **7 `esbuild`-bund
 - Commands (validate, insert element, format, Copy XPath, Generate Sample XML, view switching)
 
 **Cursor context classification stays client-side** in TypeScript — it is pure text
-parsing (not schema-dependent) and avoids per-keystroke content transfer to engine.
-Notepad++ will implement cursor context via Scintilla API.
+parsing (not schema-dependent) and avoids per-keystroke content transfer to the engine.
 
 #### 3.1 Document Grid View (`vscode-extension/src/grid-view/`)
 
@@ -149,14 +148,7 @@ Grid View  ←──gridView.getTreeData────←────────�
 
 **C++ Services:** `GridViewService` (direct-to-string JSON tree/table data with hybrid table-run detection) and `GridEditService` (`gridEdit.*` atomic mutation engine) in the service layer.
 
-### 4. Notepad++ Plugin (`notepad-plus-plus/`)
-
-Windows-only C++ DLL linking core as a static library:
-- Plugin menu commands
-- Dockable panels for schema/validation info
-- Scintilla messaging for editor operations
-
-### 5. CLI Tools (`cli/`)
+### 4. CLI Tools (`cli/`)
 
 Standalone command-line binary linked against `xve-core`:
 - `xve-validate <file.xml> [--schema <file.xsd>]` — XML well-formedness and XSD schema validation with file:line:column diagnostics (`0` = valid, `1` = validation errors, `2` = usage/I/O error)
@@ -165,13 +157,12 @@ Standalone command-line binary linked against `xve-core`:
 
 - **CMake 3.21+** with `CMakePresets.json` (`debug`, `release`, `release-unix`, `ci`, `ci-linux`) and **C++23** (`cxx_std_23`)
 - **vcpkg** manifest mode for dependencies (`pugixml`, `nlohmann-json`, `catch2`)
-- **Targets**: `xve-core` (STATIC), `xve-engine` (EXE), `xve-validate` (EXE), `xve-tests` (EXE), `xve-bench-grid` (EXE), `xve-npp-plugin` (DLL, backlog)
+- **Targets**: `xve-core` (STATIC), `xve-engine` (EXE), `xve-validate` (EXE), `xve-tests` (EXE), `xve-bench-grid` (EXE)
 
 ## Layer Rules
 
 1. Core engine has **no platform-specific code** (no Win32, GTK, Qt, VS Code API)
 2. VS Code extension communicates with engine **only via JSON-RPC**
-3. Notepad++ plugin may use Win32 API; links core statically
-4. All data crossing layer boundaries is **JSON-serializable**
-5. Services accessed through **ServiceContainer** (singleton)
+3. All data crossing layer boundaries is **JSON-serializable**
+4. Services accessed through **ServiceContainer** (singleton)
 

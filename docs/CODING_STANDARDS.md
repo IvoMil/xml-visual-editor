@@ -51,7 +51,7 @@
 | C++ | `clang-format` | `.clang-format` (Google + 120 chars, C++23) |
 | C++ | `clang-tidy` | `.clang-tidy` (modernize, cppcoreguidelines, readability) |
 | TypeScript | `Prettier` | `vscode-extension/.prettierrc` |
-| TypeScript | `ESLint` | `vscode-extension/.eslintrc.json` |
+| TypeScript | `ESLint` | `vscode-extension/eslint.config.mjs` |
 
 ## Documentation
 

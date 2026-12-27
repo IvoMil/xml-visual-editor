@@ -6,7 +6,6 @@ import { GridValidationDiagnostic } from '../../shared-protocol/grid-protocol';
 import { computeGridCols } from '../model/compute-grid-cols';
 import { groupChildSegments } from '../model/group-table-runs';
 import { GridTableRegion } from './GridTableRegion';
-import { StyleObj } from './grid-table-shared';
 import {
   hasSeparateTextValueRow,
   IndentCells,
@@ -178,7 +177,7 @@ function renderTreeLadder(
           data-node-id={member.nodeId}
           data-node-type="element"
           data-depth={0}
-          style={{ '--depth': 0 } as StyleObj}
+          style={{ '--depth': 0 }}
         >
           <span class="g-cell c-name" style={{ gridColumn: '1 / -1' }}>
             <span class="expand-toggle" data-node-id={member.nodeId} data-expanded="true">
@@ -195,7 +194,7 @@ function renderTreeLadder(
           data-node-id={`${member.nodeId}/#text`}
           data-node-type="text"
           data-depth={1}
-          style={{ '--depth': 1 } as StyleObj}
+          style={{ '--depth': 1 }}
         >
           <IndentCells depth={1} offIconKey={offKey} />
           <span class="g-cell c-value g-editable" style={{ gridColumn: '2 / -1' }}>
@@ -216,7 +215,7 @@ function renderTreeLadder(
     <div
       key={`ladder-${groupNodeId}`}
       class={`g-row r-tbox-wrap d-${depth}`}
-      style={{ '--depth': depth } as StyleObj}
+      style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} />
       <div
@@ -274,7 +273,7 @@ function renderSegmentedChildren(
           data-node-id={groupNodeId}
           data-node-type="element"
           data-depth={depth}
-          style={{ '--depth': depth } as StyleObj}
+          style={{ '--depth': depth }}
         >
           <IndentCells depth={depth} />
           <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / -1` }}>
@@ -355,7 +354,7 @@ export function renderTreeNode(
       role="treeitem"
       aria-level={depth + 1}
       aria-expanded={expandable ? (node.isExpanded ? 'true' : 'false') : undefined}
-      style={{ '--depth': depth } as StyleObj}
+      style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} offIconKey={offIconKey} />
       <span

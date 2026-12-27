@@ -4,10 +4,7 @@ import { CursorContext } from '../services/cursor-tracking-service';
 import { ContentModelNode } from '../shared/schema-table-renderer';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
-import {
-  HostToElementsMessage,
-  HelperContentModelNode,
-} from '../shared-protocol/helper-panels-protocol';
+import { HostToElementsMessage } from '../shared-protocol/helper-panels-protocol';
 import {
   markCursorPosition,
   computeFocusedChild,
@@ -208,7 +205,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
 
       this.post({
         type: 'updateModel',
-        contentModel: result.content_model as HelperContentModelNode[],
+        contentModel: result.content_model,
         readOnly: true,
       });
     } catch (err) {
@@ -301,7 +298,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
 
       this.post({
         type: 'updateModel',
-        contentModel: result.content_model as HelperContentModelNode[],
+        contentModel: result.content_model,
         focusedChild: focused,
         readOnly: false,
       });

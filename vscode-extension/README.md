@@ -1,6 +1,6 @@
 # XML Visual Editor
 
-Multi-platform toolkit for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid View**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
+VS Code extension for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid View**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
 
 ![XML Visual Editor overview](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/schema-aware-editing.gif)
 

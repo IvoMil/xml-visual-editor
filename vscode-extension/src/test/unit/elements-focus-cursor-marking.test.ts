@@ -68,7 +68,7 @@ describe('Elements Panel - focus algorithms', () => {
         type_name: '',
         documentation: '',
         children: [moduleInstanceId, moduleInstanceSetId],
-      } as ContentModelNode;
+      };
 
       const parameterId = makeNode({ name: 'parameterId' });
       const model: ContentModelNode[] = [choiceNode, parameterId];
@@ -245,7 +245,7 @@ describe('Elements Panel - focus algorithms', () => {
         type_name: '',
         documentation: '',
         children: [inactiveChild, activeChild],
-      } as ContentModelNode;
+      };
 
       const model: ContentModelNode[] = [choiceNode];
 

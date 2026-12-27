@@ -45,7 +45,7 @@ export function mockDocument(content: string, scheme = 'file'): vscode.TextDocum
 export const noToken: vscode.CancellationToken = {
   isCancellationRequested: false,
   onCancellationRequested: () => ({ dispose: () => {} }),
-} as any;
+};
 
 export function makeNode(overrides: Partial<ContentModelNode> = {}): ContentModelNode {
   return {

@@ -60,7 +60,7 @@ export function renderCommentRow(
       data-node-id={comment.nodeId}
       data-node-type="comment"
       data-depth={depth}
-      style={{ '--depth': depth } as StyleObj}
+      style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} />
       <span class="g-cell c-comment g-editable" style={{ gridColumn: `${depth + 1} / -1` }}>
@@ -133,7 +133,7 @@ export function renderLeafElement(
       data-node-id={child.nodeId}
       data-node-type="element"
       data-depth={depth}
-      style={{ '--depth': depth } as StyleObj}
+      style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} offIconKey={offIconKey} />
       <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>
@@ -168,7 +168,7 @@ export function renderTextValueRow(
       data-node-id={textId}
       data-node-type="text"
       data-depth={depth}
-      style={{ '--depth': depth } as StyleObj}
+      style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} />
       <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>

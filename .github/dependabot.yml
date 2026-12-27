@@ -8,6 +8,19 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: "development"
+    ignore:
+      # Pinned to engines.vscode (^1.85.0) to preserve broad VS Code user compatibility
+      - dependency-name: "@types/vscode"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Keep aligned with VS Code's Electron Node LTS runtime (avoid bleeding-edge Node APIs)
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # @vscode/test-electron v3+ requires Node >=22 and v4 requires Node >=24.5
+      - dependency-name: "@vscode/test-electron"
+        update-types: ["version-update:semver-major"]
+      # Hold TypeScript on 5.x until @typescript-eslint officially supports >=6.1 / 7.x
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

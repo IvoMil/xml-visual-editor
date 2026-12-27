@@ -19,7 +19,7 @@ function makeNode(overrides: Partial<ContentModelNode> & { name: string }): Cont
     documentation: '',
     children: [],
     ...overrides,
-  } as ContentModelNode;
+  };
 }
 
 function makeCompositor(
@@ -37,7 +37,7 @@ function makeCompositor(
     type_name: '',
     documentation: '',
     ...overrides,
-  } as ContentModelNode;
+  };
 }
 
 describe('markCursorPositionInBranch', () => {

@@ -114,7 +114,7 @@ describe('XmlActionsProvider', () => {
         {
           isCancellationRequested: false,
           onCancellationRequested: () => ({ dispose: () => {} }),
-        } as any,
+        },
       );
       provider.setValidationStatus(0);
 

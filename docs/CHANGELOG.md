@@ -4,7 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.2.1] - 2026-12-27
+
+### Highlights
+- **Dependency & Tooling Modernization**: Updated GitHub Actions (`actions/checkout@v7`, `actions/setup-node@v7` on Node 22 LTS, `actions/github-script@v9`, `actions/upload-artifact@v7`), migrated ESLint to v10 flat config (`eslint.config.mjs`) with `@typescript-eslint` v8, upgraded `typescript` (`5.9.3`), `prettier` (`3.10.x`), `mocha` (`12.x`), `glob` (`15.x`), and `@vscode/test-electron` (`2.5.x`), while preserving VS Code `>= 1.85.0` end-user compatibility via `.github/dependabot.yml` version pins.
+- **Focused VS Code & C++23 Codebase**: Removed the unused Notepad++ plugin scaffold (`notepad-plus-plus/`, `XVE_BUILD_NPP_PLUGIN`, `core/include/xmlvisualeditor/export.h`) and all Notepad++ references across build files and documentation.
+
+### Changed
+- **Dependency & CI Maintenance**: Updated GitHub Actions workflows (`actions/checkout@v7`, `actions/setup-node@v7` on Node 22 LTS, `actions/github-script@v9`, `actions/upload-artifact@v7`), migrated ESLint to v10 flat config (`eslint.config.mjs`) with `@typescript-eslint` v8, updated `typescript` (`5.9.3`), `prettier` (`3.10.x`), `mocha` (`12.x`), `glob` (`15.x`, removing obsolete `@types/glob`), and `@vscode/test-electron` (`2.5.x`), and tuned `.github/dependabot.yml` to pin `@types/vscode` (`^1.85.0`) and `@types/node` (`^20.0.0`) so end-user VS Code compatibility (`>=1.85.0`) remains preserved.
+
+### Removed
+- **Notepad++ Plugin Scaffold**: Removed the unused `notepad-plus-plus/` scaffold, `XVE_BUILD_NPP_PLUGIN` CMake option, unused `core/include/xmlvisualeditor/export.h` DLL header, and all Notepad++ references across documentation to focus the project cleanly on the VS Code extension and shared C++23 engine.
 
 ## [1.2.0] - 2026-12-26
 

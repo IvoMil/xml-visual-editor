@@ -14,7 +14,7 @@ function makeNode(overrides: Partial<ContentModelNode> & { name: string }): Cont
     documentation: '',
     children: [],
     ...overrides,
-  } as ContentModelNode;
+  };
 }
 
 describe('getFirstInsertableElement', () => {

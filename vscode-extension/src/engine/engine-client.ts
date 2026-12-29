@@ -51,6 +51,13 @@ export class EngineClient implements vscode.Disposable {
 
     const run = async (): Promise<void> => {
       const enginePath = this.resolveEnginePath();
+      if (process.platform !== 'win32' && fs.existsSync(enginePath)) {
+        try {
+          fs.chmodSync(enginePath, 0o755);
+        } catch {
+          // Ignore chmod errors on read-only mounts
+        }
+      }
       this.outputChannel.info(`Starting engine: ${enginePath}`);
       this.lineBuffer = '';
       this.stdoutDecoder = new StringDecoder('utf8');
@@ -200,6 +207,18 @@ export class EngineClient implements vscode.Disposable {
 
     if (fs.existsSync(devBuildUri.fsPath)) {
       return devBuildUri.fsPath;
+    }
+
+    const unixDevBuildUri = vscode.Uri.joinPath(
+      workspaceUri,
+      'build',
+      'debug',
+      'core',
+      `xve-engine${ext}`,
+    );
+
+    if (fs.existsSync(unixDevBuildUri.fsPath)) {
+      return unixDevBuildUri.fsPath;
     }
 
     // Fallback: bundled binary next to extension

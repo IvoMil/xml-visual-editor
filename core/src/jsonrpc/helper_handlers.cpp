@@ -53,7 +53,9 @@ auto AttributeInstanceInfoToJson(const AttributeInstanceInfo& attr) -> nlohmann:
             {"documentation", attr.documentation},
             {"is_wildcard", attr.is_wildcard},
             {"namespace_constraint", attr.namespace_constraint},
-            {"process_contents", attr.process_contents}};
+            {"process_contents", attr.process_contents},
+            {"source_file", attr.source_file},
+            {"source_line", attr.source_line}};
 }
 
 auto CompositorContextToJson(const CompositorContext& ctx) -> nlohmann::json {
@@ -176,6 +178,10 @@ void RegisterHelperHandlers(JsonRpcServer& server) {
             }
             if (!result->appinfo.empty()) {
                 j["appinfo"] = result->appinfo;
+            }
+            if (!result->source_file.empty()) {
+                j["source_file"] = result->source_file;
+                j["source_line"] = result->source_line;
             }
             if (result->compositor_context) {
                 j["compositor_context"] = CompositorContextToJson(*result->compositor_context);

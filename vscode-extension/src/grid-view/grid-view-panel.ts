@@ -15,6 +15,7 @@ import { GridSessionRegistry } from './grid-session';
 import { GridViewEditController } from './grid-view-edit-controller';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { recordReadOnlyXsdGridSelection } from '../extension/xsd-helper-sync';
+import { saveGridTableCsv } from '../services/table-csv-export';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
 
 export { snapshotExpansionState, applyExpansionState } from './model/expansion-state';
@@ -34,10 +35,7 @@ interface ActivePanelEntry {
 
 let gridViewOutputChannel: vscode.OutputChannel | undefined;
 function getGridViewOutputChannel(): vscode.OutputChannel {
-  if (!gridViewOutputChannel) {
-    gridViewOutputChannel = vscode.window.createOutputChannel('XML Grid View');
-  }
-  return gridViewOutputChannel;
+  return (gridViewOutputChannel ??= vscode.window.createOutputChannel('XML Grid View'));
 }
 
 /**
@@ -58,6 +56,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   private readonly panelsByUri = new Map<string, Set<ActivePanelEntry>>();
   private readonly pendingFocusByUri = new Map<string, string>();
   private readonly requestGenByUri = new Map<string, number>();
+  private readonly syncedVersionByUri = new Map<string, number>();
   private readonly editController: GridViewEditController;
   private lastActiveUri: string | undefined;
 
@@ -344,17 +343,23 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       case 'insertRow': if (!readOnly) void this.editController.handleInsertRow(document, msg); break;
       case 'insertComment': if (!readOnly) void this.editController.handleInsertComment(document, msg); break;
       case 'sortTableColumn': if (!readOnly) void this.editController.handleSortTableColumn(document, msg); break;
+      case 'replaceValues': if (!readOnly) void this.editController.handleReplaceValues(document, msg); break;
       case 'pasteRequest': if (!readOnly) void this.editController.handlePasteRequest(document, msg); break;
       case 'moveNodes': if (!readOnly) void this.editController.handleMoveNodes(document, msg); break;
       case 'moveColumns': if (!readOnly) void this.editController.handleMoveColumns(document, msg); break;
       case 'moveCellBlock': if (!readOnly) void this.editController.handleMoveCellBlock(document, msg); break;
       case 'validateDocument':
-        void this.validationService?.validateFull(document).then(() => this.pushDiagnosticsForDocument(document.uri));
+        void this.validationService?.validateFull(document).then(() => {
+          this.pushDiagnosticsForDocument(document.uri);
+          const n = vscode.languages.getDiagnostics(document.uri).length;
+          void vscode.window.setStatusBarMessage(n === 0 ? 'XML Visual Editor: Document is valid' : `XML Visual Editor: ${n} validation issue(s)`, 3500);
+        });
         break;
+      case 'exportTableCsv': void saveGridTableCsv(document.uri, msg.tableName, msg.csvContent); break;
       case 'copyToClipboard':
         void vscode.env.clipboard.writeText(msg.text).then(() => {
           const label = msg.mode === 'xml' ? 'Copied XML' : 'Copied Values (CSV)';
-          void vscode.window.setStatusBarMessage(`Grid View: ${label}`, 2000);
+          void vscode.window.setStatusBarMessage(`Grid Editor: ${label}`, 2000);
         });
         break;
       case 'openInSchemaViewer':
@@ -362,10 +367,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         void vscode.commands.executeCommand('xmlVisualEditor.openSchemaViewer', document.uri, msg.elementPath);
         break;
       case 'openXsdView':
-        void vscode.commands.executeCommand(
-          msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView',
-          document.uri,
-        );
+        void vscode.commands.executeCommand(msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView', document.uri);
         break;
       case 'generateSampleXml':
         void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri);
@@ -374,21 +376,33 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         this.activeElementTracker?.setPath(uriKey, msg.elementPath);
         void vscode.commands.executeCommand('xmlVisualEditor.openTextView', document.uri, msg.nodeId, msg.elementPath);
         break;
-      case 'nodeSelected':
-        this.lastActiveUri = uriKey;
+      case 'nodeSelected': this.lastActiveUri = uriKey; break;
+      case 'toggleStateChanged':
+        getGridViewOutputChannel().appendLine(`[grid-view] toggleStateChanged uri=${uriKey} parent=${msg.parentNodeId} kind=${msg.kind} value=${String(msg.value)}`);
         break;
-      case 'toggleStateChanged': {
-        getGridViewOutputChannel().appendLine(
-          `[grid-view] toggleStateChanged uri=${uriKey} parent=${msg.parentNodeId} ` +
-            `kind=${msg.kind} value=${String(msg.value)}`,
-        );
-        break;
-      }
-      case 'log': {
-        getGridViewOutputChannel().appendLine(`[grid-view] ${msg.message}`);
-        break;
-      }
+      case 'log': getGridViewOutputChannel().appendLine(`[grid-view] ${msg.message}`); break;
     }
+  }
+
+  /** Highlight XPath match nodeIds live inside any open Grid View tab for `uriStr`. */
+  setXPathHighlights(uriStr: string, nodeIds: string[]): void {
+    const msg: HostToGridMessage = { type: 'xpathHighlights', nodeIds };
+    for (const entry of this.panelsByUri.get(uriStr) ?? []) void entry.panel.webview.postMessage(msg);
+  }
+  clearAllXPathHighlights(): void {
+    const msg: HostToGridMessage = { type: 'xpathHighlights', nodeIds: [] };
+    for (const set of this.panelsByUri.values()) for (const entry of set) void entry.panel.webview.postMessage(msg);
+  }
+  hasOpenPanel(uriStr: string): boolean { return (this.panelsByUri.get(uriStr)?.size ?? 0) > 0; }
+  syncFocusFromText(uriStr: string, nodeId: string): void {
+    for (const e of this.panelsByUri.get(uriStr) ?? []) void e.panel.webview.postMessage({ type: 'selectNode', nodeId } satisfies HostToGridMessage);
+  }
+  focusNodeInOpenPanel(uriStr: string, nodeId: string): boolean {
+    const entry = this.getPrimaryEntry(uriStr);
+    if (!entry) return false;
+    entry.panel.reveal(undefined, true);
+    void entry.panel.webview.postMessage({ type: 'selectNode', nodeId } satisfies HostToGridMessage);
+    return true;
   }
 
   private emitCurrentSelection(document: vscode.TextDocument): void {
@@ -411,74 +425,62 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     webview: vscode.Webview,
     documentId: string,
     documentContent: string,
+    docVersion?: number,
+    retryCount = 0,
   ): Promise<void> {
     const reqGen = (this.requestGenByUri.get(documentId) ?? 0) + 1;
     this.requestGenByUri.set(documentId, reqGen);
     if (!this.engineClient.isReady()) {
-      try {
-        await this.engineClient.waitUntilReady();
-      } catch {
-        return;
-      }
+      try { await this.engineClient.waitUntilReady(); } catch { return; }
     }
     if (this.requestGenByUri.get(documentId) !== reqGen) return;
 
-    try {
-      await this.engineClient.sendRequest('document.update', {
-        doc_id: documentId,
-        content: documentContent,
-      });
-    } catch {
-      // Continue; engine may already hold the document.
+    if (docVersion === undefined || this.syncedVersionByUri.get(documentId) !== docVersion) {
+      try {
+        await this.engineClient.sendRequest('document.update', { doc_id: documentId, content: documentContent }, 60000);
+        if (docVersion !== undefined) this.syncedVersionByUri.set(documentId, docVersion);
+      } catch { /* Engine may already hold the document. */ }
     }
 
     try {
       const t0 = Date.now();
-      const treeData = (await this.engineClient.sendRequest('gridView.getTreeData', {
-        documentId,
-      })) as GridTreeNodeData | null;
+      const treeData = (await this.engineClient.sendRequest('gridView.getTreeData', { documentId }, 60000)) as GridTreeNodeData | null;
       const elapsed = Date.now() - t0;
-      if (!treeData || this.requestGenByUri.get(documentId) !== reqGen) return;
-      if (!this.panelsByUri.has(documentId)) return;
+      if (!treeData || this.requestGenByUri.get(documentId) !== reqGen || !this.panelsByUri.has(documentId)) return;
 
       const revision = this.sessions.nextRevision(documentId);
       const isReadOnly = this.getPrimaryEntry(documentId)?.readOnly ?? false;
-      const payload: HostToGridMessage = {
-        type: 'setTreeData',
-        tree: treeData,
-        documentUri: documentId,
-        revision,
-        readOnly: isReadOnly,
-      };
-      void webview.postMessage(payload);
+      void webview.postMessage({ type: 'setTreeData', tree: treeData, documentUri: documentId, revision, readOnly: isReadOnly } satisfies HostToGridMessage);
       const pendingNodeId = this.pendingFocusByUri.get(documentId);
       if (pendingNodeId) {
         this.pendingFocusByUri.delete(documentId);
-        const selMsg: HostToGridMessage = { type: 'selectNode', nodeId: pendingNodeId };
-        void webview.postMessage(selMsg);
+        void webview.postMessage({ type: 'selectNode', nodeId: pendingNodeId } satisfies HostToGridMessage);
       }
-      getGridViewOutputChannel().appendLine(
-        `[grid-view] fetch=${elapsed}ms revision=${revision} uri=${documentId}`,
-      );
-    } catch {
-      // Document may not be parseable yet while editing; keep last valid view.
+      getGridViewOutputChannel().appendLine(`[grid-view] fetch=${elapsed}ms revision=${revision} uri=${documentId}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      getGridViewOutputChannel().appendLine(`[grid-view] fetch failed (${msg}) uri=${documentId}`);
+      if (retryCount < 1 && (this.sessions.get(documentId)?.revision ?? 0) === 0 && this.panelsByUri.has(documentId)) {
+        this.syncedVersionByUri.delete(documentId);
+        setTimeout(() => {
+          if (this.requestGenByUri.get(documentId) === reqGen && this.panelsByUri.has(documentId)) {
+            void this.requestGridData(webview, documentId, documentContent, docVersion, retryCount + 1);
+          }
+        }, 500);
+      }
     }
   }
 
   private async updateWebview(webview: vscode.Webview, document: vscode.TextDocument): Promise<void> {
-    await this.requestGridData(webview, document.uri.toString(), document.getText());
+    await this.requestGridData(webview, document.uri.toString(), document.getText(), document.version);
     this.pushDiagnosticsForDocument(document.uri);
   }
 
   private getHtmlForWebview(webview: vscode.Webview): string {
     return buildBundledWebviewHtml({
-      extensionUri: this.extensionContext.extensionUri,
-      webview,
-      scriptFile: 'grid-view.js',
-      styleFile: 'grid-view.css',
-      rootId: 'grid-root-mount',
-      allowInlineStyles: true,
-      initialBodyHtml: '<div id="grid-container"><div class="loading">Grid View loading...</div></div>',
+      extensionUri: this.extensionContext.extensionUri, webview,
+      scriptFile: 'grid-view.js', styleFile: 'grid-view.css', rootId: 'grid-root-mount', allowInlineStyles: true,
+      initialBodyHtml: '<div id="grid-container"><div class="loading">Grid Editor loading...</div></div>',
     });
   }
 }

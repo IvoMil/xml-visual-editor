@@ -155,7 +155,7 @@ suite('XmlCompletionProvider — completion filter regression tests', () => {
       (i) => typeof i.label !== 'string' && i.label.label.includes('otherOption'),
     );
     const choiceHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
+      (i) => typeof i.label !== 'string' && `${i.label.label}${i.label.detail ?? ''}`.includes('choice'),
     );
     const after = items.find(
       (i) => typeof i.label !== 'string' && i.label.label.includes('afterChoice'),
@@ -166,7 +166,7 @@ suite('XmlCompletionProvider — completion filter regression tests', () => {
     assert.ok(after, 'non-choice element should remain');
   });
 
-  test('individually exhausted elements remain visible with (present) label', async () => {
+  test('individually exhausted elements remain visible in muted grey and insertable', async () => {
     const panelData = {
       content_model: [
         makeNode({ name: 'done', is_exhausted: true, current_count: 1, max_occurs: 1 }),
@@ -178,14 +178,16 @@ suite('XmlCompletionProvider — completion filter regression tests', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const done = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('done'));
+    const done = items.find(
+      (i) => typeof i.label !== 'string' && `${i.label.label}${i.label.detail ?? ''}`.includes('done'),
+    );
     const avail = items.find(
       (i) => typeof i.label !== 'string' && i.label.label.includes('available'),
     );
     assert.ok(done, 'individually exhausted element should remain visible');
     assert.ok(avail, 'non-exhausted element should remain');
-    const desc = typeof done.label !== 'string' ? done.label.description : '';
-    assert.ok(desc?.includes('(present)'), `exhausted element should show (present), got: ${desc}`);
+    assert.ok(done.detail?.includes('(present)'), `exhausted element should show (present) detail, got: ${done.detail}`);
+    assert.ok(done.command, 'exhausted element should remain insertable');
   });
 
   test('non-exhausted choice remains fully visible', async () => {
@@ -405,7 +407,7 @@ suite('Compositor header — completionInsertElement command', () => {
     const items = await getItems(provider, '<root>\n  <');
 
     const seqHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('sequence'),
+      (i) => typeof i.label !== 'string' && `${i.label.label}${i.label.detail ?? ''}`.includes('sequence'),
     );
     assert.ok(seqHeader, 'sequence header should exist');
     assert.ok(seqHeader.command, 'sequence header should have a command');
@@ -439,7 +441,7 @@ suite('Compositor header — completionInsertElement command', () => {
     const items = await getItems(provider, '<root>\n  <');
 
     const choiceHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
+      (i) => typeof i.label !== 'string' && `${i.label.label}${i.label.detail ?? ''}`.includes('choice'),
     );
     assert.ok(choiceHeader, 'choice header should exist');
     assert.ok(choiceHeader.command, 'choice header should have a command');
@@ -472,7 +474,7 @@ suite('Compositor header — completionInsertElement command', () => {
     const items = await getItems(provider, '<root>\n  <');
 
     const choiceHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
+      (i) => typeof i.label !== 'string' && `${i.label.label}${i.label.detail ?? ''}`.includes('choice'),
     );
     assert.strictEqual(
       choiceHeader,

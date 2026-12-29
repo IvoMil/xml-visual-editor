@@ -115,7 +115,7 @@ export class ValidationService implements vscode.Disposable {
   /** Schedule debounced validation (respects validateOnType setting). */
   scheduleValidation(document: vscode.TextDocument): void {
     const config = vscode.workspace.getConfiguration('xmlVisualEditor', document.uri);
-    if (!config.get<boolean>('validateOnType', true)) {
+    if (!config.get<boolean>('validateOnType', false)) {
       return;
     }
 

@@ -39,7 +39,7 @@ describe('xml-commands - attribute panel toggle commands', () => {
       getEngine: () => undefined,
       getValidation: () => undefined,
       getSchema: () => undefined,
-      getXmlActions: () => undefined,
+      getStatusBar: () => undefined,
       getCursorTracking: () => undefined,
       editorOps: {} as any,
       getElementsPanel: () =>

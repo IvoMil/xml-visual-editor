@@ -80,7 +80,7 @@ test.describe('Grid View — Real Chromium Layout & Geometry Regression Guards',
     expect(Math.abs(headerBox!.width - firstCellBox!.width)).toBeLessThanOrEqual(1);
 
     // Verify table-mode ON renders XMLSpy-style "Abc" header, Flip icon (⇆), and tinted header/rowid shading
-    await expect(page.locator('.g-col-header').first()).toHaveText('Abc');
+    await expect(page.locator('.g-col-header .g-col-header-label').first()).toHaveText('Abc');
     const cmbId = (await page
       .locator('.g-row', { has: page.locator('.node-name', { hasText: /^createModifierButtons$/ }) })
       .getAttribute('data-node-id'))!;

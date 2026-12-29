@@ -4,22 +4,44 @@ import { GridSelectionModel } from '../model/grid-selection';
 import { attrColumnId, elemColumnId } from '../model/grid-selection-entry';
 import { HybridColumn, resolveCell } from '../model/hybrid-columns';
 import {
+  ColumnFilterButton,
+  ColumnSortButton,
   FlipIcon,
+  type GridSortColumnSpec,
   IndentCells,
   StyleObj,
   TableModeOnIcon,
   axisClass,
+  tableSortKey,
 } from './grid-table-shared';
+import {
+  GridColumnFilter,
+  collectDistinctColumnValues,
+  isColumnFilterActive,
+} from '../model/grid-column-filter';
 
 export interface FlippedTableProps {
   nodes: readonly GridNode[];
+  allNodes?: readonly GridNode[];
   cols: readonly HybridColumn[];
   textOnlyValueCol: boolean;
   depth: number;
   parentNodeId: string;
   iconKey: string;
+  readOnly?: boolean;
   selection: GridSelectionModel;
   externalGutter?: boolean;
+  activeSortSpecs?: readonly GridSortColumnSpec[];
+  tableFilters?: ReadonlyMap<string, GridColumnFilter>;
+  xpathHighlights?: ReadonlySet<string>;
+  onToggleColumnSort?: (tableParentId: string, columnId: string, rowTagName: string) => void;
+  onOpenColumnFilter?: (
+    tableKey: string,
+    columnId: string,
+    colName: string,
+    anchorEl: HTMLElement,
+    distinctValues: Array<{ value: string; count: number }>,
+  ) => void;
   renderDrillBox: (
     host: GridNode,
     gridColumn: string,
@@ -32,15 +54,27 @@ export interface FlippedTableProps {
 
 export function FlippedTableRegion({
   nodes,
+  allNodes,
   cols,
   textOnlyValueCol,
   depth,
   parentNodeId,
   iconKey,
+  readOnly = false,
   selection,
   externalGutter = false,
+  activeSortSpecs,
+  tableFilters,
+  xpathHighlights,
+  onToggleColumnSort,
+  onOpenColumnFilter,
   renderDrillBox,
 }: FlippedTableProps): JSX.Element {
+  const sourceNodes = allNodes ?? nodes;
+  const rowTagName = sourceNodes[0]?.name ?? '';
+  const tKey = tableSortKey(parentNodeId, rowTagName);
+  const canSortTable = !readOnly && sourceNodes.length >= 2 && Boolean(onToggleColumnSort);
+  const canFilterTable = sourceNodes.length >= 2 && Boolean(onOpenColumnFilter);
   const colOffset = externalGutter ? 0 : 1;
   const labelCol = `${1 + colOffset} / ${2 + colOffset}`;
   const dataPrefix = externalGutter ? 'max-content' : '28px max-content';
@@ -71,10 +105,11 @@ export function FlippedTableRegion({
       </span>
       {nodes.map((n, i) => {
         const isOrigRowSel = selection.hasRow(n.nodeId);
+        const isXPath = Boolean(xpathHighlights?.has(n.nodeId));
         return (
           <span
             key={n.nodeId}
-            class={`t-cell t-th g-col-header${isOrigRowSel ? ' selected' : ''}`}
+            class={`t-cell t-th g-col-header${isOrigRowSel ? ' selected' : ''}${isXPath ? ' g-xpath-match' : ''}`}
             data-row-click-id={n.nodeId}
             style={{ gridColumn: `${2 + colOffset + i} / ${3 + colOffset + i}` }}
           >
@@ -129,7 +164,28 @@ export function FlippedTableRegion({
             ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}),
           }}
         >
-          {label}
+          <span class="g-col-header-label">{label}</span>
+          {canSortTable && col.kind !== 'comment' ? (
+            <ColumnSortButton
+              tableParentId={parentNodeId}
+              rowTagName={rowTagName}
+              columnId={cid}
+              colName={col.name}
+              activeSpecs={activeSortSpecs}
+              onToggleColumnSort={onToggleColumnSort}
+            />
+          ) : null}
+          {canFilterTable && col.kind !== 'comment' ? (
+            <ColumnFilterButton
+              columnId={cid}
+              colName={col.name}
+              active={isColumnFilterActive(tableFilters?.get(cid))}
+              onOpenFilter={(ev): void => {
+                const distinct = collectDistinctColumnValues(sourceNodes, col, textOnlyValueCol);
+                onOpenColumnFilter?.(tKey, cid, col.name, ev.currentTarget as HTMLElement, distinct);
+              }}
+            />
+          ) : null}
         </span>
         {nodes.map((n, i) => {
           const gc = `${2 + colOffset + i} / ${3 + colOffset + i}`;
@@ -227,6 +283,7 @@ export function FlippedTableRegion({
       ) : null}
       <div
         class="g-table-box"
+        data-row-tag={rowTagName}
         style={{
           gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,
           display: 'grid',

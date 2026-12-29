@@ -4,7 +4,7 @@ import { SchemaService } from '../services/schema-service';
 import { ElementsPanelProvider } from '../panels/elements-panel';
 import { AttributesPanelProvider } from '../panels/attributes-panel';
 import { InfoPanelProvider } from '../panels/info-panel';
-import { XmlActionsProvider } from '../panels/xml-actions-provider';
+import { XmlStatusBarController } from '../services/xml-status-bar';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { resolveXsdCursorTarget } from '../schema-viewer/model/xsd-cursor-resolver';
 import { findXmlNodeIdAtOffset, findXmlNodeOffset } from '../utils/xml-node-locator';
@@ -20,7 +20,7 @@ export interface XsdHelperSyncDeps {
   elementsPanelProvider: ElementsPanelProvider;
   attributesPanelProvider: AttributesPanelProvider;
   infoPanelProvider: InfoPanelProvider;
-  xmlActionsProvider: XmlActionsProvider;
+  statusBar: XmlStatusBarController;
   activeElementTracker?: ActiveElementTracker;
 }
 
@@ -75,7 +75,7 @@ export function syncXsdHelperPanels(
     elementsPanelProvider,
     attributesPanelProvider,
     infoPanelProvider,
-    xmlActionsProvider,
+    statusBar,
     activeElementTracker,
   } = deps;
 
@@ -98,9 +98,9 @@ export function syncXsdHelperPanels(
   }
 
   void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
-  xmlActionsProvider.setActiveFile(docUri.fsPath);
+  statusBar.setActiveFile(docUri.fsPath, true);
   const fileName = docUri.fsPath.split(/[\\/]/).pop() ?? docUri.fsPath;
-  xmlActionsProvider.setSchema(fileName, docUri.fsPath);
+  statusBar.setSchema(fileName, docUri.fsPath);
 
   const snapshot = buildXsdHelperSnapshot(docText, offset, elementName);
   if (!snapshot) return Promise.resolve();

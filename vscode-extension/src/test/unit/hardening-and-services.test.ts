@@ -12,7 +12,7 @@ import { GridNode } from '../../grid-view/model/grid-node';
 import { GridSelectionModel } from '../../grid-view/model/grid-selection';
 import { GridTreeNodeData } from '../../grid-view/grid-view-types';
 import { handleDocumentOpen } from '../../extension/document-handlers';
-import { XmlActionsProvider } from '../../panels/xml-actions-provider';
+import { XmlStatusBarController } from '../../services/xml-status-bar';
 import { SchemaService } from '../../services/schema-service';
 import { ValidationService } from '../../services/validation-service';
 
@@ -208,7 +208,7 @@ describe('Hardening: CSS Sanitization, InfoPanelProvider, computeGridCols, GridS
   });
 
   describe('handleDocumentOpen active-editor guard', () => {
-    it('does not clobber active editor status in XmlActionsProvider when a background XML opens', async () => {
+    it('does not clobber active editor status in XmlStatusBarController when a background XML opens', async () => {
       const origWindow = vscode.window as unknown as AnyRecord;
       const savedActive = origWindow.activeTextEditor;
       const activeUri = vscode.Uri.file('/workspace/Active.xml');
@@ -217,13 +217,14 @@ describe('Hardening: CSS Sanitization, InfoPanelProvider, computeGridCols, GridS
 
       const schemaCalls: string[] = [];
       const valCalls: number[] = [];
-      const fakeActions = {
+      const fakeStatusBar = {
         setSchema: (s: string) => schemaCalls.push(s),
         setValidationStatus: (n: number) => valCalls.push(n),
-      } as unknown as XmlActionsProvider;
+      } as unknown as XmlStatusBarController;
       const fakeSchema = {
         loadSchemaForDocument: () => Promise.resolve('loaded'),
         getSchemaIdForDocument: () => 'bg_schema',
+        getSchemaFilePathForDocument: () => '/schemas/bg.xsd',
       } as unknown as SchemaService;
       const fakeVal = {
         validateFull: () => Promise.resolve(),
@@ -234,7 +235,7 @@ describe('Hardening: CSS Sanitization, InfoPanelProvider, computeGridCols, GridS
           { uri: bgUri, languageId: 'xml', getText: () => '<bg/>' } as unknown as vscode.TextDocument,
           {
             schemaService: fakeSchema,
-            xmlActionsProvider: fakeActions,
+            statusBar: fakeStatusBar,
             engineClient: undefined,
             cursorTrackingService: undefined,
             validationService: fakeVal,

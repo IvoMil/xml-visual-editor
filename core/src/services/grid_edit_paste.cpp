@@ -261,19 +261,37 @@ auto GridEditServiceImpl::PasteTsv(const std::string& doc_id,
 auto GridEditServiceImpl::SortTableColumn(const std::string& doc_id,
                                           const std::string& table_parent_id,
                                           const std::string& column_id,
-                                          bool ascending) -> GridEditResult {
+                                          bool ascending,
+                                          const std::string& row_tag_name) -> GridEditResult {
+    return SortTableColumns(doc_id, table_parent_id, {{column_id, ascending}}, row_tag_name);
+}
+
+auto GridEditServiceImpl::SortTableColumns(const std::string& doc_id,
+                                           const std::string& table_parent_id,
+                                           const std::vector<GridSortSpec>& sort_specs,
+                                           const std::string& row_tag_name) -> GridEditResult {
     auto* doc = document_service_->GetDocument(doc_id);
     if (!doc || !doc->Root()) return {false, {}, "Document not found"};
 
     pugi::xml_node parent = grid_edit::ResolveNodeById(doc->Root().PugiNode(), table_parent_id);
     if (!parent) return {false, {}, "Table parent not found: " + table_parent_id};
 
-    const std::string suffix = grid_edit::ExtractColumnSuffix(column_id);
+    if (sort_specs.empty()) {
+        return SerializeAndSync(doc_id);
+    }
 
-    // Find the first repeated-element run under `parent` (size >= 2)
+    // Collect the target repeated-element run under `parent` (scoped to `row_tag_name` if provided)
     std::vector<pugi::xml_node> run;
     for (pugi::xml_node ch = parent.first_child(); ch; ch = ch.next_sibling()) {
         if (ch.type() != pugi::node_element) continue;
+        if (!row_tag_name.empty()) {
+            if (std::string_view(ch.name()) == row_tag_name) {
+                run.push_back(ch);
+            } else if (!run.empty()) {
+                break;
+            }
+            continue;
+        }
         if (run.empty()) {
             run.push_back(ch);
         } else if (std::string_view(ch.name()) == run[0].name()) {
@@ -289,38 +307,67 @@ auto GridEditServiceImpl::SortTableColumn(const std::string& doc_id,
         return SerializeAndSync(doc_id);  // Nothing to reorder
     }
 
+    const std::size_t key_count = sort_specs.size();
+    std::vector<std::string> suffixes;
+    suffixes.reserve(key_count);
+    for (const auto& spec : sort_specs) {
+        suffixes.push_back(grid_edit::ExtractColumnSuffix(spec.column_id));
+    }
+
     struct SortItem {
         pugi::xml_node node;
-        std::string key;
-        double num_key = 0.0;
-        bool has_num = false;
+        std::vector<std::string> keys;
+        std::vector<std::string> lower_keys;
+        std::vector<double> num_keys;
         std::size_t orig_idx = 0;
     };
 
     std::vector<SortItem> items;
     items.reserve(run.size());
-    bool all_numeric = true;
+    std::vector<bool> all_numeric(key_count, true);
+
     for (std::size_t i = 0; i < run.size(); ++i) {
         SortItem item;
         item.node = run[i];
-        item.key = grid_edit::GetRowCellValue(run[i], suffix);
         item.orig_idx = i;
-        if (!item.key.empty()) {
-            item.has_num = TryParseDouble(item.key, item.num_key);
-            if (!item.has_num) all_numeric = false;
+        item.keys.resize(key_count);
+        item.lower_keys.resize(key_count);
+        item.num_keys.assign(key_count, 0.0);
+        for (std::size_t k = 0; k < key_count; ++k) {
+            const std::string& suffix = suffixes[k];
+            std::string val = (suffix == "Abc" && !run[i].child("Abc"))
+                                  ? std::string(run[i].text().get())
+                                  : grid_edit::GetRowCellValue(run[i], suffix);
+            item.lower_keys[k] = ToLowerAscii(val);
+            if (!val.empty()) {
+                double parsed = 0.0;
+                if (TryParseDouble(val, parsed)) {
+                    item.num_keys[k] = parsed;
+                } else {
+                    all_numeric[k] = false;
+                }
+            }
+            item.keys[k] = std::move(val);
         }
         items.push_back(std::move(item));
     }
 
     std::stable_sort(items.begin(), items.end(), [&](const SortItem& a, const SortItem& b) {
-        if (all_numeric) {
-            if (a.key.empty() != b.key.empty()) return !a.key.empty();
-            if (a.num_key != b.num_key) return ascending ? (a.num_key < b.num_key) : (a.num_key > b.num_key);
-            return a.orig_idx < b.orig_idx;
+        for (std::size_t k = 0; k < key_count; ++k) {
+            const bool asc = sort_specs[k].ascending;
+            if (all_numeric[k]) {
+                const bool a_empty = a.keys[k].empty();
+                const bool b_empty = b.keys[k].empty();
+                if (a_empty != b_empty) return !a_empty;
+                if (a.num_keys[k] != b.num_keys[k]) {
+                    return asc ? (a.num_keys[k] < b.num_keys[k]) : (a.num_keys[k] > b.num_keys[k]);
+                }
+            } else {
+                if (a.lower_keys[k] != b.lower_keys[k]) {
+                    return asc ? (a.lower_keys[k] < b.lower_keys[k]) : (a.lower_keys[k] > b.lower_keys[k]);
+                }
+            }
         }
-        const std::string la = ToLowerAscii(a.key);
-        const std::string lb = ToLowerAscii(b.key);
-        if (la != lb) return ascending ? (la < lb) : (la > lb);
         return a.orig_idx < b.orig_idx;
     });
 

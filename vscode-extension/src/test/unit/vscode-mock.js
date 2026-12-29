@@ -142,6 +142,7 @@ module.exports = {
     }
   },
   OverviewRulerLane: { Left: 1, Center: 2, Right: 4, Full: 7 },
+  StatusBarAlignment: { Left: 1, Right: 2 },
   CodeActionKind: { QuickFix: { value: 'quickfix' } },
   CodeAction: class {
     constructor(title, kind) {
@@ -150,10 +151,49 @@ module.exports = {
       this.diagnostics = [];
     }
   },
+  Hover: class {
+    constructor(contents, range) {
+      this.contents = contents;
+      this.range = range;
+    }
+  },
+  LinkedEditingRanges: class {
+    constructor(ranges, wordPattern) {
+      this.ranges = ranges;
+      this.wordPattern = wordPattern;
+    }
+  },
+  Location: class {
+    constructor(uri, rangeOrPosition) {
+      this.uri = uri;
+      this.range = rangeOrPosition;
+    }
+  },
+  SymbolKind: { Struct: 22, Field: 7 },
+  DocumentSymbol: class {
+    constructor(name, detail, kind, range, selectionRange) {
+      this.name = name;
+      this.detail = detail;
+      this.kind = kind;
+      this.range = range;
+      this.selectionRange = selectionRange;
+      this.children = [];
+    }
+  },
+  FoldingRangeKind: { Comment: 1, Imports: 2, Region: 3 },
+  FoldingRange: class {
+    constructor(start, end, kind) {
+      this.start = start;
+      this.end = end;
+      this.kind = kind;
+    }
+  },
+  QuickPickItemKind: { Separator: -1, Default: 0 },
   WorkspaceEdit: class {
     constructor() { this._edits = []; }
     insert(uri, position, text) { this._edits.push({ type: 'insert', uri, position, text }); }
     replace(uri, range, text) { this._edits.push({ type: 'replace', uri, range, text }); }
+    delete(uri, range) { this._edits.push({ type: 'delete', uri, range }); }
   },
   commands: {
     registerCommand: (id, handler) => ({ dispose: () => {} }),
@@ -173,6 +213,8 @@ module.exports = {
   },
   workspace: {
     getConfiguration: () => ({ get: (_k, def) => def, update: () => Promise.resolve() }),
+    getWorkspaceFolder: () => undefined,
+    workspaceFolders: [],
     applyEdit: () => Promise.resolve(true),
     onDidChangeTextDocument: () => ({ dispose: () => {} }),
     textDocuments: [],
@@ -185,7 +227,23 @@ module.exports = {
     replace: (range, text) => ({ range, newText: text }),
   },
   Uri: {
-    file: (f) => ({ fsPath: f, toString: () => f }),
+    file: (f) => ({
+      fsPath: f,
+      scheme: 'file',
+      toString: () => f,
+      with: (change) => ({
+        fsPath: f,
+        scheme: change.scheme || 'file',
+        fragment: change.fragment || '',
+        toString: () => `${f}${change.fragment ? '#' + change.fragment : ''}`,
+      }),
+    }),
+    parse: (s) => {
+      const idx = s.indexOf(':');
+      const scheme = idx > 0 ? s.slice(0, idx) : 'file';
+      const rest = idx > 0 ? s.slice(idx + 1) : s;
+      return { scheme, path: rest, fsPath: rest, toString: () => s };
+    },
     joinPath: (base, ...segs) => {
       const joined = [base.fsPath || base.toString(), ...segs].join('/');
       return { fsPath: joined, toString: () => joined };

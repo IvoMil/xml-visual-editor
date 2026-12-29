@@ -290,6 +290,11 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
 
       const elRow = page.locator('tr.schema-row').first();
       await expect(elRow).toBeVisible();
+      const elRowBox = await elRow.boundingBox();
+      expect(elRowBox).not.toBeNull();
+      if (elRowBox) {
+        expect(elRowBox.height).toBeLessThanOrEqual(23);
+      }
       await elRow.hover();
       await page.waitForTimeout(320);
       const tooltipBox = await page.locator('#docTooltip').boundingBox();
@@ -364,34 +369,6 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
       });
       const infoContrast = await measureContrast(page, '.doc-text');
       expect(infoContrast).toBeGreaterThanOrEqual(4.5);
-
-      // 4. XML Actions Panel
-      await page.goto(getHarnessUrl('xml-actions-panel.html'));
-      await applyTheme(page, theme);
-      await page.waitForFunction(() =>
-        Boolean(
-          (window as unknown as { __xveXmlActionsHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
-            .__xveXmlActionsHarness?.getOutgoingMessages()
-            .some((m) => m.type === 'ready'),
-        ),
-      );
-      await page.evaluate(() => {
-        (window as unknown as { __xveXmlActionsHarness: { deliver: (m: unknown) => void } })
-          .__xveXmlActionsHarness.deliver({
-            type: 'updateState',
-            state: {
-              activeFileName: 'Grids.xml',
-              schemaName: 'grids.xsd',
-              schemaPath: '/grids.xsd',
-              validationIssueCount: 0,
-              groups: [[{ command: 'xmlVisualEditor.validateDocument', icon: '\u2611', title: 'Validate' }]],
-            },
-          });
-      });
-      const actionsOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(actionsOverflow).toBeLessThanOrEqual(2);
       expect(errors).toEqual([]);
     });
 

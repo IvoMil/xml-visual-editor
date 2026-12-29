@@ -3,7 +3,8 @@ updates:
   - package-ecosystem: "npm"
     directory: "/vscode-extension"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    versioning-strategy: "increase-if-necessary"
     open-pull-requests-limit: 5
     groups:
       dev-dependencies:
@@ -12,9 +13,9 @@ updates:
       # Pinned to engines.vscode (^1.85.0) to preserve broad VS Code user compatibility
       - dependency-name: "@types/vscode"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Keep aligned with VS Code's Electron Node LTS runtime (avoid bleeding-edge Node APIs)
+      # Keep aligned with VS Code's Electron Node LTS runtime and avoid noisy weekly patch churn
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-patch"]
       # @vscode/test-electron v3+ requires Node >=22 and v4 requires Node >=24.5
       - dependency-name: "@vscode/test-electron"
         update-types: ["version-update:semver-major"]

@@ -135,6 +135,8 @@ auto HelperDataServiceImpl::ComputeAttributesPanelData(const std::string& schema
         info.is_wildcard = attr_info.is_wildcard;
         info.namespace_constraint = attr_info.namespace_constraint;
         info.process_contents = attr_info.process_contents;
+        info.source_file = attr_info.source_file;
+        info.source_line = attr_info.source_line;
 
         for (const auto& [dn, dv] : doc_attrs) {
             if (dn == attr_name) {
@@ -184,6 +186,8 @@ auto HelperDataServiceImpl::ComputeNodeDetails(const std::string& schema_id,
             synth.name = type_info->name;
             synth.type_name = type_info->name;
             synth.documentation = type_info->documentation;
+            synth.source_file = type_info->source_file;
+            synth.source_line = type_info->source_line;
             elem_info = std::move(synth);
         }
     }
@@ -196,6 +200,8 @@ auto HelperDataServiceImpl::ComputeNodeDetails(const std::string& schema_id,
     details.documentation = elem_info->documentation;
     details.min_occurs = elem_info->min_occurs;
     details.max_occurs = elem_info->max_occurs;
+    details.source_file = elem_info->source_file;
+    details.source_line = elem_info->source_line;
 
     // Enumeration values, restriction facets, and appinfo
     details.appinfo = elem_info->appinfo;
@@ -206,6 +212,10 @@ auto HelperDataServiceImpl::ComputeNodeDetails(const std::string& schema_id,
             details.restrictions = type_info->restrictions;
             if (details.appinfo.empty()) {
                 details.appinfo = type_info->appinfo;
+            }
+            if (details.source_file.empty() && !type_info->source_file.empty()) {
+                details.source_file = type_info->source_file;
+                details.source_line = type_info->source_line;
             }
         }
     }

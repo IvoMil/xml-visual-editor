@@ -28,6 +28,11 @@
     "src/sample-xml/webview/**/*.ts",
     "src/sample-xml/webview/**/*.tsx",
     "src/panels/webview/**/*.ts",
-    "src/panels/webview/**/*.tsx"
+    "src/panels/webview/**/*.tsx",
+    "src/xpath/webview/**/*.ts",
+    "src/xpath/webview/**/*.tsx",
+    "src/compare/compare-blocks.ts",
+    "src/compare/webview/**/*.ts",
+    "src/compare/webview/**/*.tsx"
   ]
 }

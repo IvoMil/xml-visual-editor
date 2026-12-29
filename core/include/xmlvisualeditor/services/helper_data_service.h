@@ -50,6 +50,8 @@ struct AttributeInstanceInfo {
     bool is_wildcard = false;
     std::string namespace_constraint;
     std::string process_contents;
+    std::string source_file;
+    int source_line = 0;
 };
 
 // Attributes panel data (returned by helper.getAttributesPanelData).
@@ -89,6 +91,8 @@ struct NodeDetails {
     std::vector<std::string> enum_values;
     TypeInfo::Restrictions restrictions;
     std::string appinfo;
+    std::string source_file;
+    int source_line = 0;
     std::optional<CompositorContext> compositor_context;
     std::optional<InstanceState> instance_state;
 };

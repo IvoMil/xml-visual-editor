@@ -15,6 +15,40 @@ import {
 import { GridContextMenuState } from './GridContextMenu';
 import { InlineEditSession } from './GridInlineEditor';
 
+export function tryEnterExpandedDrillBox(
+  container: HTMLElement,
+  store: GridWebviewStore,
+  rowNodeId: string,
+  columnId: string,
+): boolean {
+  const escRow = rowNodeId.replace(/"/g, '\\"');
+  const escCol = columnId.replace(/"/g, '\\"');
+  const drillBox = container.querySelector<HTMLElement>(
+    `.g-drill-box[data-parent-row-id="${escRow}"][data-cell-column-id="${escCol}"]`,
+  );
+  if (!drillBox) return false;
+  const firstChild = drillBox.querySelector<HTMLElement>('.g-row[data-node-id]');
+  const childId = firstChild?.getAttribute('data-node-id');
+  if (!childId) return false;
+  store.selectSingle(childId, firstChild?.getAttribute('data-node-type') ?? 'element');
+  return true;
+}
+
+export function tryExitDrillBoxUp(store: GridWebviewStore, activeRowEl: HTMLElement): boolean {
+  const drillBox = activeRowEl.closest<HTMLElement>('.g-drill-box[data-parent-row-id]');
+  if (!drillBox) return false;
+  const firstInDrill = drillBox.querySelector<HTMLElement>('.g-row[data-node-id]');
+  if (firstInDrill !== activeRowEl) return false;
+  const parentRowId = drillBox.getAttribute('data-parent-row-id');
+  const hostColId = drillBox.getAttribute('data-cell-column-id');
+  const tableBox = drillBox.closest<HTMLElement>('.g-table-box');
+  if (!parentRowId || !hostColId || !tableBox) return false;
+  const matrix = collectTableMatrix(tableBox);
+  if (!matrix) return false;
+  store.onTableCellClick({ tableParentId: matrix.tableParentId, rowNodeId: parentRowId, columnId: hostColId }, matrix);
+  return true;
+}
+
 export function toggleTableModeForSelection(
   container: HTMLElement,
   store: GridWebviewStore,
@@ -437,6 +471,8 @@ export function buildContextMenuState(
   }
 
   if (!cell) return null;
+  const tableBox = target.closest<HTMLElement>('.g-table-box');
+  const rowTagName = tableBox?.getAttribute('data-row-tag') ?? undefined;
   return {
     x: e.clientX,
     y: e.clientY,
@@ -444,5 +480,6 @@ export function buildContextMenuState(
     inTableRow,
     tableParentId,
     columnId: colIdForMenu,
+    rowTagName,
   };
 }

@@ -104,49 +104,101 @@ export function collectElementNames(nodes: ContentModelNode[]): string[] {
   );
 }
 
+/**
+ * Computes compact, clean Unicode tree connector prefixes over the filtered
+ * flat completion list:
+ * - Root items (`vDepth === 0`): no leading stub (clean next to VS Code kind icon)
+ * - Nested items (`vDepth >= 1`): `│ ` ancestor trunks + `├ ` / `└ ` branches
+ */
+export function computeCompletionTreePrefixes(flat: readonly FlatCompletionEntry[]): string[] {
+  const parentOf: number[] = new Array<number>(flat.length).fill(-1);
+  const vDepthOf: number[] = new Array<number>(flat.length).fill(0);
+  const childrenByParent = new Map<number, number[]>();
+  const stack: number[] = [];
+
+  for (let i = 0; i < flat.length; i++) {
+    const entry = flat[i];
+    while (stack.length > 0 && flat[stack[stack.length - 1]].depth >= entry.depth) {
+      stack.pop();
+    }
+    const parentIdx = stack.length > 0 ? stack[stack.length - 1] : -1;
+    parentOf[i] = parentIdx;
+    vDepthOf[i] = stack.length;
+    if (parentIdx >= 0) {
+      let list = childrenByParent.get(parentIdx);
+      if (!list) {
+        list = [];
+        childrenByParent.set(parentIdx, list);
+      }
+      list.push(i);
+    }
+    if (entry.type === 'choice_header' || entry.type === 'sequence_header') {
+      stack.push(i);
+    }
+  }
+
+  return flat.map((_entry, idx) => {
+    if (vDepthOf[idx] === 0) return '';
+
+    const ancCols: string[] = [];
+    let cur = parentOf[idx];
+    while (cur >= 0) {
+      const ancParent = parentOf[cur];
+      if (ancParent >= 0) {
+        const ancSibs = childrenByParent.get(ancParent) ?? [];
+        const pos = ancSibs.indexOf(cur);
+        const hasMore = pos >= 0 && pos < ancSibs.length - 1;
+        ancCols.push(hasMore ? '\u2502\u00A0' : '\u00A0\u00A0');
+      }
+      cur = ancParent;
+    }
+    ancCols.reverse();
+
+    const sibs = childrenByParent.get(parentOf[idx]) ?? [];
+    const sibPos = sibs.indexOf(idx);
+    const hasNext = sibPos >= 0 && sibPos < sibs.length - 1;
+    const branch = hasNext ? '\u251C ' : '\u2514 ';
+    return ancCols.join('') + branch;
+  });
+}
+
 export function buildHeaderItem(
   entry: FlatCompletionEntry,
   replaceRange: vscode.Range | undefined,
   parentPath: string[],
   schemaId: string,
   docId: string,
+  treePrefix?: string,
 ): vscode.CompletionItem {
   let label: string;
+  let detail: string;
   let desc: string;
+  const prefix = treePrefix ?? '';
+  const maxStr = entry.node.max_occurs === 'unbounded' ? '\u221E' : String(entry.node.max_occurs);
+  const cardinality = `${entry.node.min_occurs}..${maxStr}`;
+  const isSatisfied = entry.node.is_exhausted || entry.node.current_count > 0;
+  desc = isSatisfied
+    ? `\u2713 ${cardinality}`
+    : entry.node.min_occurs > 0
+      ? `${cardinality} req`
+      : cardinality;
+
   if (entry.type === 'choice_header') {
     const count = entry.node.children.length;
-    const maxStr = entry.node.max_occurs === 'unbounded' ? '\u221E' : String(entry.node.max_occurs);
-    const cardinality = `${entry.node.min_occurs}..${maxStr}`;
-    const active = entry.node.active_branch ? ` \u00B7 active: ${entry.node.active_branch}` : '';
-    const indent = '\u00A0\u00A0'.repeat(entry.depth);
-    label = `${indent}\u25C7 choice`;
-    desc = `${cardinality} \u00B7 ${count} options${active}`;
-    if (entry.node.is_exhausted) {
-      desc = `\u2713 ${desc}`;
-    } else if (entry.node.current_count > 0) {
-      desc = `\u2713 ${desc}`;
-    } else if (entry.node.min_occurs > 0) {
-      desc += ' (required)';
-    }
+    label = `${prefix}\u25C7`;
+    detail = entry.node.active_branch
+      ? ` choice (active: ${entry.node.active_branch})`
+      : ` choice (${count} options)`;
   } else {
-    const maxStr = entry.node.max_occurs === 'unbounded' ? '\u221E' : String(entry.node.max_occurs);
-    const cardinality = `${entry.node.min_occurs}..${maxStr}`;
-    const indent = '\u00A0\u00A0'.repeat(entry.depth);
-    label = `${indent}\u25B7 sequence`;
-    desc = `${cardinality} \u00B7 ${entry.node.children.length} elements`;
-    if (entry.node.is_exhausted) {
-      desc = `\u2713 ${desc}`;
-    } else if (entry.node.current_count > 0) {
-      desc = `\u2713 ${desc}`;
-    } else if (entry.node.min_occurs > 0) {
-      desc += ' (required)';
-    }
+    const isAll = entry.node.node_type === 'all';
+    label = `${prefix}${isAll ? '\u2295' : '\u25B7'}`;
+    detail = ` ${isAll ? 'all' : 'sequence'} (${entry.node.children.length})`;
   }
   const kind =
     entry.type === 'choice_header'
       ? vscode.CompletionItemKind.Enum
       : vscode.CompletionItemKind.Constant;
-  const item = new vscode.CompletionItem({ label, description: desc }, kind);
+  const item = new vscode.CompletionItem({ label, detail, description: desc }, kind);
   item.sortText = '1' + String(entry.schemaOrder).padStart(5, '0');
   item.insertText = '';
   const nameFilter = collectElementNames(entry.node.children).join(' ');

@@ -1,8 +1,8 @@
 {
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
-  "description": "Advanced XSD schema-aware XML editing with an interactive XMLSpy-style Grid Editor, Interactive XSD Schema Viewer, validation, completions, and live helper panels",
-  "version": "1.2.1",
+  "description": "XMLSpy-style XML & XSD toolkit: interactive Grid Editor, Split View, XSD Diagram/List/Grid Viewer, offline HTML docs, XPath 1.0, XML Compare & Merge, Smart Fix, and OASIS Catalogs",
+  "version": "2.0.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",
@@ -17,20 +17,30 @@
   ],
   "keywords": [
     "xml",
+    "xml-editor",
     "xsd",
     "schema",
+    "schema-viewer",
+    "xsd-diagram",
+    "grid",
+    "grid-editor",
+    "grid-view",
+    "table",
+    "tree-view",
+    "split-view",
     "validation",
-    "editor",
+    "validator",
+    "quick-fix",
+    "intellisense",
     "formatting",
     "xpath",
-    "intellisense",
-    "grid",
-    "grid-view",
-    "grid-editor",
-    "schema-viewer",
-    "tree-view",
-    "xmlspy",
-    "table"
+    "xml-diff",
+    "xml-compare",
+    "oasis-catalog",
+    "sample-xml",
+    "html-docs",
+    "csv",
+    "xmlspy"
   ],
   "galleryBanner": {
     "color": "#1e1e1e",
@@ -40,7 +50,7 @@
     "type": "git",
     "url": "https://github.com/IvoMil/xml-visual-editor"
   },
-  "homepage": "https://github.com/IvoMil/xml-visual-editor#readme",
+  "homepage": "https://github.com/IvoMil/xml-visual-editor/blob/main/docs/wiki/Home.md",
   "bugs": {
     "url": "https://github.com/IvoMil/xml-visual-editor/issues"
   },
@@ -56,16 +66,17 @@
           "title": "XML Visual Editor",
           "icon": "resources/icons/xve-icon.svg"
         }
+      ],
+      "panel": [
+        {
+          "id": "xmlvisualeditor-xpath",
+          "title": "XVE XPath",
+          "icon": "$(search)"
+        }
       ]
     },
     "views": {
       "xmlvisualeditor-helpers": [
-        {
-          "id": "xmlvisualeditor.actionsPanel",
-          "name": "XML Actions",
-          "type": "webview",
-          "when": "xmlvisualeditor.isXmlFileOpen"
-        },
         {
           "id": "xmlvisualeditor.elementsPanel",
           "name": "Elements",
@@ -87,12 +98,20 @@
           "icon": "$(info)",
           "when": "xmlvisualeditor.isXmlFileOpen"
         }
+      ],
+      "xmlvisualeditor-xpath": [
+        {
+          "id": "xmlvisualeditor.xpathPanel",
+          "name": "XPath Evaluator",
+          "type": "webview",
+          "when": "xmlvisualeditor.xpathEnabled"
+        }
       ]
     },
     "customEditors": [
       {
         "viewType": "xmlVisualEditor.gridView",
-        "displayName": "XML Grid View",
+        "displayName": "XML Grid Editor",
         "selector": [
           {
             "filenamePattern": "*.xml"
@@ -145,111 +164,137 @@
       {
         "id": "xmlVisualEditor.contextMenu",
         "label": "XML Visual Editor"
+      },
+      {
+        "id": "xmlVisualEditor.editorTitleTools",
+        "label": "XML Visual Editor Tools",
+        "icon": "$(tools)"
       }
     ],
     "commands": [
       {
         "command": "xmlVisualEditor.validateDocument",
-        "title": "XML Visual Editor: Validate Document",
+        "title": "XVE: Validate Document",
         "icon": "$(check-all)"
       },
       {
+        "command": "xmlVisualEditor.validationStatusValid",
+        "title": "XML Valid (click to re-validate)",
+        "icon": "resources/icons/status-valid.svg"
+      },
+      {
+        "command": "xmlVisualEditor.validationStatusInvalid",
+        "title": "XML Validation Issues (click to re-validate / view Problems)",
+        "icon": "resources/icons/status-invalid.svg"
+      },
+      {
+        "command": "xmlVisualEditor.validationStatusUnknown",
+        "title": "Validate XML Document",
+        "icon": "resources/icons/status-unknown.svg"
+      },
+      {
+        "command": "xmlVisualEditor.editorTitleSep",
+        "title": "Separator",
+        "icon": "resources/icons/toolbar-sep.svg",
+        "enablement": "false"
+      },
+      {
         "command": "xmlVisualEditor.checkWellFormedness",
-        "title": "XML Visual Editor: Check Well-Formedness",
+        "title": "XVE: Check Well-Formedness",
         "icon": "$(check)"
       },
       {
         "command": "xmlVisualEditor.validateSchema",
-        "title": "XML Visual Editor: Validate Against Schema"
+        "title": "XVE: Validate Against Schema"
       },
       {
         "command": "xmlVisualEditor.loadSchema",
-        "title": "XML Visual Editor: Load XSD Schema",
+        "title": "XVE: Load XSD Schema",
         "icon": "$(file-add)"
       },
       {
         "command": "xmlVisualEditor.openSettings",
-        "title": "XML Visual Editor: Open Settings",
+        "title": "XVE: Open Settings",
         "icon": "$(gear)"
       },
       {
         "command": "xmlVisualEditor.toggleInsertRequired",
-        "title": "Insert Required: OFF",
-        "icon": "$(circle-outline)"
+        "title": "Insert Required: OFF (click to enable)",
+        "icon": "resources/icons/insert-required-off.svg"
       },
       {
         "command": "xmlVisualEditor.toggleInsertRequiredActive",
-        "title": "Insert Required: ON",
-        "icon": "$(zap)"
+        "title": "Insert Required: ON (click to disable)",
+        "icon": "resources/icons/insert-required-on.svg"
       },
       {
         "command": "xmlVisualEditor.toggleFilter",
-        "title": "XML Visual Editor: Filter",
+        "title": "XVE: Filter",
         "icon": "$(search)"
       },
       {
         "command": "xmlVisualEditor.toggleFilterActive",
-        "title": "XML Visual Editor: Hide Filter",
+        "title": "XVE: Hide Filter",
         "icon": "$(search-stop)"
       },
       {
         "command": "xmlVisualEditor.toggleDocColumn",
-        "title": "XML Visual Editor: Documentation",
+        "title": "XVE: Documentation",
         "icon": "$(open-preview)"
       },
       {
         "command": "xmlVisualEditor.toggleDocColumnHidden",
-        "title": "XML Visual Editor: Show Documentation",
+        "title": "XVE: Show Documentation",
         "icon": "$(eye-closed)"
       },
       {
         "command": "xmlVisualEditor.toggleTypeColumn",
-        "title": "XML Visual Editor: Type",
+        "title": "XVE: Type",
         "icon": "$(symbol-class)"
       },
       {
         "command": "xmlVisualEditor.toggleTypeColumnHidden",
-        "title": "XML Visual Editor: Show Type",
+        "title": "XVE: Show Type",
         "icon": "$(circle-slash)"
       },
       {
         "command": "xmlVisualEditor.toggleAttrDocColumn",
-        "title": "XML Visual Editor: Attr Documentation",
+        "title": "XVE: Attr Documentation",
         "icon": "$(open-preview)"
       },
       {
         "command": "xmlVisualEditor.toggleAttrDocColumnHidden",
-        "title": "XML Visual Editor: Show Attr Documentation",
+        "title": "XVE: Show Attr Documentation",
         "icon": "$(eye-closed)"
       },
       {
         "command": "xmlVisualEditor.toggleAttrTypeColumn",
-        "title": "XML Visual Editor: Attr Type",
+        "title": "XVE: Attr Type",
         "icon": "$(symbol-class)"
       },
       {
         "command": "xmlVisualEditor.toggleAttrTypeColumnHidden",
-        "title": "XML Visual Editor: Show Attr Type",
+        "title": "XVE: Show Attr Type",
         "icon": "$(circle-slash)"
       },
       {
         "command": "xmlVisualEditor.expandAll",
-        "title": "XML Visual Editor: Expand All",
+        "title": "XVE: Expand All",
         "icon": "$(expand-all)"
       },
       {
         "command": "xmlVisualEditor.collapseAll",
-        "title": "XML Visual Editor: Collapse All",
+        "title": "XVE: Collapse All",
         "icon": "$(collapse-all)"
       },
       {
         "command": "xmlVisualEditor.prettyPrint",
-        "title": "XML Visual Editor: Pretty-Print",
+        "title": "XVE: Pretty-Print",
         "icon": "$(list-tree)"
       },
       {
         "command": "xmlVisualEditor.linearize",
-        "title": "XML Visual Editor: Linearize",
+        "title": "XVE: Linearize",
         "icon": "$(dash)"
       },
       {
@@ -264,109 +309,147 @@
       },
       {
         "command": "xmlVisualEditor.stripWhitespace",
-        "title": "XML Visual Editor: Strip Whitespace",
+        "title": "XVE: Strip Whitespace",
         "icon": "$(whitespace)"
       },
       {
         "command": "xmlVisualEditor.copyXmlPath",
-        "title": "XML Visual Editor: Copy XML Path",
+        "title": "XVE: Copy XML Path",
         "icon": "$(symbol-structure)"
       },
       {
         "command": "xmlVisualEditor.copyXmlPathWithPredicates",
-        "title": "XML Visual Editor: Copy XML Path with Predicates",
+        "title": "XVE: Copy XML Path with Predicates",
         "icon": "$(symbol-numeric)"
       },
       {
         "command": "xmlVisualEditor.selectCurrentElement",
-        "title": "XML Visual Editor: Select Current Element",
+        "title": "XVE: Select Current Element",
         "icon": "$(selection)"
       },
       {
         "command": "xmlVisualEditor.goToMatchingTag",
-        "title": "XML Visual Editor: Go to Matching Tag",
+        "title": "XVE: Go to Matching Tag",
         "icon": "$(arrow-swap)"
       },
       {
         "command": "xmlVisualEditor.expandSelfClosingTag",
-        "title": "Expand Self-Closing Tag",
-        "category": "XML Visual Editor",
+        "title": "XVE: Expand Self-Closing Tag",
         "icon": "$(unfold)"
       },
       {
         "command": "xmlVisualEditor.toggleGridView",
-        "title": "XML Visual Editor: Toggle Grid View",
+        "title": "XVE: Toggle Grid Editor",
         "icon": "$(table)"
       },
       {
         "command": "xmlVisualEditor.gridCopyValues",
-        "title": "XML Visual Editor: Copy Values (CSV)"
+        "title": "XVE: Copy Values (CSV)"
       },
       {
         "command": "xmlVisualEditor.gridInsertAfter",
-        "title": "XML Visual Editor: Grid Insert After"
+        "title": "XVE: Grid Insert After"
       },
       {
         "command": "xmlVisualEditor.gridInsertBefore",
-        "title": "XML Visual Editor: Grid Insert Before"
+        "title": "XVE: Grid Insert Before"
       },
       {
         "command": "xmlVisualEditor.gridAppend",
-        "title": "XML Visual Editor: Grid Append"
+        "title": "XVE: Grid Append"
       },
       {
         "command": "xmlVisualEditor.gridAddChild",
-        "title": "XML Visual Editor: Grid Add Child"
+        "title": "XVE: Grid Add Child"
       },
       {
         "command": "xmlVisualEditor.gridMoveUp",
-        "title": "XML Visual Editor: Grid Move Up"
+        "title": "XVE: Grid Move Up"
       },
       {
         "command": "xmlVisualEditor.gridMoveDown",
-        "title": "XML Visual Editor: Grid Move Down"
+        "title": "XVE: Grid Move Down"
       },
       {
         "command": "xmlVisualEditor.gridMoveLeft",
-        "title": "XML Visual Editor: Grid Move Left"
+        "title": "XVE: Grid Move Left"
       },
       {
         "command": "xmlVisualEditor.gridMoveRight",
-        "title": "XML Visual Editor: Grid Move Right"
+        "title": "XVE: Grid Move Right"
       },
       {
         "command": "xmlVisualEditor.insertComment",
-        "title": "XML Visual Editor: Insert Comment"
+        "title": "XVE: Insert Comment",
+        "icon": "$(comment)"
       },
       {
         "command": "xmlVisualEditor.openSchemaViewer",
-        "title": "XML Visual Editor: XSD Diagram View (new tab)",
+        "title": "XVE: XSD Diagram View (new tab)",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "xmlVisualEditor.openXsdDiagramView",
-        "title": "XML Visual Editor: XSD Diagram View",
+        "title": "XVE: XSD Diagram View",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "xmlVisualEditor.openXsdListView",
-        "title": "XML Visual Editor: XSD List View",
+        "title": "XVE: XSD List View",
         "icon": "$(list-flat)"
       },
       {
         "command": "xmlVisualEditor.openXsdGridView",
-        "title": "XML Visual Editor: XSD Grid View",
+        "title": "XVE: XSD Grid View",
         "icon": "$(table)"
       },
       {
         "command": "xmlVisualEditor.openTextView",
-        "title": "XML Visual Editor: Text View",
+        "title": "XVE: Text View",
         "icon": "$(code)"
       },
       {
         "command": "xmlVisualEditor.generateSampleXml",
-        "title": "XML Visual Editor: Generate Sample XML File...",
+        "title": "XVE: Generate Sample XML File...",
         "icon": "$(file-code)"
+      },
+      {
+        "command": "xmlVisualEditor.newXmlFromSchema",
+        "title": "XVE: New XML File from XSD Schema...",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "xmlVisualEditor.openXPathEvaluator",
+        "title": "XVE: Evaluate XPath...",
+        "icon": "$(search)"
+      },
+      {
+        "command": "xmlVisualEditor.validateWorkspaceFolder",
+        "title": "XVE: Validate All XML Files in Folder / Workspace",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "xmlVisualEditor.semanticDiffWithGitHead",
+        "title": "XVE: Semantic Diff Against Git HEAD",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "xmlVisualEditor.semanticDiffWithFile",
+        "title": "XVE: Semantic Diff With Another XML File...",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "xmlVisualEditor.openSplitView",
+        "title": "XVE: Open Synchronized Split View (Text + Grid)",
+        "icon": {
+          "light": "resources/icons/split-text-grid-light.svg",
+          "dark": "resources/icons/split-text-grid-dark.svg"
+        }
+      },
+      {
+        "command": "xmlVisualEditor.exportXsdHtmlDocs",
+        "title": "XVE: Export XSD Documentation (HTML)...",
+        "icon": "$(book)"
       }
     ],
     "keybindings": [
@@ -431,13 +514,143 @@
       "editor/title": [
         {
           "command": "xmlVisualEditor.toggleGridView",
-          "when": "editorLangId == xml && resourceExtname != .xsd",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
           "group": "navigation@1"
         },
         {
           "command": "xmlVisualEditor.openSchemaViewer",
-          "when": "(editorLangId == xml && resourceExtname != .xsd) || activeCustomEditorId == xmlVisualEditor.gridView",
+          "when": "(editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.gridView",
           "group": "navigation@2"
+        },
+        {
+          "command": "xmlVisualEditor.openSplitView",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "navigation@2b"
+        },
+        {
+          "command": "xmlVisualEditor.editorTitleSep",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "navigation@3"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusValid",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.validationState == 'valid'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusInvalid",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.validationState == 'invalid'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusUnknown",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.validationState != 'valid' && xmlvisualeditor.validationState != 'invalid'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "xmlVisualEditor.prettyPrint",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "navigation@5"
+        },
+        {
+          "command": "xmlVisualEditor.toggleInsertRequired",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && !xmlvisualeditor.insertRequiredActive",
+          "group": "navigation@6"
+        },
+        {
+          "command": "xmlVisualEditor.toggleInsertRequiredActive",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.insertRequiredActive",
+          "group": "navigation@6"
+        },
+        {
+          "submenu": "xmlVisualEditor.editorTitleTools",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "navigation@7"
+        },
+        {
+          "command": "xmlVisualEditor.checkWellFormedness",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_1_validate@1"
+        },
+        {
+          "command": "xmlVisualEditor.loadSchema",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_1_validate@2"
+        },
+        {
+          "command": "xmlVisualEditor.newXmlFromSchema",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_1_validate@3"
+        },
+        {
+          "command": "xmlVisualEditor.validateWorkspaceFolder",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_1_validate@4"
+        },
+        {
+          "command": "xmlVisualEditor.prettyPrint",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_2_format@1"
+        },
+        {
+          "command": "xmlVisualEditor.linearize",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_2_format@2"
+        },
+        {
+          "command": "xmlVisualEditor.stripWhitespace",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_2_format@3"
+        },
+        {
+          "command": "xmlVisualEditor.insertComment",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_3_edit@1"
+        },
+        {
+          "command": "xmlVisualEditor.toggleAutoClose",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && !xmlvisualeditor.autoCloseActive",
+          "group": "0_xve_3_edit@2"
+        },
+        {
+          "command": "xmlVisualEditor.toggleAutoCloseActive",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.autoCloseActive",
+          "group": "0_xve_3_edit@2"
+        },
+        {
+          "command": "xmlVisualEditor.copyXmlPath",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@1"
+        },
+        {
+          "command": "xmlVisualEditor.copyXmlPathWithPredicates",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXPathEvaluator",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId && xmlvisualeditor.xpathEnabled",
+          "group": "0_xve_4_xpath@3"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithGitHead",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@4"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithFile",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@5"
+        },
+        {
+          "command": "xmlVisualEditor.openSplitView",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@6"
+        },
+        {
+          "command": "xmlVisualEditor.openSettings",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_5_settings@1"
         },
         {
           "command": "xmlVisualEditor.openXsdDiagramView",
@@ -463,6 +676,16 @@
           "command": "xmlVisualEditor.generateSampleXml",
           "when": "resourceExtname == .xsd || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
           "group": "navigation@5"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithFile",
+          "when": "activeCustomEditorId == xmlVisualEditor.gridView",
+          "group": "navigation@5"
+        },
+        {
+          "command": "xmlVisualEditor.openSplitView",
+          "when": "activeCustomEditorId == xmlVisualEditor.gridView",
+          "group": "navigation@6"
         }
       ],
       "explorer/context": [
@@ -470,6 +693,16 @@
           "command": "xmlVisualEditor.openSchemaViewer",
           "when": "resourceExtname == .xml",
           "group": "navigation@1"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithGitHead",
+          "when": "resourceExtname == .xml",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithFile",
+          "when": "resourceExtname == .xml",
+          "group": "navigation@3"
         },
         {
           "command": "xmlVisualEditor.openXsdDiagramView",
@@ -490,6 +723,21 @@
           "command": "xmlVisualEditor.generateSampleXml",
           "when": "resourceExtname == .xsd",
           "group": "navigation@4"
+        },
+        {
+          "command": "xmlVisualEditor.exportXsdHtmlDocs",
+          "when": "resourceExtname == .xsd",
+          "group": "navigation@4b"
+        },
+        {
+          "command": "xmlVisualEditor.newXmlFromSchema",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@5"
+        },
+        {
+          "command": "xmlVisualEditor.validateWorkspaceFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@6"
         }
       ],
       "editor/context": [
@@ -514,9 +762,87 @@
           "group": "1_modification@3"
         },
         {
+          "command": "xmlVisualEditor.exportXsdHtmlDocs",
+          "when": "resourceExtname == .xsd",
+          "group": "1_modification@3b"
+        },
+        {
           "submenu": "xmlVisualEditor.contextMenu",
           "when": "editorLangId == xml || resourceExtname == .xsd",
           "group": "1_modification@4"
+        }
+      ],
+      "xmlVisualEditor.editorTitleTools": [
+        {
+          "command": "xmlVisualEditor.checkWellFormedness",
+          "group": "1_validate@1"
+        },
+        {
+          "command": "xmlVisualEditor.loadSchema",
+          "group": "1_validate@2"
+        },
+        {
+          "command": "xmlVisualEditor.newXmlFromSchema",
+          "group": "1_validate@3"
+        },
+        {
+          "command": "xmlVisualEditor.validateWorkspaceFolder",
+          "group": "1_validate@4"
+        },
+        {
+          "command": "xmlVisualEditor.prettyPrint",
+          "group": "2_format@1"
+        },
+        {
+          "command": "xmlVisualEditor.linearize",
+          "group": "2_format@2"
+        },
+        {
+          "command": "xmlVisualEditor.stripWhitespace",
+          "group": "2_format@3"
+        },
+        {
+          "command": "xmlVisualEditor.insertComment",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "xmlVisualEditor.toggleAutoClose",
+          "when": "!xmlvisualeditor.autoCloseActive",
+          "group": "3_edit@2"
+        },
+        {
+          "command": "xmlVisualEditor.toggleAutoCloseActive",
+          "when": "xmlvisualeditor.autoCloseActive",
+          "group": "3_edit@2"
+        },
+        {
+          "command": "xmlVisualEditor.copyXmlPath",
+          "group": "4_xpath@1"
+        },
+        {
+          "command": "xmlVisualEditor.copyXmlPathWithPredicates",
+          "group": "4_xpath@2"
+        },
+        {
+          "command": "xmlVisualEditor.openXPathEvaluator",
+          "when": "xmlvisualeditor.xpathEnabled",
+          "group": "4_xpath@3"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithGitHead",
+          "group": "4_xpath@4"
+        },
+        {
+          "command": "xmlVisualEditor.semanticDiffWithFile",
+          "group": "4_xpath@5"
+        },
+        {
+          "command": "xmlVisualEditor.openSplitView",
+          "group": "4_xpath@6"
+        },
+        {
+          "command": "xmlVisualEditor.openSettings",
+          "group": "5_settings@1"
         }
       ],
       "xmlVisualEditor.contextMenu": [
@@ -569,6 +895,11 @@
           "command": "xmlVisualEditor.openSchemaViewer",
           "when": "resourceExtname != .xsd",
           "group": "5_gridview@2"
+        },
+        {
+          "command": "xmlVisualEditor.openSplitView",
+          "when": "resourceExtname != .xsd",
+          "group": "5_gridview@3"
         },
         {
           "command": "xmlVisualEditor.openXsdDiagramView",
@@ -702,6 +1033,22 @@
         },
         {
           "command": "xmlVisualEditor.toggleAutoCloseActive",
+          "when": "false"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusValid",
+          "when": "false"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusInvalid",
+          "when": "false"
+        },
+        {
+          "command": "xmlVisualEditor.validationStatusUnknown",
+          "when": "false"
+        },
+        {
+          "command": "xmlVisualEditor.editorTitleSep",
           "when": "false"
         }
       ]
@@ -863,9 +1210,9 @@
           },
           "xmlVisualEditor.validation.showFixSuggestions": {
             "type": "boolean",
-            "default": false,
+            "default": true,
             "scope": "resource",
-            "description": "Show lightbulb fix suggestions for fixable validation issues (experimental)."
+            "description": "Show lightbulb quick-fix suggestions for fixable XSD validation issues."
           },
           "xmlVisualEditor.validation.maxProblems": {
             "type": "number",
@@ -874,6 +1221,105 @@
             "maximum": 1000,
             "scope": "resource",
             "description": "Maximum number of validation problems reported per document."
+          },
+          "xmlVisualEditor.xmlCatalogs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "resource",
+            "description": "Paths to OASIS XML Catalog (catalog.xml) files for offline/air-gapped XSD resolution. Supports ${workspaceFolder} and workspace-relative paths."
+          },
+          "xmlVisualEditor.schemaMappings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "scope": "resource",
+            "description": "Offline schema mappings from exact URI, URI prefix, target namespace, or filename glob (e.g. \"http://fews.wldelft.nl/schemas/version1.0/\" or \"**/Grids*.xml\") to a local .xsd file or directory. Supports ${workspaceFolder}."
+          },
+          "xmlVisualEditor.diff.ignoreComments": {
+            "type": "boolean",
+            "default": false,
+            "scope": "window",
+            "description": "Ignore XML comments when running canonical XML diff."
+          },
+          "xmlVisualEditor.compare.defaultView": {
+            "type": "string",
+            "enum": ["grid", "text"],
+            "default": "grid",
+            "scope": "window",
+            "description": "Default results view when opening XML Compare & Merge (Grid view or Text view)."
+          },
+          "xmlVisualEditor.compare.showSettingsBeforeCompare": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "description": "Show the Compare Settings dialog before starting an XML Compare session."
+          }
+        }
+      },
+      {
+        "title": "Text Editor Features",
+        "order": 4,
+        "properties": {
+          "xmlVisualEditor.editor.enableHoverDocs": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "description": "Show schema documentation, types, enumerations, and XSD links when hovering over XML elements and attributes in Text View."
+          },
+          "xmlVisualEditor.editor.enableLinkedTagRename": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "description": "Automatically update matching opening and closing XML tags simultaneously as you edit either tag name."
+          },
+          "xmlVisualEditor.editor.enableGoToDefinition": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "description": "Enable F12 / Ctrl+Click Go to Definition on XML elements and attributes to jump to their XSD schema declaration."
+          },
+          "xmlVisualEditor.editor.enableOutlineAndBreadcrumbs": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "description": "Provide XML document symbols for VS Code Outline, top-of-editor Breadcrumbs, Ctrl+Shift+O navigation, and tag/comment code folding."
+          },
+          "xmlVisualEditor.xpath.enabled": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "description": "Show the Interactive XPath Evaluator bottom panel and live Text/Grid match highlighting."
+          },
+          "xmlVisualEditor.splitView.syncSelection": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "description": "Synchronize cursor and selected element/cell highlights live between side-by-side Text Editor and Grid Editor."
+          },
+          "xmlVisualEditor.schemaViewer.diagramTheme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "delftFewsClassic",
+              "visualStudioLight",
+              "visualStudioDark",
+              "highContrast"
+            ],
+            "enumDescriptions": [
+              "Follow the active VS Code Color Theme (Select Color Theme)",
+              "Delft-FEWS / XMLSpy Classic (pale-yellow canvas, crisp dark boxes)",
+              "Visual Studio Light",
+              "Visual Studio Dark",
+              "High Contrast"
+            ],
+            "default": "auto",
+            "scope": "window",
+            "description": "Color theme for the Interactive XSD Diagram View and exported HTML documentation diagrams. Defaults to following VS Code's active Color Theme."
           }
         }
       }
@@ -883,6 +1329,7 @@
         "editor.wordWrap": "on",
         "editor.autoClosingBrackets": "always",
         "editor.autoClosingQuotes": "always",
+        "editor.linkedEditing": true,
         "editor.suggest.showWords": false,
         "editor.quickSuggestions": {
           "other": true,

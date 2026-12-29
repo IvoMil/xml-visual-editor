@@ -7,15 +7,17 @@ import { EditorOperations } from '../services/editor-operations';
 import { ElementsPanelProvider } from '../panels/elements-panel';
 import { AttributesPanelProvider } from '../panels/attributes-panel';
 import { InfoPanelProvider } from '../panels/info-panel';
-import { XmlActionsProvider } from '../panels/xml-actions-provider';
+import { XmlStatusBarController } from '../services/xml-status-bar';
 import { GutterDecorationService } from '../services/gutter-decoration-service';
 import { TagAutoCloseService } from '../services/tag-autoclose';
 import { GridViewPanel } from '../grid-view/grid-view-panel';
 import { SchemaViewerPanel } from '../schema-viewer/schema-viewer-panel';
+import { XPathHighlightService } from '../xpath/xpath-highlight-service';
+import { XPathPanelProvider } from '../xpath/xpath-panel-provider';
 import { syncXsdDefaultViewAssociation } from '../schema-viewer/schema-viewer-providers';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { resolveThemeColors, invalidateThemeColorCache } from '../shared/panel-utils';
-import { handleDocumentOpen, updateStatusBar, type DocumentHandlerDeps } from './document-handlers';
+import { handleDocumentOpen, type DocumentHandlerDeps } from './document-handlers';
 import { isXsdDocumentUri, syncXsdHelperPanels } from './xsd-helper-sync';
 
 export interface ExtensionState {
@@ -23,17 +25,18 @@ export interface ExtensionState {
   gutterService: GutterDecorationService;
   validationService: ValidationService;
   schemaService: SchemaService;
-  statusBarItem: vscode.StatusBarItem;
+  statusBar: XmlStatusBarController;
   cursorTrackingService: CursorTrackingService;
   elementsPanelProvider: ElementsPanelProvider;
   attributesPanelProvider: AttributesPanelProvider;
   infoPanelProvider: InfoPanelProvider;
-  xmlActionsProvider: XmlActionsProvider;
   autoCloseService: TagAutoCloseService;
   editorOps: EditorOperations;
   activeElementTracker: ActiveElementTracker;
   gridViewProvider: GridViewPanel;
   schemaViewerProvider: SchemaViewerPanel;
+  xpathHighlightService: XPathHighlightService;
+  xpathPanelProvider: XPathPanelProvider;
   docHandlerDeps: DocumentHandlerDeps;
   lastCursorContext?: CursorContext;
   insertRequiredMode: boolean;
@@ -41,18 +44,12 @@ export interface ExtensionState {
 }
 
 export function registerEngineLifecycleHandlers(state: ExtensionState): void {
-  const {
-    engineClient,
-    statusBarItem,
-    xmlActionsProvider,
-    cursorTrackingService,
-    docHandlerDeps,
-  } = state;
+  const { engineClient, statusBar, cursorTrackingService, docHandlerDeps } = state;
 
   engineClient.onReady(() => {
-    updateStatusBar(statusBarItem, 'ready');
+    statusBar.setEngineState('ready');
     if (vscode.window.activeTextEditor?.document.languageId === 'xml') {
-      xmlActionsProvider.setActiveFile(vscode.window.activeTextEditor.document.uri.fsPath);
+      statusBar.setActiveFile(vscode.window.activeTextEditor.document.uri.fsPath);
     }
 
     const opens = vscode.workspace.textDocuments
@@ -81,12 +78,12 @@ export function registerEngineLifecycleHandlers(state: ExtensionState): void {
   });
 
   engineClient.onError((err) => {
-    updateStatusBar(statusBarItem, 'error');
+    statusBar.setEngineState('error');
     console.error(`Engine error: ${err.message}`);
   });
   engineClient.onExit((code) => {
     if (code !== 0 && code !== null) {
-      updateStatusBar(statusBarItem, 'error');
+      statusBar.setEngineState('error');
     }
   });
 }
@@ -100,15 +97,17 @@ export function registerWorkspaceEventHandlers(
     gutterService,
     validationService,
     schemaService,
+    statusBar,
     cursorTrackingService,
     elementsPanelProvider,
     attributesPanelProvider,
     infoPanelProvider,
-    xmlActionsProvider,
     autoCloseService,
     editorOps,
     activeElementTracker,
     gridViewProvider,
+    xpathHighlightService,
+    xpathPanelProvider,
     docHandlerDeps,
   } = state;
 
@@ -139,12 +138,28 @@ export function registerWorkspaceEventHandlers(
       if (e.affectsConfiguration('xmlVisualEditor.xsd.defaultView')) {
         void syncXsdDefaultViewAssociation(true);
       }
+      if (
+        e.affectsConfiguration('xmlVisualEditor.xmlCatalogs') ||
+        e.affectsConfiguration('xmlVisualEditor.schemaMappings')
+      ) {
+        schemaService.clearDocumentAssociations();
+        const editor = vscode.window.activeTextEditor;
+        if (editor?.document.languageId === 'xml' && engineClient.isReady()) {
+          void handleDocumentOpen(editor.document, docHandlerDeps);
+        }
+      }
+      if (e.affectsConfiguration('xmlVisualEditor.xpath.enabled')) {
+        const xpathOn = vscode.workspace
+          .getConfiguration('xmlVisualEditor', null)
+          .get<boolean>('xpath.enabled', true);
+        void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.xpathEnabled', xpathOn);
+        if (!xpathOn) xpathPanelProvider.clearAllHighlights();
+      }
       if (e.affectsConfiguration('xmlVisualEditor.autoCloseTag')) {
         const enabled = vscode.workspace
           .getConfiguration('xmlVisualEditor', vscode.window.activeTextEditor?.document.uri)
           .get<boolean>('autoCloseTag', true);
         void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.autoCloseActive', enabled);
-        xmlActionsProvider.setAutoCloseActive(enabled);
         if (enabled) {
           autoCloseService.enable();
         } else {
@@ -178,7 +193,7 @@ export function registerWorkspaceEventHandlers(
           elementsPanelProvider,
           attributesPanelProvider,
           infoPanelProvider,
-          xmlActionsProvider,
+          statusBar,
           activeElementTracker,
         },
       );
@@ -207,14 +222,19 @@ export function registerWorkspaceEventHandlers(
     vscode.workspace.onDidChangeTextDocument((event) => {
       validationService.scheduleValidation(event.document);
       editorOps.scheduleDocumentSync(event.document);
+      xpathPanelProvider.onDocumentChanged(event.document.uri);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
       validationService.clearDiagnostics(doc.uri);
       const uriKey = doc.uri.toString();
+      xpathHighlightService.clearUri(uriKey);
       state.activeElementTracker.clear(uriKey);
       if (doc.languageId === 'xml' && engineClient.isReady()) {
         void engineClient.sendRequest('document.close', { doc_id: uriKey }).catch(() => undefined);
       }
+    }),
+    gridViewProvider.onDidChangeGridSelection(() => {
+      xpathPanelProvider.syncActiveDocument();
     }),
   );
 
@@ -229,12 +249,14 @@ export function registerWorkspaceEventHandlers(
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       updateXmlContext();
-      xmlActionsProvider.setActiveFile(
+      statusBar.setActiveFile(
         editor?.document.languageId === 'xml' ? editor.document.uri.fsPath : '',
       );
       if (editor?.document.languageId === 'xml') {
         gutterService.updateDecorations(editor);
+        xpathHighlightService.refreshEditor(editor);
       }
+      xpathPanelProvider.syncActiveDocument();
       if (editor?.document.languageId === 'xml' && engineClient.isReady()) {
         const cfg = vscode.workspace.getConfiguration('xmlVisualEditor');
         if (cfg.get<boolean>('panels.autoReveal', true) && !state.suppressAutoReveal) {
@@ -294,6 +316,9 @@ export function registerWorkspaceEventHandlers(
       if (!editor) return;
       if (e.uris.some((uri) => uri.toString() === editor.document.uri.toString())) {
         gutterService.updateDecorations(editor);
+        if (editor.document.languageId === 'xml') {
+          statusBar.setValidationStatus(vscode.languages.getDiagnostics(editor.document.uri).length);
+        }
       }
     }),
   );

@@ -96,6 +96,10 @@ export type HostToGridMessage =
   | {
       type: 'validationDiagnostics';
       diagnostics: GridValidationDiagnostic[];
+    }
+  | {
+      type: 'xpathHighlights';
+      nodeIds: string[];
     };
 
 /** Messages sent from the Grid View Webview to the VS Code Extension Host. */
@@ -219,9 +223,24 @@ export type GridToHostMessage =
       tableParentId: string;
       columnId: string;
       direction: 'asc' | 'desc';
+      rowTagName?: string;
+      sortSpecs?: Array<{ columnId: string; direction: 'asc' | 'desc' }>;
+    }
+  | {
+      type: 'replaceValues';
+      targets: Array<{ rowNodeId: string; columnId: string }>;
+      findText: string;
+      replaceText: string;
+      caseSensitive: boolean;
+      wholeCell: boolean;
     }
   | {
       type: 'validateDocument';
+    }
+  | {
+      type: 'exportTableCsv';
+      tableName: string;
+      csvContent: string;
     }
   | {
       type: 'openInSchemaViewer';

@@ -1,4 +1,6 @@
 import { JSX, RefObject } from 'preact';
+import { useState } from 'preact/hooks';
+import { FunnelIcon } from './grid-table-shared';
 
 export interface GridToolbarProps {
   readOnly?: boolean;
@@ -6,6 +8,8 @@ export interface GridToolbarProps {
   matchCount: number;
   activeMatchIndex: number;
   searchInputRef: RefObject<HTMLInputElement | null>;
+  replaceOpen?: boolean;
+  activeFilterCount?: number;
   canInsertSibling: boolean;
   canAddChild: boolean;
   hasSelection: boolean;
@@ -14,6 +18,8 @@ export interface GridToolbarProps {
   warningCount: number;
   onSearchChange: (q: string) => void;
   onSearchStep: (delta: 1 | -1) => void;
+  onToggleReplace?: () => void;
+  onClearAllFilters?: () => void;
   onInsertBefore: () => void;
   onInsertAfter: () => void;
   onAddChild: () => void;
@@ -40,6 +46,8 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     matchCount,
     activeMatchIndex,
     searchInputRef,
+    replaceOpen = false,
+    activeFilterCount = 0,
     canInsertSibling,
     canAddChild,
     hasSelection,
@@ -48,6 +56,8 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     warningCount,
     onSearchChange,
     onSearchStep,
+    onToggleReplace,
+    onClearAllFilters,
     onInsertBefore,
     onInsertAfter,
     onAddChild,
@@ -62,12 +72,13 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     onGenerateSampleXml,
   } = props;
 
+  const [justValidated, setJustValidated] = useState(false);
   const diagTotal = errorCount + warningCount;
   const diagClass =
     errorCount > 0 ? 'g-tb-btn g-tb-err' : warningCount > 0 ? 'g-tb-btn g-tb-warn' : 'g-tb-btn g-tb-ok';
 
   return (
-    <div class="g-toolbar" role="toolbar" aria-label="Grid View Actions" onClick={(e) => e.stopPropagation()}>
+    <div class="g-toolbar" role="toolbar" aria-label="Grid Editor Actions" onClick={(e) => e.stopPropagation()}>
       <div class="g-tb-search">
         <input
           ref={searchInputRef}
@@ -78,6 +89,14 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
           value={searchQuery}
           onInput={(e) => onSearchChange(e.currentTarget.value)}
           onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
+              if (!readOnly && onToggleReplace) {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleReplace();
+              }
+              return;
+            }
             e.stopPropagation();
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -105,6 +124,31 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
           </button>
         ) : null}
       </div>
+
+      {!readOnly && onToggleReplace ? (
+        <button
+          type="button"
+          class={`g-tb-btn${replaceOpen ? ' g-tb-active' : ''}`}
+          data-tb-action="toggle-replace"
+          aria-pressed={replaceOpen ? 'true' : 'false'}
+          title="Find and Replace (Ctrl+H)"
+          onClick={onToggleReplace}
+        >
+          {'\u21c4'} Replace
+        </button>
+      ) : null}
+
+      {activeFilterCount > 0 && onClearAllFilters ? (
+        <button
+          type="button"
+          class="g-tb-btn g-tb-active"
+          data-tb-action="clear-all-filters"
+          title="Clear all active column filters"
+          onClick={onClearAllFilters}
+        >
+          <FunnelIcon filled={true} /> Clear ({activeFilterCount})
+        </button>
+      ) : null}
 
       {readOnly ? (
         <>
@@ -240,16 +284,26 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
 
       <button
         type="button"
-        class={diagClass}
+        class={`${diagClass}${justValidated ? ' g-tb-active' : ''}`}
         data-tb-action="validate"
         title={
           diagTotal > 0
             ? `${errorCount} error(s), ${warningCount} warning(s) — click to re-validate`
             : 'Validate XML against Schema'
         }
-        onClick={onValidate}
+        onClick={() => {
+          onValidate();
+          setJustValidated(true);
+          setTimeout(() => setJustValidated(false), 1400);
+        }}
       >
-        {diagTotal > 0 ? `\u26a0 ${diagTotal}` : '\u2713 Valid'}
+        {justValidated
+          ? diagTotal > 0
+            ? `\u21bb ${diagTotal} issue(s)`
+            : '\u2713 Validated'
+          : diagTotal > 0
+            ? `\u26a0 ${diagTotal}`
+            : '\u2713 Valid'}
       </button>
     </div>
   );

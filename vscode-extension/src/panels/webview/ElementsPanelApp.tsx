@@ -1,12 +1,24 @@
 import { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
+  ElementsPanelStatus,
   ElementsToHostMessage,
   HostToElementsMessage,
 } from '../../shared-protocol/helper-panels-protocol';
 import { VsCodeWebviewApi, WebviewTransport } from '../../shared-protocol/webview-transport';
 import { DocTooltip, useDocTooltip } from './DocTooltip';
-import { FlatElementRow, flattenContentModel } from './elements-rows';
+import { ElementsStatusStrip } from './ElementsStatusStrip';
+import {
+  ElementsTreeGuides,
+  TREE_INDENT_PX,
+  computeRowTreeGuides,
+} from './ElementsTreeGuides';
+import {
+  FlatElementRow,
+  buildInitialExpanded,
+  computeFilterVisibility,
+  flattenContentModel,
+} from './elements-rows';
 
 interface Props {
   transport: WebviewTransport<ElementsToHostMessage, HostToElementsMessage>;
@@ -26,44 +38,6 @@ type ViewMode =
   | { kind: 'xsdMeta'; tag: string; allowedChildren: string[] }
   | { kind: 'model'; rows: FlatElementRow[]; readOnly: boolean };
 
-function buildInitialExpanded(rows: readonly FlatElementRow[]): Set<number> {
-  const expanded = new Set<number>();
-  for (const r of rows) {
-    if (r.hasChildren && r.defaultExpanded) expanded.add(r.id);
-  }
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const target =
-    rows.find((r) => r.isFocusedChild) ??
-    rows.find((r) => !r.beforeCursor && r.nodeType === 'element' && r.canInsert) ??
-    rows.find((r) => !r.beforeCursor && r.nodeType === 'element');
-  if (target) {
-    let cur = target.parentId;
-    while (cur !== null) {
-      expanded.add(cur);
-      cur = byId.get(cur)?.parentId ?? null;
-    }
-  }
-  return expanded;
-}
-
-function computeFilterVisibility(rows: readonly FlatElementRow[], query: string): Set<number> | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return null;
-  const visible = new Set<number>();
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  for (const r of rows) {
-    if (!r.isCompositor && r.name.toLowerCase().includes(q)) {
-      visible.add(r.id);
-      let pid = r.parentId;
-      while (pid !== null) {
-        visible.add(pid);
-        pid = byId.get(pid)?.parentId ?? null;
-      }
-    }
-  }
-  return visible;
-}
-
 export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   const saved = (vscodeApi?.getState() as PersistedState | undefined) ?? {};
   const [hideDoc, setHideDoc] = useState(Boolean(saved.hideDoc));
@@ -72,6 +46,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   const [filterText, setFilterText] = useState(saved.filterText ?? '');
   const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const [panelStatus, setPanelStatus] = useState<ElementsPanelStatus | null>(null);
   const [view, setView] = useState<ViewMode>({
     kind: 'status',
     statusKind: 'empty',
@@ -96,6 +71,9 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   useEffect(() => {
     document.body.classList.toggle('filter-visible', filterVisible);
   }, [filterVisible]);
+  useEffect(() => {
+    document.body.classList.toggle('has-status-strip', Boolean(panelStatus?.hasFile));
+  }, [panelStatus]);
 
   useEffect(() => {
     const unsub = transport.onMessage((msg) => {
@@ -125,6 +103,9 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
         case 'updateXsdMeta':
           tip.hide();
           setView({ kind: 'xsdMeta', tag: msg.tag, allowedChildren: msg.allowedChildren });
+          break;
+        case 'updateStatus':
+          setPanelStatus(msg.status);
           break;
         case 'status':
           tip.hide();
@@ -187,9 +168,15 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
     [view, filterText],
   );
 
+  const runStatusCommand = (command: string): void => {
+    transport.postMessage({ type: 'runCommand', command });
+  };
+  const statusStrip = <ElementsStatusStrip status={panelStatus} onRunCommand={runStatusCommand} />;
+
   if (view.kind === 'status') {
     return (
       <>
+        {statusStrip}
         <div class={`empty-state${view.statusKind === 'error' ? ' error' : ''}`}>
           {view.statusKind === 'loading' ? (
             <span class="loading">{view.message}</span>
@@ -205,6 +192,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   if (view.kind === 'enums') {
     return (
       <>
+        {statusStrip}
         <div class="enum-values">
           <div class="enum-header">{`<${view.elementName}> allowed values:`}</div>
           {view.values.map((val) => {
@@ -236,6 +224,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
     const title = `<xs:${view.tag}> \u2014 Allowed XSD 1.0 Children (Read-Only)`;
     return (
       <>
+        {statusStrip}
         <div class="enum-values">
           <div class="enum-header">{title}</div>
           {view.allowedChildren.length === 0 ? (
@@ -265,6 +254,11 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
     return false;
   };
 
+  const visibleRows = view.rows.filter(
+    (r) => !(!filteredSet && isAncestorCollapsed(r)) && !(filteredSet && !filteredSet.has(r.id)),
+  );
+  const treeGuides = computeRowTreeGuides(visibleRows, byId);
+
   const fallbackFocusId =
     view.rows.find((r) => r.isFocusedChild)?.id ??
     view.rows.find((r) => !r.beforeCursor && r.nodeType === 'element' && r.canInsert)?.id ??
@@ -293,6 +287,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
 
   return (
     <>
+      {statusStrip}
       {filterVisible && (
         <div class="filter-bar" id="filterBar">
           <input
@@ -402,7 +397,11 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
                 onMouseMove={(e): void => tip.move(e.clientX, e.clientY)}
                 onMouseLeave={(): void => tip.hide()}
               >
-                <td style={{ paddingLeft: `${row.depth * 20 + 8}px` }}>
+                <td
+                  class="col-name-cell"
+                  style={{ paddingLeft: `${row.depth * TREE_INDENT_PX + 6}px` }}
+                >
+                  <ElementsTreeGuides depth={row.depth} guide={treeGuides.get(row.id)} />
                   <span class="node-name">
                     <span
                       class={

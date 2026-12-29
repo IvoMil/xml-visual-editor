@@ -88,6 +88,93 @@ test.describe('Bundled Preact Helper Panels & Sample XML Dialog', () => {
 
     await page.mouse.move(1, 1);
     await expect(page.locator('#docTooltip')).not.toHaveClass(/visible/);
+    // Deliver status strip update and verify compact 22px Valid + schema.xsd pills
+    await page.evaluate(() => {
+      (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
+        .__xveElementsHarness.deliver({
+          type: 'updateStatus',
+          status: {
+            hasFile: true,
+            isXsd: false,
+            schemaName: 'modifierDisplay.xsd',
+            schemaPath: '/schemas/modifierDisplay.xsd',
+            validationIssueCount: 0,
+          },
+        });
+    });
+    const strip = page.locator('#elementsStatusStrip');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('[data-status-action="validation"]')).toContainText('Valid');
+    await expect(strip.locator('[data-status-action="schema"]')).toHaveText('modifierDisplay.xsd');
+    await strip.locator('[data-status-action="schema"]').click();
+    const statusMsgs = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __xveElementsHarness: { getOutgoingMessages: () => Array<{ type: string; command?: string }> };
+        }
+      ).__xveElementsHarness.getOutgoingMessages(),
+    );
+    expect(statusMsgs.some((m) => m.type === 'runCommand' && m.command === 'xmlVisualEditor.openSchemaViewer')).toBe(
+      true,
+    );
+
+    // Verify nested compositor tree connector lines (solid for required, dotted for optional)
+    await page.evaluate(() => {
+      (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
+        .__xveElementsHarness.deliver({
+          type: 'updateModel',
+          contentModel: [
+            {
+              name: null,
+              node_type: 'choice',
+              min_occurs: 1,
+              max_occurs: 1,
+              current_count: 1,
+              is_satisfied: true,
+              is_exhausted: false,
+              can_insert: false,
+              type_name: '',
+              documentation: '',
+              children: [
+                {
+                  name: 'firstCellCenter',
+                  node_type: 'element',
+                  min_occurs: 1,
+                  max_occurs: 1,
+                  current_count: 1,
+                  is_satisfied: true,
+                  is_exhausted: true,
+                  can_insert: false,
+                  type_name: 'PointType',
+                  documentation: 'Required choice branch',
+                  children: [],
+                },
+                {
+                  name: 'optionalNote',
+                  node_type: 'element',
+                  min_occurs: 0,
+                  max_occurs: 1,
+                  current_count: 0,
+                  is_satisfied: true,
+                  is_exhausted: false,
+                  can_insert: true,
+                  type_name: 'string',
+                  documentation: 'Optional branch',
+                  children: [],
+                },
+              ],
+            },
+          ],
+          readOnly: false,
+        });
+    });
+    await expect(
+      page.locator('tr.schema-row[data-name="firstCellCenter"] svg.tree-guides-svg'),
+    ).toHaveAttribute('data-guide-style', 'solid');
+    await expect(
+      page.locator('tr.schema-row[data-name="optionalNote"] svg.tree-guides-svg'),
+    ).toHaveAttribute('data-guide-style', 'dotted');
+
     expect(errors).toEqual([]);
   });
 
@@ -184,37 +271,6 @@ test.describe('Bundled Preact Helper Panels & Sample XML Dialog', () => {
     await expect(page.locator('h1')).toContainText('<A&B>');
     await expect(page.locator('h1 .badge-type')).toHaveText('T&1');
     await expect(page.locator('.doc-text')).toHaveText('Docs with <angle> & ampersand');
-
-    // XML Actions Panel: updates status via postMessage and emits runCommand on click
-    await page.goto(getHarnessUrl('xml-actions-panel.html'));
-    await page.waitForFunction(() => {
-      const h = (window as unknown as { __xveXmlActionsHarness?: { getOutgoingMessages: () => Array<{ type: string }> } })
-        .__xveXmlActionsHarness;
-      return Boolean(h && h.getOutgoingMessages().some((m) => m.type === 'ready'));
-    });
-    await page.evaluate(() => {
-      (window as unknown as { __xveXmlActionsHarness: { deliver: (m: unknown) => void } })
-        .__xveXmlActionsHarness.deliver({
-          type: 'updateState',
-          state: {
-            activeFileName: 'Grids.xml',
-            schemaName: 'grids.xsd',
-            schemaPath: '/grids.xsd',
-            validationIssueCount: 0,
-            groups: [[{ command: 'xmlVisualEditor.validateDocument', icon: '\u2611', title: 'Validate' }]],
-          },
-        });
-    });
-    await expect(page.locator('.status-value.valid')).toHaveText('Valid');
-    await page.locator('button[data-command="xmlVisualEditor.validateDocument"]').click();
-    const out = await page.evaluate(() =>
-      (
-        window as unknown as {
-          __xveXmlActionsHarness: { getOutgoingMessages: () => Array<{ type: string; command?: string }> };
-        }
-      ).__xveXmlActionsHarness.getOutgoingMessages(),
-    );
-    expect(out.some((m) => m.type === 'runCommand' && m.command === 'xmlVisualEditor.validateDocument')).toBe(true);
     expect(errors).toEqual([]);
   });
 

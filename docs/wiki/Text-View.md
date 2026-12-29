@@ -1,0 +1,68 @@
+[Home](Home.md) › Text View
+
+# Text View
+
+Text View enhances VS Code's native XML editor with schema-aware completions, hover documentation, live validation, linked tag editing, structural navigation, and formatting tools.
+
+## Editor Tab Header Toolbar & Tools Menu
+
+When editing an `.xml` document in Text View, the tab header groups controls into two sections separated by a divider:
+
+![Text View tab header toolbar icons](../../vscode-extension/resources/screenshots/text-view-toolbar-light.png)
+
+| Group | Controls (left to right) |
+|---|---|
+| **View Switchers** | **Open Synchronized Split View (Text + Grid)** · **Toggle Grid Editor** · **XSD Diagram View (new tab)** |
+| **Editing & Validation** | **Validation Status** (`✓` green / `!` red — click to re-validate unsaved edits) · **Pretty-Print** · **Insert Required** toggle (lightning bolt) · **XML Visual Editor Tools** dropdown (mirrors the `…` More Actions overflow menu in identical order) |
+
+Click the wrench/screwdriver icon to open the **XML Visual Editor Tools** menu, or use VS Code's `Text Editor ▾` dropdown to switch editor views:
+
+![XML Visual Editor Tools dropdown menu](../../vscode-extension/resources/screenshots/text-view-tools-menu-light.png)
+
+![Text Editor view switcher dropdown](../../vscode-extension/resources/screenshots/view-switcher-dropdown-light.png)
+
+## Schema-Aware Completions
+
+Typing `<`, attribute spaces, or element values opens schema-driven IntelliSense with an inline documentation panel:
+
+![Schema-aware completion dropdown with nested compositors and documentation](../../vscode-extension/resources/screenshots/text-view-completions-light.png)
+
+- **Visual Hierarchy**: Required elements (`● name`, `1..1 req`), optional elements (`○ name`), already-present elements (muted `✓ name`, still insertable for in-place edits), and compositor headers (`◇ choice`, `▷ sequence`) are rendered with nested tree connectors (`│`, `├`, `└`).
+- **Insert Required Mode**: Toggle the lightning-bolt icon in the tab header to automatically expand newly inserted elements with all mandatory child elements and attributes.
+- **Attribute & Value Completions**: Lists allowed attributes (marking required ones first), XSD enumerations, and `xs:boolean` values with inline documentation.
+- **Font Customization**: Adjust via `xmlVisualEditor.completion.fontSize` and `xmlVisualEditor.completion.fontFamily`.
+
+## Schema Hover Documentation
+
+Hover over any XML element or attribute to inspect its XSD type, cardinality, documentation, and allowed values — with direct links to **Open in XSD Diagram** or jump to the exact declaration line in the `.xsd` file:
+
+![Schema hover documentation popup](../../vscode-extension/resources/screenshots/text-view-hover-docs-light.png)
+
+## Breadcrumbs, Outline & Linked Tag Rename
+
+XVE provides native XML document symbols for VS Code's Outline view, top-of-editor **Breadcrumbs** (with attribute and leaf-value previews), `Ctrl+Shift+O` fuzzy jump, multiline folding, and simultaneous **Linked Tag Rename** when editing opening or closing tags:
+
+![Breadcrumbs, Document Outline dropdown, and linked tag highlight](../../vscode-extension/resources/screenshots/text-view-breadcrumbs-outline-light.png)
+
+| Feature | Setting (Default) |
+|---|---|
+| **Schema Hover Docs** | `xmlVisualEditor.editor.enableHoverDocs` (`true`) |
+| **Linked Tag Rename** | `xmlVisualEditor.editor.enableLinkedTagRename` (`true`) |
+| **Go to Schema Definition (`F12` / `Ctrl+Click`)** | `xmlVisualEditor.editor.enableGoToDefinition` (`true`) |
+| **Outline, Breadcrumbs & Folding** | `xmlVisualEditor.editor.enableOutlineAndBreadcrumbs` (`true`) |
+| **Tag Autoclose** | `xmlVisualEditor.autoCloseTag` (`true`) |
+
+## Context Menu, Formatting & Navigation
+
+Right-click inside an XML document → **XML Visual Editor** for quick access to XPath copying, formatting, validation, navigation, and view switching:
+
+![Right-click XML Visual Editor context menu](../../vscode-extension/resources/screenshots/text-view-context-menu-light.png)
+
+- **XVE: Pretty-Print** — Reformat XML using `xmlVisualEditor.indentation` (`editor`, `2`, `4`, or `tab`).
+- **XVE: Linearize** / **Strip Whitespace** — Compact to a single line or strip non-significant whitespace.
+- **XVE: Insert Comment (`Ctrl+K`)** — Insert `<!-- -->` before the current element.
+- **XVE: Copy XML Path** / **Copy XML Path with Predicates** — Copy `/root/item` or `/root/item[2]`.
+- **XVE: Select Current Element** · **Go to Matching Tag** · **Expand Self-Closing Tag**.
+
+---
+Previous: **[← Getting Started](Getting-Started.md)** · Next: **[Grid Editor →](Grid-Editor.md)**

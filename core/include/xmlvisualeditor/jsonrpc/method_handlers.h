@@ -11,5 +11,6 @@ void RegisterSchemaHandlers(JsonRpcServer& server);
 void RegisterHelperHandlers(JsonRpcServer& server);
 void RegisterGridViewHandlers(JsonRpcServer& server);
 void RegisterGridEditHandlers(JsonRpcServer& server);
+void RegisterCompareHandlers(JsonRpcServer& server);
 
 }  // namespace xve

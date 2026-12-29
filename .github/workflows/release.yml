@@ -1,0 +1,206 @@
+name: Multi-Platform VSIX Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      attach_to_release:
+        description: 'Upload built VSIXs to an existing GitHub Release matching this ref (tag pushes only)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
+
+jobs:
+  package-vsix:
+    name: Build & Package VSIX (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+            preset: release
+            engine_src: build/release/core/Release/xve-engine.exe
+            engine_dest: xve-engine.exe
+          - os: ubuntu-latest
+            target: linux-x64
+            preset: release-linux
+            engine_src: build/release-linux/core/xve-engine
+            engine_dest: xve-engine
+          - os: macos-14
+            target: darwin-arm64
+            preset: release-macos-arm64
+            engine_src: build/release-macos-arm64/core/xve-engine
+            engine_dest: xve-engine
+          - os: macos-15-intel
+            target: darwin-x64
+            preset: release-macos-x64
+            engine_src: build/release-macos-x64/core/xve-engine
+            engine_dest: xve-engine
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux build dependencies (Ninja)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install macOS build dependencies (Ninja)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Setup vcpkg (pre-installed runner image)
+        shell: pwsh
+        run: |
+          $isWin = $IsWindows -or ($env:OS -eq 'Windows_NT')
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) {
+            $env:VCPKG_INSTALLATION_ROOT
+          } elseif ($isWin) {
+            'C:\vcpkg'
+          } else {
+            '/usr/local/share/vcpkg'
+          }
+          $vcpkgBin = if ($isWin) { Join-Path $vcpkgRoot 'vcpkg.exe' } else { Join-Path $vcpkgRoot 'vcpkg' }
+          if (-not (Test-Path $vcpkgBin)) {
+            throw "Pre-installed vcpkg not found at $vcpkgRoot"
+          }
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & $vcpkgBin version
+
+      - name: Export GitHub Actions cache variables
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const cacheUrl = process.env.ACTIONS_CACHE_URL || '';
+            const runtimeToken = process.env.ACTIONS_RUNTIME_TOKEN || '';
+            if (cacheUrl && runtimeToken) {
+              core.exportVariable('ACTIONS_CACHE_URL', cacheUrl);
+              core.exportVariable('ACTIONS_RUNTIME_TOKEN', runtimeToken);
+              core.exportVariable('VCPKG_BINARY_SOURCES', 'clear;x-gha,readwrite');
+            } else {
+              core.exportVariable('VCPKG_BINARY_SOURCES', 'clear');
+            }
+
+      - name: Configure CMake (${{ matrix.preset }})
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+          VCPKG_KEEP_ENV_VARS: "CMAKE_POLICY_VERSION_MINIMUM"
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build C++ Release Engine
+        run: cmake --build build/${{ matrix.preset }} --config Release --target xve-engine xve-validate
+
+      - name: Smoke-test native xve-engine binary
+        shell: pwsh
+        run: |
+          $bin = "${{ matrix.engine_src }}"
+          if (-not (Test-Path $bin)) { throw "Built engine binary not found: $bin" }
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Resolve-Path $bin).Path
+          $psi.RedirectStandardInput = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.UseShellExecute = $false
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          $proc.StandardInput.Close()
+          $stderr = $proc.StandardError.ReadToEnd()
+          if (-not $proc.WaitForExit(10000)) {
+            $proc.Kill()
+            throw "xve-engine smoke test timed out"
+          }
+          Write-Host "Engine stderr: $stderr"
+          if ($stderr -notmatch 'Engine server ready') {
+            throw "xve-engine did not emit 'Engine server ready'"
+          }
+          if ($proc.ExitCode -ne 0) {
+            throw "xve-engine exited with code $($proc.ExitCode)"
+          }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: vscode-extension/package-lock.json
+
+      - name: Install extension dependencies and compile
+        working-directory: vscode-extension
+        run: |
+          npm ci
+          npm run compile
+
+      - name: Stage native engine binary into vscode-extension/bin
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "vscode-extension/bin" -Force | Out-Null
+          Copy-Item -Path "${{ matrix.engine_src }}" -Destination "vscode-extension/bin/${{ matrix.engine_dest }}" -Force
+          if (-not ($IsWindows -or ($env:OS -eq 'Windows_NT'))) {
+            chmod +x "vscode-extension/bin/${{ matrix.engine_dest }}"
+          }
+
+      - name: Package platform VSIX (${{ matrix.target }})
+        working-directory: vscode-extension
+        run: npx --yes @vscode/vsce package --target ${{ matrix.target }}
+
+      - name: Verify VSIX contains native engine and zero source maps
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $vsix = Get-ChildItem -Path "vscode-extension" -Filter "xml-visual-editor-${{ matrix.target }}-*.vsix" | Select-Object -First 1
+          if (-not $vsix) { throw "Expected VSIX not found for ${{ matrix.target }}" }
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($vsix.FullName)
+          $entries = $zip.Entries | ForEach-Object { $_.FullName }
+          $zip.Dispose()
+          $maps = @($entries | Where-Object { $_ -match '\.map$' })
+          $engine = @($entries | Where-Object { $_ -eq "extension/bin/${{ matrix.engine_dest }}" })
+          Write-Host "Packaged $($vsix.Name) ($([math]::Round($vsix.Length / 1KB, 1)) KB, $($entries.Count) files)"
+          if ($maps.Count -gt 0) { throw "Unexpected .map files in VSIX: $($maps -join ', ')" }
+          if ($engine.Count -ne 1) { throw "Missing extension/bin/${{ matrix.engine_dest }} in VSIX" }
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vsix-${{ matrix.target }}
+          path: vscode-extension/xml-visual-editor-${{ matrix.target }}-*.vsix
+          retention-days: 30
+
+  attach-release-assets:
+    name: Attach Platform VSIXs to GitHub Release
+    needs: package-vsix
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download all platform VSIX artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: vsix-*
+          merge-multiple: true
+          path: dist-vsix
+
+      - name: Create or update GitHub Release with all 4 VSIX binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          ls -lh dist-vsix/
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist-vsix/*.vsix --clobber
+          else
+            gh release create "$TAG_NAME" dist-vsix/*.vsix \
+              --title "$TAG_NAME" \
+              --generate-notes
+          fi

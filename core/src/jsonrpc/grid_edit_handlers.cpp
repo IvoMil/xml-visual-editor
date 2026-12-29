@@ -206,12 +206,24 @@ void RegisterGridEditHandlers(JsonRpcServer& server) {
 
     server.RegisterMethod(
         "gridEdit.sortTableColumn", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const std::string doc_id = RequireString(params, "documentId");
+            const std::string parent_id = RequireString(params, "tableParentId");
+            const std::string row_tag = OptionalString(params, "rowTagName");
+            if (params.contains("sortSpecs") && params["sortSpecs"].is_array() && !params["sortSpecs"].empty()) {
+                std::vector<GridSortSpec> specs;
+                for (const auto& item : params["sortSpecs"]) {
+                    if (!item.is_object()) continue;
+                    GridSortSpec s;
+                    s.column_id = OptionalString(item, "columnId");
+                    s.ascending = OptionalString(item, "direction", "asc") != "desc";
+                    if (!s.column_id.empty()) specs.push_back(std::move(s));
+                }
+                return ResultToJson(
+                    container.GetGridEditService()->SortTableColumns(doc_id, parent_id, specs, row_tag));
+            }
             const std::string dir = OptionalString(params, "direction", "asc");
             return ResultToJson(container.GetGridEditService()->SortTableColumn(
-                RequireString(params, "documentId"),
-                RequireString(params, "tableParentId"),
-                RequireString(params, "columnId"),
-                dir != "desc"));
+                doc_id, parent_id, RequireString(params, "columnId"), dir != "desc", row_tag));
         });
 
     server.RegisterMethod(
@@ -235,6 +247,38 @@ void RegisterGridEditHandlers(JsonRpcServer& server) {
                 OptionalStringList(params, "parentPath"),
                 is_attr);
             return {{"suggestions", suggestions}};
+        });
+
+    server.RegisterMethod(
+        "gridEdit.replaceValues", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            std::vector<GridReplaceTarget> targets;
+            if (params.contains("targets") && params["targets"].is_array()) {
+                for (const auto& item : params["targets"]) {
+                    if (!item.is_object()) continue;
+                    GridReplaceTarget t;
+                    t.row_node_id = OptionalString(item, "rowNodeId");
+                    t.column_id = OptionalString(item, "columnId");
+                    if (!t.row_node_id.empty()) targets.push_back(std::move(t));
+                }
+            }
+            const bool case_sensitive = params.contains("caseSensitive") && params["caseSensitive"].is_boolean() &&
+                                        params["caseSensitive"].get<bool>();
+            const bool whole_cell = params.contains("wholeCell") && params["wholeCell"].is_boolean() &&
+                                    params["wholeCell"].get<bool>();
+            const auto res = container.GetGridEditService()->ReplaceValues(
+                RequireString(params, "documentId"),
+                targets,
+                RequireString(params, "findText"),
+                OptionalString(params, "replaceText"),
+                case_sensitive,
+                whole_cell);
+            nlohmann::json out = {
+                {"success", res.success},
+                {"replacedCount", res.replaced_count},
+                {"content", res.content},
+            };
+            if (!res.error.empty()) out["error"] = res.error;
+            return out;
         });
 }
 

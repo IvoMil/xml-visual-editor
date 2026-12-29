@@ -4,7 +4,20 @@ import { CursorContext } from '../services/cursor-tracking-service';
 import { ContentModelNode } from '../shared/schema-table-renderer';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
-import { HostToElementsMessage } from '../shared-protocol/helper-panels-protocol';
+import {
+  ElementsPanelStatus,
+  HostToElementsMessage,
+} from '../shared-protocol/helper-panels-protocol';
+
+const ALLOWED_STATUS_COMMANDS = new Set<string>([
+  'xmlVisualEditor.validateDocument',
+  'xmlVisualEditor.validationStatusInvalid',
+  'xmlVisualEditor.openSchemaViewer',
+  'xmlVisualEditor.openXsdDiagramView',
+  'xmlVisualEditor.loadSchema',
+  'xmlVisualEditor.openSettings',
+  'workbench.actions.view.problems',
+]);
 import {
   markCursorPosition,
   computeFocusedChild,
@@ -33,6 +46,7 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastContext: CursorContext | undefined;
   private lastMessage: HostToElementsMessage | undefined;
+  private lastStatus: ElementsPanelStatus | undefined;
   private readOnlyMode = false;
   private schemaModeSchemaId: string | undefined;
   private updateGeneration = 0;
@@ -55,6 +69,13 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
 
   setInsertMode(_active: boolean): void {
     // Toggle text is shown via view/title menu commands in package.json
+  }
+
+  setStatus(status: ElementsPanelStatus): void {
+    this.lastStatus = status;
+    if (this.view) {
+      void this.view.webview.postMessage({ type: 'updateStatus', status });
+    }
   }
 
   resolveWebviewView(
@@ -87,15 +108,27 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
         name?: string;
         nodeType?: string;
         value?: string;
+        command?: string;
         compositorInsert?: boolean;
       }) => {
         switch (message.type) {
           case 'ready':
             this.sendColors();
+            if (this.lastStatus) {
+              void webviewView.webview.postMessage({
+                type: 'updateStatus',
+                status: this.lastStatus,
+              });
+            }
             if (this.lastMessage) {
               void webviewView.webview.postMessage(this.lastMessage);
             } else if (this.lastContext) {
               void this.update(this.lastContext);
+            }
+            break;
+          case 'runCommand':
+            if (message.command && ALLOWED_STATUS_COMMANDS.has(message.command)) {
+              void vscode.commands.executeCommand(message.command);
             }
             break;
           case 'selectNode': {

@@ -78,7 +78,7 @@ export class GridViewEditController {
       })) as GridEditResponse | null;
       if (!res?.success || res.content == null) {
         if (res?.error) {
-          void vscode.window.showWarningMessage(`Grid View: ${res.error}`);
+          void vscode.window.showWarningMessage(`Grid Editor: ${res.error}`);
         }
         return false;
       }
@@ -99,6 +99,45 @@ export class GridViewEditController {
       columnId: msg.columnId ?? '',
       value: msg.value,
     });
+  }
+
+  async handleReplaceValues(
+    document: vscode.TextDocument,
+    msg: Extract<GridToHostMessage, { type: 'replaceValues' }>,
+  ): Promise<boolean> {
+    if (!this.engineClient.isReady()) return false;
+    await this.syncDocument(document);
+    try {
+      const res = (await this.engineClient.sendRequest('gridEdit.replaceValues', {
+        documentId: document.uri.toString(),
+        targets: msg.targets,
+        findText: msg.findText,
+        replaceText: msg.replaceText,
+        caseSensitive: msg.caseSensitive,
+        wholeCell: msg.wholeCell,
+      })) as (GridEditResponse & { replacedCount?: number }) | null;
+      if (!res?.success) {
+        if (res?.error) void vscode.window.showWarningMessage(`Grid Editor: ${res.error}`);
+        return false;
+      }
+      const count = res.replacedCount ?? 0;
+      if (count === 0) {
+        void vscode.window.setStatusBarMessage('Grid Editor: No matching values to replace', 2500);
+        return true;
+      }
+      const applied = res.content != null ? await this.applyAtomicXmlUpdate(document, res.content) : false;
+      if (applied) {
+        void vscode.window.setStatusBarMessage(
+          `Grid Editor: Replaced ${count} value${count === 1 ? '' : 's'}`,
+          2500,
+        );
+      }
+      return applied;
+    } catch (err) {
+      const text = err instanceof Error ? err.message : String(err);
+      void vscode.window.showWarningMessage(`Grid View replace failed: ${text}`);
+      return false;
+    }
   }
 
   async handleRenameNode(
@@ -153,6 +192,8 @@ export class GridViewEditController {
       tableParentId: msg.tableParentId,
       columnId: msg.columnId,
       direction: msg.direction,
+      rowTagName: msg.rowTagName ?? '',
+      sortSpecs: msg.sortSpecs,
     });
   }
 

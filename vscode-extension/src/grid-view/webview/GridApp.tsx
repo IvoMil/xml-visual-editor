@@ -16,10 +16,29 @@ import {
   handleGridClickEvent,
 } from './grid-app-handlers';
 import { runGridShortcutAction } from './grid-shortcut-actions';
+import { extractTableCsvFromDom } from './grid-table-csv';
 import { GridContextMenu, GridContextMenuState } from './GridContextMenu';
+import {
+  ActiveColumnFilterPopover,
+  GridColumnFilterPopover,
+} from './GridColumnFilterPopover';
 import { GridInlineEditor, InlineEditSession } from './GridInlineEditor';
+import { GridReplaceBar, GridReplaceScope } from './GridReplaceBar';
 import { GridToolbar } from './GridToolbar';
 import { renderCommentRow, renderTreeNode } from './GridTreeView';
+import { collectDomReplaceTargets, syncGridFocusDecorations } from './grid-focus-dom';
+import {
+  GridColumnFilter,
+  clearTableFiltersForKey,
+  countActiveColumnFilters,
+  updateTableFilterMap,
+} from '../model/grid-column-filter';
+import {
+  type GridSortColumnSpec,
+  cycleTableSortSpecs,
+  setColumnSortSpec,
+  tableSortKey,
+} from './grid-table-shared';
 
 export interface GridAppProps {
   store: GridWebviewStore;
@@ -33,11 +52,20 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   const [matchCount, setMatchCount] = useState(0);
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
   const [columnWidths, setColumnWidths] = useState<Map<string, number>>(() => new Map());
+  const [sortMap, setSortMap] = useState<Map<string, GridSortColumnSpec[]>>(() => new Map());
+  const [filterMap, setFilterMap] = useState<Map<string, Map<string, GridColumnFilter>>>(() => new Map());
+  const [filterPopover, setFilterPopover] = useState<ActiveColumnFilterPopover | null>(null);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [replaceText, setReplaceText] = useState('');
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [wholeCell, setWholeCell] = useState(false);
+  const [replaceScope, setReplaceScope] = useState<GridReplaceScope>('all');
 
   const editSessionRef = useRef<InlineEditSession | null>(null);
   editSessionRef.current = editSession;
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
   const suppressNextClickRef = useRef(false);
   const lastScrollNonceRef = useRef(0);
 
@@ -47,105 +75,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   }, [store]);
 
   useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    container
-      .querySelectorAll('.cell-focused, .cell-in-range')
-      .forEach((el) => el.classList.remove('cell-focused', 'cell-in-range'));
-
-    const scrollElementIntoView = (el: HTMLElement): void => {
-      const cRect = container.getBoundingClientRect();
-      const tRect = el.getBoundingClientRect();
-      if (tRect.width > 0 && tRect.height > 0 && cRect.width > 0 && cRect.height > 0) {
-        if (tRect.right > cRect.right - 12) {
-          const maxShift = Math.max(0, tRect.left - cRect.left - 12);
-          container.scrollLeft += Math.min(tRect.right - cRect.right + 20, maxShift);
-        } else if (tRect.left < cRect.left + 8) {
-          container.scrollLeft -= cRect.left - tRect.left + 12;
-        }
-        if (tRect.bottom > cRect.bottom - 12) {
-          const maxShiftY = Math.max(0, tRect.top - cRect.top - 44);
-          container.scrollTop += Math.min(tRect.bottom - cRect.bottom + 20, maxShiftY);
-        } else if (tRect.top < cRect.top + 36) {
-          container.scrollTop -= cRect.top + 40 - tRect.top;
-        }
-      } else {
-        el.scrollIntoView?.({ block: 'center', inline: 'nearest' });
-      }
-    };
-
-    const nonce = store.getScrollToFocusNonce();
-    let scrolledByExpand = false;
-    if (nonce !== lastScrollNonceRef.current) {
-      const expId = store.getLastExpandedNodeId();
-      if (expId) {
-        const escExp = expId.replace(/"/g, '\\"');
-        const drillEl = container.querySelector<HTMLElement>(
-          `.g-drill-box[data-drill-host-id="${escExp}"]`,
-        );
-        const rowEl = container.querySelector<HTMLElement>(`.g-row[data-node-id="${escExp}"]`);
-        const enclosingDrill = rowEl?.closest<HTMLElement>('.g-drill-box') ?? null;
-        const targetEl =
-          drillEl ??
-          enclosingDrill ??
-          rowEl?.querySelector<HTMLElement>(':scope > .c-name, :scope > .c-value');
-        if (targetEl) {
-          lastScrollNonceRef.current = nonce;
-          scrolledByExpand = true;
-          scrollElementIntoView(targetEl);
-        }
-      }
-    }
-
-    const maybeScroll = (el: HTMLElement): void => {
-      if (!scrolledByExpand && nonce !== lastScrollNonceRef.current) {
-        lastScrollNonceRef.current = nonce;
-        scrollElementIntoView(el);
-      }
-    };
-
-    const range = store.cellSelection.range;
-    if (range) {
-      for (const rId of range.rowNodeIds) {
-        const escapedRow = rId.replace(/"/g, '\\"');
-        for (const cId of range.columnIds) {
-          const escapedCol = cId.replace(/"/g, '\\"');
-          const cell = container.querySelector<HTMLElement>(
-            `.g-row[data-node-id="${escapedRow}"] [data-cell-column-id="${escapedCol}"]`,
-          );
-          if (cell) {
-            cell.classList.add('cell-in-range');
-            if (rId === range.active.rowNodeId && cId === range.active.columnId) {
-              cell.classList.add('cell-focused');
-              maybeScroll(cell);
-            }
-          }
-        }
-      }
-      return;
-    }
-
-    const fc = store.getFocusedCell();
-    if (!fc) return;
-    const escapedRow = fc.rowNodeId.replace(/"/g, '\\"');
-    if (fc.columnId) {
-      const escapedCol = fc.columnId.replace(/"/g, '\\"');
-      const cell = container.querySelector<HTMLElement>(
-        `.g-row[data-node-id="${escapedRow}"] [data-cell-column-id="${escapedCol}"]`,
-      );
-      if (cell) {
-        cell.classList.add('cell-focused');
-        maybeScroll(cell);
-        return;
-      }
-    }
-    const rowName =
-      container.querySelector<HTMLElement>(`.g-row[data-node-id="${escapedRow}"] > .c-name`) ??
-      container.querySelector<HTMLElement>(`.g-row[data-node-id="${escapedRow}"] > .c-comment`);
-    if (rowName) {
-      rowName.classList.add('cell-focused');
-      maybeScroll(rowName);
-    }
+    if (containerRef.current) syncGridFocusDecorations(containerRef.current, store, lastScrollNonceRef);
   }, [store, version]);
 
   useEffect(() => {
@@ -190,6 +120,16 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         searchInputRef.current?.select();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
+        if (!store.isReadOnly()) {
+          e.preventDefault();
+          setReplaceOpen(true);
+          setTimeout(() => {
+            (searchQuery ? replaceInputRef.current : searchInputRef.current)?.focus();
+          }, 0);
+        }
+        return;
+      }
       if (editSessionRef.current) return;
       if (e.key === 'Escape' && contextMenu) {
         setContextMenu(null);
@@ -205,7 +145,16 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       runGridShortcutAction(action, container, store, (s) => setEditSession(s));
     });
     const onPaste = (e: ClipboardEvent): void => {
-      if (store.isReadOnly() || editSessionRef.current || document.activeElement === searchInputRef.current) return;
+      const activeEl = document.activeElement;
+      if (
+        store.isReadOnly() ||
+        editSessionRef.current ||
+        activeEl === searchInputRef.current ||
+        activeEl === replaceInputRef.current ||
+        activeEl?.tagName === 'INPUT'
+      ) {
+        return;
+      }
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!text) return;
       e.preventDefault();
@@ -255,11 +204,77 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
     isTableModeOn: (p) => store.toggleState.isTableModeOn(p.nodeId, p.isTableLike),
     isFlipped: (p) => store.toggleState.isFlipped(p.nodeId),
   });
+  const runAction = (action: Parameters<typeof runGridShortcutAction>[0]): void => {
+    if (containerRef.current) runGridShortcutAction(action, containerRef.current, store, (s) => setEditSession(s));
+  };
+
+  const applyTableSortSpecs = (tableParentId: string, rowTagName: string, nextSpecs: GridSortColumnSpec[]): void => {
+    const key = tableSortKey(tableParentId, rowTagName);
+    setSortMap((prev) => {
+      const next = new Map(prev);
+      if (nextSpecs.length === 0) next.delete(key);
+      else next.set(key, nextSpecs);
+      return next;
+    });
+    if (nextSpecs.length > 0) {
+      store.sortTableColumn(tableParentId, nextSpecs[0].columnId, nextSpecs[0].direction, rowTagName, nextSpecs);
+    }
+  };
+
+  const handleToggleColumnSort = (tableParentId: string, columnId: string, rowTagName: string): void => {
+    const cur = sortMap.get(tableSortKey(tableParentId, rowTagName)) ?? [];
+    applyTableSortSpecs(tableParentId, rowTagName, cycleTableSortSpecs(cur, columnId));
+  };
+
+  const selectedColId =
+    store.cellSelection.activeCell?.columnId ??
+    snap.columnActiveCursor ??
+    snap.focusedCell?.columnId ??
+    undefined;
+  const activeFilterCount = countActiveColumnFilters(filterMap);
+
+  const handleReplace = (single: boolean): void => {
+    const container = containerRef.current;
+    if (!container || !searchQuery || store.isReadOnly()) return;
+    if (single) {
+      const activeMatch =
+        container.querySelector<HTMLElement>('.g-search-active') ??
+        container.querySelector<HTMLElement>('.g-search-match');
+      const rowId = activeMatch?.closest<HTMLElement>('.g-row[data-node-id]')?.getAttribute('data-node-id');
+      if (rowId) {
+        const colId = activeMatch?.getAttribute('data-cell-column-id') ?? '';
+        store.requestReplaceValues([{ rowNodeId: rowId, columnId: colId }], searchQuery, replaceText, caseSensitive, wholeCell);
+        setActiveMatchIndex((i) => i + 1);
+      }
+      return;
+    }
+    const targets = collectDomReplaceTargets(container, replaceScope, selectedColId);
+    store.requestReplaceValues(targets, searchQuery, replaceText, caseSensitive, wholeCell);
+  };
+
   const ctx = {
     toggleState: store.toggleState,
     selection: store.selection,
+    readOnly: store.isReadOnly(),
     columnWidths,
     diagnostics,
+    sortMap,
+    filterMap,
+    xpathHighlights: store.getXPathHighlights(),
+    onToggleColumnSort: handleToggleColumnSort,
+    onOpenColumnFilter: (
+      tableKey: string,
+      columnId: string,
+      colName: string,
+      anchorEl: HTMLElement,
+      distinctValues: Array<{ value: string; count: number }>,
+    ): void => {
+      const rect = anchorEl.getBoundingClientRect();
+      setFilterPopover({ tableKey, columnId, colName, left: rect.left, top: rect.bottom + 4, distinctValues });
+    },
+    onClearTableFilters: (tableKey: string): void => {
+      setFilterMap((prev) => clearTableFiltersForKey(prev, tableKey));
+    },
     onStartResizeColumn: (ev: MouseEvent, cid: string, hdr: HTMLElement): void => {
       startColumnBorderResize(ev, cid, hdr, (colKey, wPx) => {
         setColumnWidths((prev) => {
@@ -318,6 +333,8 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         matchCount={matchCount}
         activeMatchIndex={activeMatchIndex}
         searchInputRef={searchInputRef}
+        replaceOpen={replaceOpen}
+        activeFilterCount={activeFilterCount}
         canInsertSibling={Boolean(activeRowId && activeRowId !== root.nodeId)}
         canAddChild={Boolean(activeRowId)}
         hasSelection={hasSelection}
@@ -329,18 +346,17 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
           setActiveMatchIndex(0);
         }}
         onSearchStep={(delta) => setActiveMatchIndex((i) => i + delta)}
-        onInsertBefore={() =>
-          containerRef.current &&
-          runGridShortcutAction('insertBefore', containerRef.current, store, (s) => setEditSession(s))
-        }
-        onInsertAfter={() =>
-          containerRef.current &&
-          runGridShortcutAction('insertAfter', containerRef.current, store, (s) => setEditSession(s))
-        }
-        onAddChild={() =>
-          containerRef.current &&
-          runGridShortcutAction('addChild', containerRef.current, store, (s) => setEditSession(s))
-        }
+        onToggleReplace={() => {
+          setReplaceOpen((prev) => {
+            const next = !prev;
+            if (next) setTimeout(() => replaceInputRef.current?.focus(), 0);
+            return next;
+          });
+        }}
+        onClearAllFilters={() => setFilterMap(new Map())}
+        onInsertBefore={() => runAction('insertBefore')}
+        onInsertAfter={() => runAction('insertAfter')}
+        onAddChild={() => runAction('addChild')}
         onDeleteSelection={() => store.deleteSelection()}
         onCopyXml={() => {
           const text = store.copySelection('xml');
@@ -359,6 +375,24 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
           store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined
         }
       />
+      {replaceOpen && !store.isReadOnly() ? (
+        <GridReplaceBar
+          findText={searchQuery}
+          replaceText={replaceText}
+          caseSensitive={caseSensitive}
+          wholeCell={wholeCell}
+          scope={replaceScope}
+          hasSelectedColumn={Boolean(selectedColId)}
+          replaceInputRef={replaceInputRef}
+          onReplaceTextChange={setReplaceText}
+          onToggleCaseSensitive={() => setCaseSensitive((v) => !v)}
+          onToggleWholeCell={() => setWholeCell((v) => !v)}
+          onScopeChange={setReplaceScope}
+          onReplaceOne={() => handleReplace(true)}
+          onReplaceAll={() => handleReplace(false)}
+          onClose={() => setReplaceOpen(false)}
+        />
+      ) : null}
       <div
         class="grid-root"
         role="tree"
@@ -403,49 +437,57 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         <GridContextMenu
           menu={contextMenu}
           readOnly={store.isReadOnly()}
-          onCopyXml={() => {
-            const text = store.copySelection('xml');
-            if (text) void navigator.clipboard?.writeText(text).catch(() => {});
-          }}
-          onCopyValues={() => {
-            const text = store.copySelection('values');
-            if (text) void navigator.clipboard?.writeText(text).catch(() => {});
+          onCopyXml={() => { const t = store.copySelection('xml'); if (t) void navigator.clipboard?.writeText(t).catch(() => {}); }}
+          onCopyValues={() => { const t = store.copySelection('values'); if (t) void navigator.clipboard?.writeText(t).catch(() => {}); }}
+          onExportTableCsv={() => {
+            if (!containerRef.current || !contextMenu.tableParentId) return;
+            const res = extractTableCsvFromDom(containerRef.current, contextMenu.tableParentId, contextMenu.rowTagName);
+            if (res) store.requestExportTableCsv(res.tableName, res.csvContent);
           }}
           onPaste={(pos) => triggerPasteFromClipboard(pos)}
           onEditCell={() => startInlineEdit()}
-          onInsertBefore={() =>
-            containerRef.current &&
-            runGridShortcutAction('insertBefore', containerRef.current, store, (s) => setEditSession(s))
-          }
-          onInsertAfter={() =>
-            containerRef.current &&
-            runGridShortcutAction('insertAfter', containerRef.current, store, (s) => setEditSession(s))
-          }
-          onAppendRow={() =>
-            containerRef.current &&
-            runGridShortcutAction('append', containerRef.current, store, (s) => setEditSession(s))
-          }
-          onAddChild={() =>
-            containerRef.current &&
-            runGridShortcutAction('addChild', containerRef.current, store, (s) => setEditSession(s))
-          }
-          onInsertComment={() =>
-            containerRef.current && runGridShortcutAction('insertComment', containerRef.current, store)
-          }
+          onInsertBefore={() => runAction('insertBefore')}
+          onInsertAfter={() => runAction('insertAfter')}
+          onAppendRow={() => runAction('append')}
+          onAddChild={() => runAction('addChild')}
+          onInsertComment={() => runAction('insertComment')}
           onExpandFully={() => store.expandFully()}
           onCollapseUnselected={() => store.collapseUnselected()}
-          onMoveUp={() => containerRef.current && runGridShortcutAction('moveUp', containerRef.current, store)}
-          onMoveDown={() => containerRef.current && runGridShortcutAction('moveDown', containerRef.current, store)}
-          onMoveLeft={() => containerRef.current && runGridShortcutAction('moveLeft', containerRef.current, store)}
-          onMoveRight={() => containerRef.current && runGridShortcutAction('moveRight', containerRef.current, store)}
+          onMoveUp={() => runAction('moveUp')}
+          onMoveDown={() => runAction('moveDown')}
+          onMoveLeft={() => runAction('moveLeft')}
+          onMoveRight={() => runAction('moveRight')}
+          hasActiveTableSort={Boolean(
+            contextMenu.tableParentId &&
+              (sortMap.get(tableSortKey(contextMenu.tableParentId, contextMenu.rowTagName ?? ''))?.length ?? 0) > 0,
+          )}
+          onSortColumn={(dir) => {
+            if (!contextMenu.tableParentId || !contextMenu.columnId) return;
+            const tag = contextMenu.rowTagName ?? '';
+            const cur = sortMap.get(tableSortKey(contextMenu.tableParentId, tag)) ?? [];
+            applyTableSortSpecs(contextMenu.tableParentId, tag, setColumnSortSpec(cur, contextMenu.columnId, dir));
+          }}
+          onClearTableSort={() => {
+            if (contextMenu.tableParentId) applyTableSortSpecs(contextMenu.tableParentId, contextMenu.rowTagName ?? '', []);
+          }}
           onDeleteSelection={() => store.deleteSelection()}
           onOpenSchemaViewer={(c) => store.requestOpenInSchemaViewer(c)}
           onOpenXsdView={(v, c) => store.requestOpenXsdView(v, c)}
-          onGenerateSampleXml={
-          store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined
-        }
+          onGenerateSampleXml={store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined}
           onSwitchToTextView={(c) => store.requestSwitchToTextView(c)}
           onClose={() => setContextMenu(null)}
+        />
+      ) : null}
+      {filterPopover ? (
+        <GridColumnFilterPopover
+          popover={filterPopover}
+          currentFilter={filterMap.get(filterPopover.tableKey)?.get(filterPopover.columnId)}
+          onChangeFilter={(next) =>
+            setFilterMap((prev) =>
+              updateTableFilterMap(prev, filterPopover.tableKey, filterPopover.columnId, next),
+            )
+          }
+          onClose={() => setFilterPopover(null)}
         />
       ) : null}
     </div>

@@ -11,8 +11,13 @@ target_sources(xve-core
         src/jsonrpc/schema_handlers.cpp
         src/jsonrpc/grid_view_handlers.cpp
         src/jsonrpc/grid_edit_handlers.cpp
+        src/jsonrpc/compare_handlers.cpp
         src/jsonrpc/helper_handlers.cpp
         src/services/document_service.cpp
+        src/services/xpath_evaluator.cpp
+        src/services/xml_canonicalizer.cpp
+        src/services/xml_compare_service.cpp
+        src/services/xml_compare_merge.cpp
         src/services/file_service.cpp
         src/services/validation_service.cpp
         src/services/schema_service.cpp
@@ -25,6 +30,7 @@ target_sources(xve-core
         src/services/grid_edit_service.cpp
         src/services/grid_edit_paste.cpp
         src/services/grid_edit_move.cpp
+        src/services/grid_edit_replace.cpp
         src/services/helper_data_service.cpp
         src/services/helper_data_service_insert.cpp
         src/services/helper_data_service_insert_element.cpp
@@ -101,6 +107,9 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_grid_view_b1_fixture.cpp
         tests/unit/test_grid_view_perf.cpp
         tests/unit/test_grid_edit_service.cpp
+        tests/unit/test_xpath_and_replace.cpp
+        tests/unit/test_canonicalizer.cpp
+        tests/unit/test_xml_compare.cpp
         tests/unit/test_jsonrpc_and_hardening.cpp
     )
 

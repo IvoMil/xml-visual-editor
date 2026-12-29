@@ -4,24 +4,14 @@ import * as path from 'path';
 import { createDefaultSampleXmlOptions } from '../../shared-protocol/sample-xml-protocol';
 
 describe('Helper Panel UX (Bundled Preact & 250ms Hover Tooltips) & Sample XML Defaults', () => {
-  it('ships bundled Preact webviews for all 4 Helper Panels with zero unsafe-inline scripts', () => {
+  it('ships bundled Preact webviews for all 3 Helper Panels with zero unsafe-inline scripts', () => {
     const distDir = path.resolve(__dirname, '..', '..', '..', 'dist', 'webviews');
-    for (const name of [
-      'elements-panel',
-      'attributes-panel',
-      'info-panel',
-      'xml-actions-panel',
-    ]) {
+    for (const name of ['elements-panel', 'attributes-panel', 'info-panel']) {
       assert.ok(fs.existsSync(path.join(distDir, `${name}.js`)), `missing ${name}.js`);
       assert.ok(fs.existsSync(path.join(distDir, `${name}.css`)), `missing ${name}.css`);
     }
     const panelsDir = path.resolve(__dirname, '..', '..', '..', 'src', 'panels');
-    for (const file of [
-      'elements-panel.ts',
-      'attributes-panel.ts',
-      'info-panel.ts',
-      'xml-actions-provider.ts',
-    ]) {
+    for (const file of ['elements-panel.ts', 'attributes-panel.ts', 'info-panel.ts']) {
       const src = fs.readFileSync(path.join(panelsDir, file), 'utf8');
       assert.ok(
         !src.includes("script-src 'unsafe-inline'"),

@@ -15,57 +15,58 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
 - **CLI Tools** — Command-line XML well-formedness & XSD validation (`xve-validate`)
 
-## Current Features (v1.2.1)
+## Current Features (v2.0.0)
 
 ### C++ Core Engine (`core/`)
-- `pugixml`-based Document/Element model with round-trip fidelity
-- Recursive multi-file XSD 1.0 schema parser (`xs:include` / `xs:import` with cycle guard, `xs:attributeGroup`, `xs:group ref`, `xs:union`, wildcards, source file/line provenance)
-- Service layer via `ServiceContainer`: `DocumentService`, `FileService`, `ValidationService`, `SchemaService`, `HelperDataService`, `GridViewService`, `GridEditService`, and `SchemaGraphService`
-- Atomic `IGridEditService` mutations (`gridEdit.*` JSON-RPC methods): cell edits, node/column renames with schema hints, schema-ordered element/row/comment insertion, multi-node/column/cell-block deletion, XML/CSV/TSV/column paste, drag-and-drop moves, and cell schema hints
+- `pugixml`-based Document/Element model with round-trip fidelity and built-in XPath 1.0 evaluation (`document.evaluateXPath`)
+- Recursive multi-file XSD 1.0 schema parser (`xs:include` / `xs:import` with cycle guard, `xs:attributeGroup`, `xs:group ref`, `xs:union`, wildcards, source file/line provenance, OASIS XML Catalog v1.1 & offline schema mappings)
+- Service layer via `ServiceContainer`: `DocumentService`, `FileService`, `ValidationService`, `SchemaService`, `HelperDataService`, `GridViewService`, `GridEditService`, `SchemaGraphService`, `CompareService`, and `CanonicalizerService`
+- Atomic `IGridEditService` mutations (`gridEdit.*` JSON-RPC methods): cell edits, node/column renames with schema hints, schema-ordered element/row/comment insertion, multi-node/column/cell-block deletion, XML/CSV/TSV/column paste, drag-and-drop moves, multi-column sorting (`gridEdit.sortTableColumns`), bulk Find/Replace (`gridEdit.replaceValues`), and cell schema hints
 - `ISchemaGraphService` (`schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`) with arbitrary-depth nested compositors, `<group ref>` pills, file-order declaration list entries, and schema-conformant Sample XML generation
-- Direct-to-string JSON serialization for fast Grid View tree generation
-- Catch2 unit test suite (**179 test cases, 2,530 assertions**)
+- XML-aware structural diff & atomic merge (`xml.compare`, `xml.mergeDiff`, `document.canonicalize`)
+- Direct-to-string JSON serialization for fast Grid View tree generation on large XML files (`>20,000` lines)
+- Catch2 unit test suite (**183 test cases, 2,633 assertions**)
 
 ### VS Code Extension (`vscode-extension/`)
-- **Interactive Grid Editor** (`dist/webviews/grid-view.js` — Preact + `esbuild`):
-  - Per-URI session isolation (`GridSessionRegistry`) and typed host-webview message contracts (`shared-protocol/`)
+- **Interactive Grid Editor & Synchronized Split View** (`dist/webviews/grid-view.js` — Preact + `esbuild`):
+  - Per-URI session isolation (`GridSessionRegistry`), typed host-webview message contracts (`shared-protocol/`), and live bidirectional **Text + Grid Split View** (`xmlVisualEditor.openSplitView`)
   - Auto-detected hybrid tables with XML-document-order columns, inline `<!--` comment columns, column-scoped chevron drill-down, per-section Table Mode (`F12`) and Flip (`⇆`) toggles
   - Direct-typing inline editing, floating XSD enumeration/boolean pop-ups, double-click header rename with schema autocomplete
-  - Spreadsheet selection (`Click`, `Shift+Click`, `Ctrl+Click`, `Ctrl+Shift+Arrow`, `Ctrl+A`), dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` XML/CSV/Excel), XMLSpy Insert/Comment/Move shortcuts, drag-and-drop for rows/columns/cell-blocks, toolbar (`Ctrl+F`, Expand Fully, Collapse Unselected, Optimal Widths, Validate), and inline validation badges
+  - Multi-column sorting (`▲1`, `▼2`), non-destructive per-column filter popovers, inline `Ctrl+H` Find & Replace, and one-click Excel-ready CSV export
+  - Spreadsheet selection (`Click`, `Shift+Click`, `Ctrl+Click`, `Ctrl+Shift+Arrow`, `Ctrl+A`), dual clipboard (`Ctrl+C` XML / `Ctrl+Shift+C` CSV / `Ctrl+V` XML/CSV/Excel), XMLSpy Insert/Comment/Move shortcuts, drag-and-drop, and inline validation badges
   - Atomic `WorkspaceEdit` updates (`Ctrl+Z` / `Ctrl+Y` undo/redo) and zero-prompt in-place Text ↔ Grid switching preserving unsaved edits and cursor focus
-- **XSD Multi-View Inspection Suite & Sample XML Generator** (`dist/webviews/schema-viewer.js`, `dist/webviews/sample-xml-dialog.js` — Preact + SVG):
+- **XSD Multi-View Inspection Suite, Offline HTML Docs & Sample XML Generator** (`dist/webviews/schema-viewer.js`, `dist/webviews/sample-xml-dialog.js`, `dist/webviews/html-docs-dialog.js` — Preact + SVG):
   - Clean separation between `*.xml` viewers and `*.xsd` viewers (defaulting `.xsd` files to **Text Editor**, configurable via `xmlVisualEditor.xsd.defaultView`)
-  - **XSD Diagram View**: VS Code native theme SVG diagrams with arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, solid/dashed/stacked cards, attributes box, inline docs, keyboard navigation, search, and SVG export
-  - **XSD List View**: Filterable document-order table of all top-level XSD declarations (`include`, `import`, `element`, `complexType`, `simpleType`, `group`, `attributeGroup`, `attribute`, `comment`) with direct `xs:include` navigation and 1-click diagram jump
-  - **Read-Only XSD Grid View**: Structured tree/table inspection of `.xsd` files with all mutations blocked and pure W3C XSD 1.0 construct metadata in Helper Panels
-  - **Generate Sample XML File**: XMLSpy-style options dialog (choice strategy, repeat count, optional elements/depth, optional attributes, sample data fill, `xsi:nil`, abstract `xsi:type`, relative/absolute schema binding, root picker) opening valid generated XML directly in a new `Untitled-*.xml` tab
-- **Helper Panels & Schema-Aware Text Editing**:
-  - **Elements**, **Attributes**, and **Info** panels live-synced with Text View, Grid View, and XSD views (including indexed sibling row tracking, double-click element insertion, and 250 ms delayed hover annotation pop-ups when Documentation is hidden)
-  - Schema-aware completions, Insert Required mode, Pretty-Print / Linearize / Strip Whitespace, Tag Autoclose, Copy XPath, and real-time XSD validation
-- **Autonomous Test Suite**:
-  - L1: C++ Catch2 (`179` test cases / `2,530` assertions, tested on Windows + Ubuntu Linux CI)
-  - L2: Node Mocha BDD + Grid View TDD + Suite tests (`530` unit tests)
-  - L3: Playwright headless Chromium real-DOM, geometry, interaction, and Dark/Light WCAG contrast & narrow-sidebar overflow invariants (`43` tests across `9` specs)
+  - **XSD Diagram View**: Selectable color themes (`auto` VS Code Theme, `Delft-FEWS / XMLSpy Classic`, `Light`, `Dark`, `High Contrast`), arbitrary-depth nested compositors, chamfered `<group ref>` pills, dashed complexType enclosures, attributes box, inline docs, keyboard navigation, search, and SVG export
+  - **Standalone Offline HTML Documentation Export**: Dedicated pop-up options dialog supporting full schema or selected element subtree scope, inline SVG diagrams, child diagrams, selectable color themes, sticky sidebar (**Document Outline** + **Components Overview**), and `Expand All / Collapse All / Expand to Level 2`
+  - **XSD List View** & **Read-Only XSD Grid View**: Filterable document-order declaration table with direct `xs:include` navigation and structured read-only `.xsd` Grid inspection
+  - **Generate Sample XML File & New XML Wizard**: XMLSpy-style options dialog opening valid generated XML directly in a new `Untitled-*.xml` tab
+- **Schema-Aware Text View, Helper Panels, XPath 1.0, Compare & Validation**:
+  - **Text View IDE Superpowers**: Nested compositor IntelliSense, Insert Required mode, Schema Hover Docs with `Open in XSD Diagram`, Linked Tag Rename, `F12` Go to Schema Definition, Breadcrumbs/Outline, and formatting
+  - **Helper Panels**: Compact **Elements**, **Attributes**, and **Info** panels with double-click insertion and `250 ms` hover annotation tooltips
+  - **Interactive XPath 1.0 Evaluator (`XVE XPath`)**: Query history dropdown, live match highlighting across Text & Grid, click-to-jump, and Copy XML / CSV
+  - **XML-Aware Compare & Merge**: Side-by-side real Grid & Text diff against Git HEAD or files, Compare Settings, read-only browsing by default, and **Edit mode** block/multi-selection merge with Undo
+  - **Real-Time Validation, Smart Quick Fixes, Batch Validation & OASIS Catalogs**: Live re-validation before save, `Ctrl+.` Smart Fixes, folder/workspace batch validation with CSV report, `xmlVisualEditor.xmlCatalogs`, and `xmlVisualEditor.schemaMappings`
+- **Multi-Platform Native VSIXs & Autonomous Test Suite**:
+  - Automated GitHub Actions release builds for `win32-x64`, `linux-x64`, `darwin-arm64`, and `darwin-x64`
+  - L1: C++ Catch2 (`183` test cases / `2,633` assertions, Windows + Ubuntu + macOS CI)
+  - L2: Node Mocha BDD + Grid View TDD + Suite tests (`570+` unit tests)
+  - L3: Playwright headless Chromium real-DOM, geometry, interaction, and Dark/Light WCAG contrast invariants (`52` tests across `10` specs)
   - Static gates: ESLint (`0` errors / `0` warnings), strict `<= 500`-line file-size ceiling, and annotation gate
 
 ## Project Status
 
 | Phase | Description | Status |
 |-------|-------------|--------|
-| 0 | Project Initialization & CI/CD | ✅ Complete |
-| 1 | Core Engine Foundation | ✅ Complete |
-| 2 | XSD Schema Support & Validation | ✅ Complete |
-| 3 | VS Code Extension, V2 Helper Panels & Completions | ✅ Complete |
-| 4 | Validation Settings, Formatting, Wildcards, Compositors & Marketplace Prep | ✅ Complete |
-| 5 | Open-Source Dual-Repo Setup & Grid View Read-Only (v0.6.0) | ✅ Complete |
-| 6 | Preact + `esbuild` Webview Groundwork & Playwright Autonomous UI Testing | ✅ Complete |
-| 7 | Interactive XMLSpy-Style XSD Schema Viewer | ✅ Complete |
+| 0–7 | Core C++23 Engine, XSD Parser/Validator, Helper Panels, Preact/esbuild Webviews & XSD Schema Viewer | ✅ Complete |
 | 8 | Interactive Schema-Aware Grid Editor, Helper Panel Sync & Excel Copy/Paste (**v1.0.0**) | ✅ Complete |
-| 9 | XSD Multi-View Inspection Suite (Diagram, List, Read-Only Grid & Nested Compositors) | ✅ Complete |
-| 10 | Helper Panel UX (Double-Click Insert, Hover Tooltips) & Generate Sample XML File (**v1.1.1**) | ✅ Complete |
-| 11 | Architecture Hardening, Preact Helper Panels, CLI Validator & Visual QA Suite (**v1.2.0**) | ✅ Complete |
-| 11.x | Maintenance: ESLint 10 Flat Config, TypeScript 5.9, Node 22 CI & Notepad++ Scaffold Removal (**v1.2.1**) | ✅ Complete |
-| Backlog | Multi-Platform CI VSIX Releases & Validation Quick Fixes | 📋 Backlog |
+| 9–10 | XSD Multi-View Inspection Suite, Helper Panel UX & Sample XML Generator (**v1.1.1**) | ✅ Complete |
+| 11 | Architecture Hardening, Preact Helper Panels, CLI Validator, Visual QA & Tooling Modernization (**v1.2.1**) | ✅ Complete |
+| 12 | Text View Toolbar Redesign, Multi-Column Table Sort, Validation Smart Fix & Multi-Platform CI VSIXs | ✅ Complete |
+| 13 | Text View IDE Superpowers (Hover Docs, Linked Tag Rename, F12 Go to XSD, Outline/Breadcrumbs) & New XML Wizard | ✅ Complete |
+| 14 | Interactive XPath 1.0 Evaluator (`XVE XPath`), Grid Per-Column Filters & `Ctrl+H` Find/Replace | ✅ Complete |
+| 15 | Folder Batch Validation, OASIS XML Catalogs & XML-Aware Grid/Text Compare & Merge | ✅ Complete |
+| 16 | Synchronized Split View, Grid CSV Export, Offline XSD HTML Docs Dialog, Large-XML Perf & User Manual (**v2.0.0**) | ✅ Complete |
 
 ## Prerequisites
 
@@ -116,7 +117,8 @@ xml-visual-editor/
 
 ## Documentation
 
-- [Extension User Guide](vscode-extension/README.md)
+- **[User Manual (Wiki)](docs/wiki/Home.md)** — Complete concise guide with Visual Studio Light & Delft-FEWS Classic screenshots
+- [VS Code Marketplace README](vscode-extension/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Coding Standards](docs/CODING_STANDARDS.md)
 - [Changelog](docs/CHANGELOG.md)

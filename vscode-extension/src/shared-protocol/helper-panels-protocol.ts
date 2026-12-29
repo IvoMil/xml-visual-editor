@@ -1,24 +1,3 @@
-export interface XmlActionButton {
-  command: string;
-  icon: string;
-  title: string;
-  active?: boolean;
-}
-
-export interface XmlActionsState {
-  activeFileName: string;
-  schemaName: string;
-  schemaPath: string;
-  validationIssueCount: number;
-  groups: XmlActionButton[][];
-}
-
-export type HostToXmlActionsMessage = { type: 'updateState'; state: XmlActionsState };
-
-export type XmlActionsToHostMessage =
-  | { type: 'ready' }
-  | { type: 'runCommand'; command: string };
-
 export interface InfoNodeDetails {
   name: string;
   type_name: string;
@@ -122,6 +101,14 @@ export interface HelperContentModelNode {
   namespace_constraint?: string;
 }
 
+export interface ElementsPanelStatus {
+  hasFile: boolean;
+  isXsd: boolean;
+  schemaName: string;
+  schemaPath: string;
+  validationIssueCount: number;
+}
+
 export type HostToElementsMessage =
   | {
       type: 'updateModel';
@@ -141,6 +128,7 @@ export type HostToElementsMessage =
       tag: string;
       allowedChildren: string[];
     }
+  | { type: 'updateStatus'; status: ElementsPanelStatus }
   | { type: 'status'; kind: 'empty' | 'loading' | 'error'; message: string }
   | { type: 'toggleFilter' }
   | { type: 'toggleDocColumn' }
@@ -153,4 +141,5 @@ export type ElementsToHostMessage =
   | { type: 'ready' }
   | { type: 'selectNode'; name: string; nodeType: string }
   | { type: 'insertElement'; name: string; compositorInsert: boolean }
-  | { type: 'selectEnumValue'; value: string };
+  | { type: 'selectEnumValue'; value: string }
+  | { type: 'runCommand'; command: string };

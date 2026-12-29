@@ -36,11 +36,11 @@ const webviewEntries = [
     outCss: 'dist/webviews/sample-xml-dialog.css',
   },
   {
-    name: 'xml-actions-panel',
-    entry: 'src/panels/webview/xml-actions-main.tsx',
-    outJs: 'dist/webviews/xml-actions-panel.js',
-    cssSources: ['src/panels/styles/xml-actions-panel.css'],
-    outCss: 'dist/webviews/xml-actions-panel.css',
+    name: 'html-docs-dialog',
+    entry: 'src/schema-viewer/webview/html-docs-dialog-main.tsx',
+    outJs: 'dist/webviews/html-docs-dialog.js',
+    cssSources: ['src/schema-viewer/styles/html-docs-dialog.css'],
+    outCss: 'dist/webviews/html-docs-dialog.css',
   },
   {
     name: 'info-panel',
@@ -62,6 +62,25 @@ const webviewEntries = [
     outJs: 'dist/webviews/elements-panel.js',
     cssSources: ['src/panels/styles/elements-panel.css'],
     outCss: 'dist/webviews/elements-panel.css',
+  },
+  {
+    name: 'xpath-panel',
+    entry: 'src/xpath/webview/main.tsx',
+    outJs: 'dist/webviews/xpath-panel.js',
+    cssSources: ['src/xpath/styles/xpath-panel.css'],
+    outCss: 'dist/webviews/xpath-panel.css',
+  },
+  {
+    name: 'compare-view',
+    entry: 'src/compare/webview/main.tsx',
+    outJs: 'dist/webviews/compare-view.js',
+    cssSources: [
+      'src/grid-view/styles/grid-theme.css',
+      'src/grid-view/styles/grid-layout.css',
+      'src/grid-view/styles/grid-table.css',
+      'src/compare/styles/compare-view.css',
+    ],
+    outCss: 'dist/webviews/compare-view.css',
   },
 ];
 

@@ -1,0 +1,80 @@
+[Home](Home.md) › Grid Editor
+
+# Grid Editor
+
+The **XML Grid Editor** displays XML documents as expandable hierarchical trees and auto-detected spreadsheet tables, backed by atomic `Ctrl+Z` / `Ctrl+Y` undo/redo and live Helper Panel sync.
+
+![XML Grid Editor in Visual Studio Light theme](../../vscode-extension/resources/screenshots/grid-editor-light.png)
+
+## Tree Mode, Table Mode & Flip Axes
+
+- **Auto-Detected Tables**: Repeated sibling elements (such as `<regular>` rows) render automatically as a table with columns in XML document order, including inline green `<!--` comment cells.
+- **Toggle Table / Tree Mode (`F12`)**: Click the table toggle button (`⊟` / `⊞`) on any group or press `F12` to switch between table layout and nested tree layout while keeping your active cell focused:
+
+![Table Mode versus Tree Mode toggle](../../vscode-extension/resources/screenshots/grid-table-vs-tree-light.png)
+
+- **Flip Axes (`⇆`) & Hybrid Drill-Down**: Click `⇆` to transpose table rows and columns in place. Complex child cells (such as `esriShapeFile` or `firstCellCenter`) expand inline inside either orientation:
+
+![Flip Axes normal versus transposed table with nested drill-down](../../vscode-extension/resources/screenshots/grid-flip-axes-light.png)
+
+- **Expand / Collapse & Column Widths**: Use `+` / `-`, chevron clicks, toolbar **Expand Fully** / **Collapse Unselected**, draggable column borders, double-click border auto-fit, or **Optimal Widths**.
+
+## Inline Editing, Enum Pickers & Header Rename
+
+- **Edit Value**: Double-click any cell (or press `F2` / start typing directly on a focused cell). Existing text is highlighted so typing replaces it immediately, while pressing `←`/`↑` moves the caret to the start and `→`/`↓` moves it to the end:
+
+![Inline cell editing after double-click in Grid Editor](../../vscode-extension/resources/screenshots/grid-inline-edit-light.png)
+
+- **Enumeration & Boolean Pickers**: Double-clicking a cell backed by XSD enumerations or `xs:boolean` opens a filterable dropdown pre-selected to the current value:
+
+![Inline XSD enumeration picker in Grid Editor](../../vscode-extension/resources/screenshots/grid-enum-picker-light.png)
+
+- **Rename Element / Column Header**: Double-click an element name, attribute name, or column header to rename it with schema-aware autocomplete suggestions (free typing is still allowed):
+
+![Column header inline rename with schema autocomplete](../../vscode-extension/resources/screenshots/grid-header-rename-light.png)
+
+- **Comments (`Ctrl+K`)**: Press `Ctrl+K` (or right-click → **Insert Comment**) to insert a comment before the focused node. Comments appear inline in the green `<!--` column and are selectable, editable, draggable, and deletable with `Delete`:
+
+![Inline XML comments column in Grid Editor](../../vscode-extension/resources/screenshots/grid-comment-cell-light.png)
+
+## Selection, Context Menu, Clipboard & Drag-and-Drop
+
+- **Selection**: Click a cell, row number, or column header, or extend with `Shift+Click`, `Ctrl+Click`, `Shift+Arrow`, `Ctrl+Shift+Arrow`, and `Ctrl+A`.
+- **Copy XML (`Ctrl+C`)**: Copies full XML markup. Pasting (`Ctrl+V`) onto compatible cells distributes values across cells like Excel; pasting onto a column or row inserts the full column or row (use right-click **Paste Before** / **Paste After** for explicit placement).
+- **Copy Values as CSV (`Ctrl+Shift+C`)**: Copies plain values for Excel/spreadsheets (single-column copies omit delimiters).
+- **Paste from Excel (`Ctrl+V`)**: Select the top-left destination cell and paste tabular data; existing cells are overwritten and extra rows/columns are created automatically.
+- **Drag-and-Drop**: Drag rows, columns, or multi-cell selections to move; hold `Ctrl` while dragging to copy.
+- **Right-Click Context Menu**: Access clipboard actions, structural inserts, **Expand Fully / Collapse Unselected**, row/column moves, **Export Table to CSV…**, **Open in XSD Diagram View**, and **Switch to Text View**:
+
+![Grid Editor right-click context menu](../../vscode-extension/resources/screenshots/grid-context-menu-light.png)
+
+## Multi-Column Sorting, Per-Column Filters & Find/Replace (`Ctrl+H`)
+
+- **Multi-Column Table Sort**: Click a column header sort icon (`⇅`) to cycle **Off → Ascending (`▲`) → Descending (`▼`) → Off**. Activating additional columns assigns priority ranks (`▲1`, `▼2`, …) and reorders the underlying XML atomically.
+- **Per-Column Filter (`▽` Funnel)**: Click the funnel icon on any table column to filter rows non-destructively by substring or distinct value checkboxes (including `(empty)` counts):
+
+![Per-column filter popover on xCellSize](../../vscode-extension/resources/screenshots/grid-column-filter-light.png)
+
+- **Find (`Ctrl+F`), Replace (`Ctrl+H`) & CSV Export**: Search across the grid or open the inline Replace bar with case-sensitive (`Aa`), whole-cell (`=`), and scope (`All Cells` / `Visible Filtered Rows` / `Selected Column`) options. Right-click any table cell → **Export Table to CSV…** to save visible rows as UTF-8 BOM RFC 4180 CSV for Excel:
+
+![Grid Editor Find and Replace bar with active filter popover](../../vscode-extension/resources/screenshots/grid-editor-filter-replace-light.png)
+
+## Keyboard Shortcuts (Grid Editor)
+
+| Shortcut | Action |
+|---|---|
+| `Arrow Keys` / `Tab` / `Shift+Tab` | Move cell focus |
+| `Shift+Arrow` / `Ctrl+Shift+Arrow` / `Ctrl+A` | Extend selection / Select all |
+| `F2` / Double-Click | Edit focused cell or rename header |
+| `+` / `-` | Expand / collapse focused node |
+| `F12` | Toggle Table / Tree mode on selected group |
+| `Ctrl+C` / `Ctrl+Shift+C` / `Ctrl+V` | Copy XML / Copy CSV values / Paste |
+| `Ctrl+Enter` / `Ctrl+Shift+Enter` | Insert sibling After / Before |
+| `Ctrl+Alt+A` / `Ctrl+Alt+Enter` | Append sibling / Add child |
+| `Alt+Up` / `Alt+Down` / `Alt+Left` / `Alt+Right` | Move selected row(s) or column(s) |
+| `Ctrl+K` / `Delete` | Insert comment / Delete selection |
+| `Ctrl+F` / `Ctrl+H` | Find / Find & Replace |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+
+---
+Previous: **[← Text View](Text-View.md)** · Next: **[Synchronized Split View →](Split-View.md)**

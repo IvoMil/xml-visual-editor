@@ -51,6 +51,9 @@ export function mountGridView(
       case 'validationDiagnostics':
         store.setDiagnostics(message.diagnostics);
         break;
+      case 'xpathHighlights':
+        store.setXPathHighlights(message.nodeIds);
+        break;
     }
   });
 

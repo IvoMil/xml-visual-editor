@@ -3,6 +3,8 @@
  * and the Interactive XSD Schema Viewer webview.
  */
 
+import type { DiagramThemeId } from '../schema-viewer/model/diagram-theme-palette';
+
 export type CompositorKind = 'sequence' | 'choice' | 'all' | 'group';
 export type SchemaViewMode = 'diagram' | 'list';
 
@@ -128,6 +130,10 @@ export type HostToSchemaViewerMessage =
       mode: SchemaViewMode;
     }
   | {
+      type: 'setDiagramTheme';
+      theme: DiagramThemeId;
+    }
+  | {
       type: 'expandNodeResult';
       nodeId: string;
       compositor?: SchemaCompositorNode;
@@ -165,4 +171,6 @@ export type SchemaViewerToHostMessage =
   | { type: 'openIncludeFile'; location: string }
   | { type: 'requestLoadSchema' }
   | { type: 'exportSvg'; svgContent: string; suggestedFilename: string }
+  | { type: 'exportHtmlDocs' }
+  | { type: 'setDiagramTheme'; theme: DiagramThemeId }
   | { type: 'generateSampleXml'; rootElement?: string };

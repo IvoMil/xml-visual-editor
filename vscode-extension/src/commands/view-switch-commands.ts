@@ -85,6 +85,23 @@ function isUriLike(value: unknown): value is vscode.Uri {
   return typeof candidate.scheme === 'string' && typeof candidate.fsPath === 'string';
 }
 
+function extractOpenSchemaArgs(
+  argUri: unknown,
+  explicitPath: unknown,
+): { uri?: vscode.Uri; path?: string[] } {
+  if (argUri && typeof argUri === 'object' && !isUriLike(argUri)) {
+    const opts = argUri as { uri?: unknown; elementPath?: unknown };
+    const uri =
+      typeof opts.uri === 'string' && opts.uri.length > 0
+        ? vscode.Uri.parse(opts.uri)
+        : isUriLike(opts.uri)
+          ? opts.uri
+          : getActiveTabUri();
+    return { uri, path: asStringArray(opts.elementPath) ?? asStringArray(explicitPath) };
+  }
+  return { uri: resolveCommandUri(argUri), path: asStringArray(explicitPath) };
+}
+
 function resolveCommandUri(argUri: unknown): vscode.Uri | undefined {
   return isUriLike(argUri) ? argUri : getActiveTabUri();
 }
@@ -151,7 +168,7 @@ export function registerViewSwitchCommands(
     vscode.commands.registerCommand(
       'xmlVisualEditor.openSchemaViewer',
       async (argUri?: unknown, explicitPath?: unknown) => {
-        const uri = resolveCommandUri(argUri);
+        const { uri, path: safePath } = extractOpenSchemaArgs(argUri, explicitPath);
         if (!uri) return;
         const uriStr = uri.toString();
         const isXsd = uri.fsPath.toLowerCase().endsWith('.xsd');
@@ -164,7 +181,6 @@ export function registerViewSwitchCommands(
 
         // Case B: Invoked from an `.xml` Text Editor or Grid View -> open the referenced `.xsd`
         // as its own `*.xsd` tab focused at the selected XML element!
-        const safePath = asStringArray(explicitPath);
         let elementPath: string[] = [];
         if (safePath && safePath.length > 0) {
           elementPath = safePath.slice();

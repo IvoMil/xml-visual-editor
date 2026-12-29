@@ -12,6 +12,7 @@ import { resolveCompletionItemData } from './completion-resolve';
 import {
   stripPathIndex,
   flattenContentModel,
+  computeCompletionTreePrefixes,
   buildHeaderItem,
   detectElementReplaceRange,
   detectAttributeValueRange,
@@ -25,7 +26,7 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
     private readonly engineClient: EngineClient,
     private readonly schemaService: SchemaService,
     private readonly getDocId: (uri: string) => string | undefined,
-    private readonly getInsertRequiredActive: () => boolean,
+    _getInsertRequiredActive?: () => boolean,
   ) {}
 
   async provideCompletionItems(
@@ -34,7 +35,10 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
     token: vscode.CancellationToken,
     _context: vscode.CompletionContext,
   ): Promise<vscode.CompletionList | null> {
-    if (document.uri.scheme !== 'file' || !this.engineClient.isReady()) {
+    if (
+      (document.uri.scheme !== 'file' && document.uri.scheme !== 'untitled') ||
+      !this.engineClient.isReady()
+    ) {
       return null;
     }
 
@@ -192,35 +196,14 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
       return false;
     });
     const replaceRange = detectElementReplaceRange(document, position);
-    const allNames = flat.filter((e) => e.type === 'element').map((e) => e.name);
-    const allNamesFilter = allNames.join(' ');
-
     const items: vscode.CompletionItem[] = [];
 
-    // Toggle item
-    const insertReqActive = this.getInsertRequiredActive();
-    const toggleLabel = insertReqActive ? '\u26A1 Insert + required: ON' : 'Insert + required: OFF';
-    const toggleItem = new vscode.CompletionItem(
-      { label: toggleLabel, description: 'toggle' },
-      vscode.CompletionItemKind.Event,
-    );
-    toggleItem.sortText = '!00000';
-    toggleItem.filterText = replaceRange ? allNames.map((n) => '<' + n).join(' ') : allNamesFilter;
-    toggleItem.command = {
-      command: 'xmlVisualEditor.toggleInsertRequired',
-      title: 'Toggle Insert Required',
-    };
-    if (replaceRange) {
-      toggleItem.insertText = '<';
-      toggleItem.range = replaceRange;
-    } else {
-      toggleItem.insertText = '';
-    }
-    items.push(toggleItem);
-
-    for (const entry of flat) {
+    const treePrefixes = computeCompletionTreePrefixes(flat);
+    for (let idx = 0; idx < flat.length; idx++) {
+      const entry = flat[idx];
+      const prefix = treePrefixes[idx];
       if (entry.type === 'choice_header' || entry.type === 'sequence_header') {
-        items.push(buildHeaderItem(entry, replaceRange, parentPath, schemaId, docId));
+        items.push(buildHeaderItem(entry, replaceRange, parentPath, schemaId, docId, prefix));
         continue;
       }
 
@@ -229,30 +212,51 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
       const maxStr = node.max_occurs === 'unbounded' ? '\u221E' : String(node.max_occurs);
       const cardinality = `${node.min_occurs}..${maxStr}`;
 
+      let label: string;
+      let labelDetail: string | undefined;
       let description: string;
-      const tags: vscode.CompletionItemTag[] = [];
+      let itemKind: vscode.CompletionItemKind;
+      let itemDetail = cardinality;
 
       if (node.is_exhausted) {
-        description = `\u2713 ${cardinality} (present)`;
-      } else if (node.current_count > 0) {
-        const remaining =
-          node.max_occurs === 'unbounded' ? '\u221E' : String(node.max_occurs - node.current_count);
-        description = `\u2713 ${cardinality} (${remaining} left)`;
-      } else if (node.min_occurs > 0) {
-        description = `${cardinality} (required)`;
-      } else {
+        // Muted grey via label.detail, still insertable if user wants to edit/replace
+        label = prefix ? prefix : '\u2713';
+        labelDetail = prefix ? `\u2713 ${name}` : ` ${name}`;
         description = cardinality;
+        itemDetail = `${cardinality} (present)`;
+        itemKind = vscode.CompletionItemKind.Reference;
+      } else if (node.min_occurs > 0) {
+        label = `${prefix}\u25CF ${name}`;
+        if (node.current_count > 0) {
+          const remaining =
+            node.max_occurs === 'unbounded'
+              ? '\u221E'
+              : String(node.max_occurs - node.current_count);
+          description = `\u2713 ${cardinality} (${remaining} left)`;
+        } else {
+          description = `${cardinality} req`;
+        }
+        itemKind = vscode.CompletionItemKind.Class;
+      } else {
+        label = `${prefix}\u25CB ${name}`;
+        labelDetail = ' (optional)';
+        if (node.current_count > 0) {
+          const remaining =
+            node.max_occurs === 'unbounded'
+              ? '\u221E'
+              : String(node.max_occurs - node.current_count);
+          description = `\u2713 ${cardinality} (${remaining} left)`;
+        } else {
+          description = cardinality;
+        }
+        itemKind = vscode.CompletionItemKind.Field;
       }
 
-      const indent = '\u00A0\u00A0'.repeat(entry.depth);
-      const icon = '<>';
-      const label = `${indent}${icon} ${name}`;
       const elemItem = new vscode.CompletionItem(
-        { label, description },
-        vscode.CompletionItemKind.Field,
+        labelDetail ? { label, detail: labelDetail, description } : { label, description },
+        itemKind,
       );
-      if (tags.length > 0) elemItem.tags = tags;
-      elemItem.detail = cardinality;
+      elemItem.detail = itemDetail;
       if (node.documentation) {
         elemItem.documentation = new vscode.MarkdownString(node.documentation);
       } else {
@@ -270,7 +274,8 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
       };
       elemItem.filterText = replaceRange ? '<' + name : name;
       if (replaceRange) elemItem.range = replaceRange;
-      const resolveKey = `${label}::${cardinality}`;
+      const fullLabelKey = `${label}${labelDetail ?? ''}`;
+      const resolveKey = `${fullLabelKey}::${itemDetail}`;
       this.resolveDataMap.set(resolveKey, { elementName: name, parentPath, schemaId, docId });
       items.push(elemItem);
     }

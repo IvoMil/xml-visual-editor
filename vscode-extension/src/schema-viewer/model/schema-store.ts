@@ -22,6 +22,7 @@ import {
   SchemaSearchHit,
 } from './schema-nav-index';
 
+import type { DiagramThemeId } from './diagram-theme-palette';
 export type { SchemaSearchHit } from './schema-nav-index';
 
 export interface SchemaViewerSnapshot {
@@ -36,6 +37,7 @@ export interface SchemaViewerSnapshot {
   expandedIds: ReadonlySet<string>;
   showInlineDocs: boolean;
   showAttributes: boolean;
+  diagramTheme: DiagramThemeId;
   zoom: number;
   searchQuery: string;
   searchHits: SchemaSearchHit[];
@@ -56,6 +58,7 @@ export class SchemaViewerStore {
   private selectedNodeId: string | null = null;
   private showInlineDocs = true;
   private showAttributes = true;
+  private diagramTheme: DiagramThemeId = 'auto';
   private zoom = 1;
   private searchQuery = '';
   private emptyMessage: string | null = null;
@@ -149,6 +152,7 @@ export class SchemaViewerStore {
       expandedIds: new Set(this.expandedIds),
       showInlineDocs: this.showInlineDocs,
       showAttributes: this.showAttributes,
+      diagramTheme: this.diagramTheme,
       zoom: this.zoom,
       searchQuery: this.searchQuery,
       searchHits,
@@ -169,10 +173,8 @@ export class SchemaViewerStore {
       return;
     }
 
-    if (msg.type === 'setViewMode') {
-      this.setViewMode(msg.mode);
-      return;
-    }
+    if (msg.type === 'setViewMode') { this.setViewMode(msg.mode); return; }
+    if (msg.type === 'setDiagramTheme') { this.diagramTheme = msg.theme; this.notify(); return; }
 
     if (msg.type === 'loadSchema') {
       this.emptyMessage = null;
@@ -472,6 +474,12 @@ export class SchemaViewerStore {
   exportSvg(svgContent: string): void {
     const name = this.rootNode ? `${this.rootNode.name}.svg` : 'schema.svg';
     this.transport.postMessage({ type: 'exportSvg', svgContent, suggestedFilename: name });
+  }
+  exportHtmlDocs(): void { this.transport.postMessage({ type: 'exportHtmlDocs' }); }
+  setDiagramTheme(theme: DiagramThemeId): void {
+    this.diagramTheme = theme;
+    this.transport.postMessage({ type: 'setDiagramTheme', theme });
+    this.notify();
   }
   generateSampleXml(rootElement?: string): void {
     this.transport.postMessage({ type: 'generateSampleXml', rootElement });

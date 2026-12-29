@@ -169,6 +169,58 @@ TEST_CASE("GridEditService SortTableColumn sorts numerically and lexicographical
     REQUIRE(desc.success);
     REQUIRE(desc.content.find("Gamma") < desc.content.find("Beta"));
     REQUIRE(desc.content.find("Beta") < desc.content.find("Alpha"));
+
+    // Multi-table parent: sorting second table (`irregular`) leaves first table (`regular`) order untouched
+    const std::string multi_xml =
+        "<?xml version=\"1.0\"?>\n"
+        "<grids>\n"
+        "  <regular id=\"Z\"><rows>10</rows></regular>\n"
+        "  <regular id=\"A\"><rows>2</rows></regular>\n"
+        "  <irregular id=\"Second\"><file>z.shp</file></irregular>\n"
+        "  <irregular id=\"First\"><file>a.shp</file></irregular>\n"
+        "</grids>\n";
+    auto mdoc = c.GetDocumentService()->OpenDocumentFromString(multi_xml);
+    auto msort = svc->SortTableColumn(mdoc, "/grids[1]", "/grids[1]#col/@id", true, "irregular");
+    REQUIRE(msort.success);
+    REQUIRE(msort.content.find("id=\"Z\"") < msort.content.find("id=\"A\""));
+    REQUIRE(msort.content.find("id=\"First\"") < msort.content.find("id=\"Second\""));
+
+    // Text-only repeated rows (`#col/Abc`) sort by direct element text
+    const std::string text_xml =
+        "<?xml version=\"1.0\"?>\n"
+        "<btns><modifierId>zeta</modifierId><modifierId>alpha</modifierId><modifierId>mid</modifierId></btns>\n";
+    auto tdoc = c.GetDocumentService()->OpenDocumentFromString(text_xml);
+    auto tsort = svc->SortTableColumn(tdoc, "/btns[1]", "/btns[1]#col/Abc", true, "modifierId");
+    REQUIRE(tsort.success);
+    REQUIRE(tsort.content.find("alpha") < tsort.content.find("mid"));
+    REQUIRE(tsort.content.find("mid") < tsort.content.find("zeta"));
+
+    // Multi-column sort: primary by group ASC, secondary by score DESC (numeric)
+    const std::string multi_col_xml =
+        "<?xml version=\"1.0\"?>\n"
+        "<rows>\n"
+        "  <r id=\"B10\"><grp>B</grp><score>10</score></r>\n"
+        "  <r id=\"A5\"><grp>A</grp><score>5</score></r>\n"
+        "  <r id=\"A100\"><grp>A</grp><score>100</score></r>\n"
+        "  <r id=\"B2\"><grp>B</grp><score>2</score></r>\n"
+        "  <r id=\"A20\"><grp>A</grp><score>20</score></r>\n"
+        "</rows>\n";
+    auto mcdoc = c.GetDocumentService()->OpenDocumentFromString(multi_col_xml);
+    auto mcsort = svc->SortTableColumns(
+        mcdoc,
+        "/rows[1]",
+        {{"/rows[1]#col/grp", true}, {"/rows[1]#col/score", false}},
+        "r");
+    REQUIRE(mcsort.success);
+    const auto pA100 = mcsort.content.find("id=\"A100\"");
+    const auto pA20 = mcsort.content.find("id=\"A20\"");
+    const auto pA5 = mcsort.content.find("id=\"A5\"");
+    const auto pB10 = mcsort.content.find("id=\"B10\"");
+    const auto pB2 = mcsort.content.find("id=\"B2\"");
+    REQUIRE(pA100 < pA20);
+    REQUIRE(pA20 < pA5);
+    REQUIRE(pA5 < pB10);
+    REQUIRE(pB10 < pB2);
 }
 
 TEST_CASE("GridEditService InsertRow, InsertElement, SetAttribute, DeleteNodes, and Schema Hints", "[grid-edit]") {

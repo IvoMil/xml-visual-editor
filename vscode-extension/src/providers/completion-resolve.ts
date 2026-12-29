@@ -13,7 +13,10 @@ export async function resolveCompletionItemData(
   item: vscode.CompletionItem,
   token: vscode.CancellationToken,
 ): Promise<vscode.CompletionItem> {
-  const label = typeof item.label === 'string' ? item.label : item.label.label;
+  const label =
+    typeof item.label === 'string'
+      ? item.label
+      : `${item.label.label}${item.label.detail ?? ''}`;
   const resolveKey = item.detail ? `${label}::${item.detail}` : label;
   const data = resolveDataMap.get(resolveKey);
   if (!data) {

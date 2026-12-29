@@ -180,3 +180,41 @@ export function flattenContentModel(
   for (const root of nodes) visit(root, 0, null, undefined);
   return rows;
 }
+
+export function buildInitialExpanded(rows: readonly FlatElementRow[]): Set<number> {
+  const expanded = new Set<number>();
+  for (const r of rows) {
+    if (r.hasChildren && r.defaultExpanded) expanded.add(r.id);
+  }
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const target =
+    rows.find((r) => r.isFocusedChild) ??
+    rows.find((r) => !r.beforeCursor && r.nodeType === 'element' && r.canInsert) ??
+    rows.find((r) => !r.beforeCursor && r.nodeType === 'element');
+  if (target) {
+    let cur = target.parentId;
+    while (cur !== null) {
+      expanded.add(cur);
+      cur = byId.get(cur)?.parentId ?? null;
+    }
+  }
+  return expanded;
+}
+
+export function computeFilterVisibility(rows: readonly FlatElementRow[], query: string): Set<number> | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const visible = new Set<number>();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const r of rows) {
+    if (!r.isCompositor && r.name.toLowerCase().includes(q)) {
+      visible.add(r.id);
+      let pid = r.parentId;
+      while (pid !== null) {
+        visible.add(pid);
+        pid = byId.get(pid)?.parentId ?? null;
+      }
+    }
+  }
+  return visible;
+}

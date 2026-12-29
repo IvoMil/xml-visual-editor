@@ -2,38 +2,12 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { makeNode, createProvider, getItems, mockDocument, noToken } from './completion-provider-test-helpers';
 
-suite('XmlCompletionProvider — depth indentation', () => {
-  test('choice children are indented at depth 1', async () => {
-    const panelData = {
-      content_model: [
-        makeNode({
-          name: null,
-          node_type: 'choice',
-          min_occurs: 1,
-          max_occurs: 1,
-          children: [makeNode({ name: 'optA' }), makeNode({ name: 'optB' })],
-        }),
-      ],
-      content_complete: false,
-      missing_required: [],
-    };
-    const provider = createProvider(panelData);
-    const items = await getItems(provider, '<root>\n  <');
+function itemText(i: vscode.CompletionItem): string {
+  return typeof i.label === 'string' ? i.label : `${i.label.label}${i.label.detail ?? ''}`;
+}
 
-    const optA = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('optA'));
-    assert.ok(optA, 'optA should exist');
-    const label = typeof optA.label !== 'string' ? optA.label.label : '';
-    assert.ok(
-      label.startsWith('\u00A0\u00A0'),
-      `label should start with 2 NBSP for depth 1, got: "${label}"`,
-    );
-    assert.ok(
-      !label.startsWith('\u00A0\u00A0\u00A0\u00A0'),
-      `label should NOT start with 4 NBSP (depth 2), got: "${label}"`,
-    );
-  });
-
-  test('sequence children inside choice are indented at depth 2', async () => {
+suite('XmlCompletionProvider — depth indentation & tree connector guides', () => {
+  test('choice children distinguish required (●) vs optional (○) with muted compositor header', async () => {
     const panelData = {
       content_model: [
         makeNode({
@@ -42,12 +16,8 @@ suite('XmlCompletionProvider — depth indentation', () => {
           min_occurs: 1,
           max_occurs: 1,
           children: [
-            makeNode({ name: 'optA' }),
-            makeNode({
-              name: null,
-              node_type: 'sequence',
-              children: [makeNode({ name: 'seqChild1' }), makeNode({ name: 'seqChild2' })],
-            }),
+            makeNode({ name: 'optA', min_occurs: 1, max_occurs: 1 }),
+            makeNode({ name: 'optB', min_occurs: 0, max_occurs: 1 }),
           ],
         }),
       ],
@@ -57,35 +27,91 @@ suite('XmlCompletionProvider — depth indentation', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const seqChild = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('seqChild1'),
-    );
-    assert.ok(seqChild, 'seqChild1 should exist');
-    const label = typeof seqChild.label !== 'string' ? seqChild.label.label : '';
-    assert.ok(
-      label.startsWith('\u00A0\u00A0\u00A0\u00A0'),
-      `label should start with 4 NBSP for depth 2, got: "${label}"`,
-    );
-  });
-});
+    const header = items.find((i) => itemText(i).includes('choice'));
+    assert.ok(header, 'choice header should exist');
+    assert.ok(typeof header.label !== 'string');
+    assert.strictEqual(header.label.label, '\u25C7', 'root choice header should have clean ◇ without stub');
+    assert.ok(header.label.detail?.includes('choice (2 options)'), `detail should be muted choice text, got: "${header.label.detail}"`);
 
-suite('XmlCompletionProvider — CompletionItemKind', () => {
-  test('element items use CompletionItemKind.Field', async () => {
+    const optA = items.find((i) => itemText(i).includes('optA'));
+    assert.ok(optA && typeof optA.label !== 'string', 'optA should exist');
+    assert.strictEqual(optA.label.label, '\u251C \u25CF optA', 'required child should render ├ ● optA');
+    assert.strictEqual(optA.label.description, '1..1 req');
+    assert.strictEqual(optA.kind, vscode.CompletionItemKind.Class);
+
+    const optB = items.find((i) => itemText(i).includes('optB'));
+    assert.ok(optB && typeof optB.label !== 'string', 'optB should exist');
+    assert.strictEqual(optB.label.label, '\u2514 \u25CB optB', 'optional child should render └ ○ optB');
+    assert.strictEqual(optB.label.detail, ' (optional)');
+    assert.strictEqual(optB.kind, vscode.CompletionItemKind.Field);
+  });
+
+  test('sequence children inside choice render ancestor vertical trunk + nested connectors', async () => {
     const panelData = {
-      content_model: [makeNode({ name: 'elem1' })],
+      content_model: [
+        makeNode({
+          name: null,
+          node_type: 'choice',
+          min_occurs: 1,
+          max_occurs: 1,
+          children: [
+            makeNode({
+              name: null,
+              node_type: 'sequence',
+              min_occurs: 1,
+              max_occurs: 1,
+              children: [
+                makeNode({ name: 'seqChild1', min_occurs: 1, max_occurs: 1 }),
+                makeNode({ name: 'seqChild2', min_occurs: 0, max_occurs: 1 }),
+              ],
+            }),
+            makeNode({ name: 'optB', min_occurs: 1, max_occurs: 1 }),
+          ],
+        }),
+      ],
       content_complete: false,
       missing_required: [],
     };
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const elem = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('elem1'));
-    assert.ok(elem, 'elem1 should exist');
-    assert.strictEqual(
-      elem.kind,
-      vscode.CompletionItemKind.Field,
-      'element should use CompletionItemKind.Field',
-    );
+    const seqHeader = items.find((i) => itemText(i).includes('sequence'));
+    assert.ok(seqHeader && typeof seqHeader.label !== 'string', 'sequence header should exist');
+    assert.strictEqual(seqHeader.label.label, '\u251C \u25B7');
+    assert.strictEqual(seqHeader.label.detail, ' sequence (2)');
+
+    const seqChild1 = items.find((i) => itemText(i).includes('seqChild1'));
+    assert.ok(seqChild1 && typeof seqChild1.label !== 'string', 'seqChild1 should exist');
+    assert.strictEqual(seqChild1.label.label, '\u2502\u00A0\u251C \u25CF seqChild1');
+
+    const seqChild2 = items.find((i) => itemText(i).includes('seqChild2'));
+    assert.ok(seqChild2 && typeof seqChild2.label !== 'string', 'seqChild2 should exist');
+    assert.strictEqual(seqChild2.label.label, '\u2502\u00A0\u2514 \u25CB seqChild2');
+    assert.strictEqual(seqChild2.label.detail, ' (optional)');
+  });
+});
+
+suite('XmlCompletionProvider — CompletionItemKind', () => {
+  test('element items use Class for required, Field for optional, and Reference for present', async () => {
+    const panelData = {
+      content_model: [
+        makeNode({ name: 'reqEl', min_occurs: 1, max_occurs: 1 }),
+        makeNode({ name: 'optEl', min_occurs: 0, max_occurs: 1 }),
+        makeNode({ name: 'doneEl', min_occurs: 1, max_occurs: 1, current_count: 1, is_exhausted: true }),
+      ],
+      content_complete: false,
+      missing_required: [],
+    };
+    const provider = createProvider(panelData);
+    const items = await getItems(provider, '<root>\n  <');
+
+    const reqEl = items.find((i) => itemText(i).includes('reqEl'));
+    const optEl = items.find((i) => itemText(i).includes('optEl'));
+    const doneEl = items.find((i) => itemText(i).includes('doneEl'));
+    assert.strictEqual(reqEl?.kind, vscode.CompletionItemKind.Class);
+    assert.strictEqual(optEl?.kind, vscode.CompletionItemKind.Field);
+    assert.strictEqual(doneEl?.kind, vscode.CompletionItemKind.Reference);
+    assert.ok(doneEl?.command, 'present/exhausted element must remain insertable');
   });
 
   test('choice header items use CompletionItemKind.Enum', async () => {
@@ -105,9 +131,7 @@ suite('XmlCompletionProvider — CompletionItemKind', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const header = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
-    );
+    const header = items.find((i) => itemText(i).includes('choice'));
     assert.ok(header, 'choice header should exist');
     assert.strictEqual(
       header.kind,
@@ -140,9 +164,7 @@ suite('XmlCompletionProvider — CompletionItemKind', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const seqHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('sequence'),
-    );
+    const seqHeader = items.find((i) => itemText(i).includes('sequence'));
     assert.ok(seqHeader, 'sequence header should exist');
     assert.strictEqual(
       seqHeader.kind,
@@ -151,28 +173,17 @@ suite('XmlCompletionProvider — CompletionItemKind', () => {
     );
   });
 
-  test('toggle filterText includes < prefix when replaceRange exists', async () => {
+  test('insert-required toggle item is omitted from dropdown (lives in editor tab header)', async () => {
     const panelData = {
       content_model: [makeNode({ name: 'alpha' }), makeNode({ name: 'beta' })],
       content_complete: false,
       missing_required: [],
     };
     const provider = createProvider(panelData);
-    // Trigger replaceRange by ending with '<' partial tag
     const items = await getItems(provider, '<root>\n  <');
 
-    const toggle = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('Insert + required'),
-    );
-    assert.ok(toggle, 'toggle item should exist');
-    assert.ok(
-      toggle.filterText?.includes('<alpha'),
-      `filterText should include '<alpha', got: ${toggle.filterText}`,
-    );
-    assert.ok(
-      toggle.filterText?.includes('<beta'),
-      `filterText should include '<beta', got: ${toggle.filterText}`,
-    );
+    const toggle = items.find((i) => itemText(i).includes('Insert + required'));
+    assert.strictEqual(toggle, undefined, 'toggle item should not clutter completion dropdown');
   });
 });
 
@@ -382,13 +393,16 @@ suite('XmlCompletionProvider — inactive branches and exhausted satisfied eleme
     const items = await getItems(provider, '<root>\n  <');
 
     const nameItem = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('name'),
+      (i) => i.kind === vscode.CompletionItemKind.Reference && itemText(i).includes('name'),
     );
     assert.ok(nameItem, 'name (active-branch exhausted after cursor) should be shown');
-    const desc = typeof nameItem.label !== 'string' ? nameItem.label.description : '';
     assert.ok(
-      desc?.includes('(present)'),
-      `description should contain "(present)", got: "${desc}"`,
+      nameItem.detail?.includes('(present)'),
+      `detail should contain "(present)", got: "${nameItem.detail}"`,
+    );
+    assert.ok(
+      typeof nameItem.label !== 'string' && nameItem.label.detail?.includes('\u2713 name'),
+      'exhausted nested item should render muted via label.detail with checkmark',
     );
   });
 
@@ -504,10 +518,16 @@ suite('XmlCompletionProvider — inactive branches and exhausted satisfied eleme
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const title = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('title'));
+    const title = items.find((i) => itemText(i).includes('title'));
     assert.ok(title, 'exhausted element after cursor should be shown');
-    const desc = typeof title.label !== 'string' ? title.label.description : '';
-    assert.ok(desc?.includes('(present)'), `should show "(present)", got: "${desc}"`);
+    assert.ok(
+      title.detail?.includes('(present)'),
+      `should show "(present)" in detail, got: "${title.detail}"`,
+    );
+    assert.ok(
+      typeof title.label !== 'string' && title.label.label === '\u2713' && title.label.detail === ' title',
+      'exhausted root element should render muted via label.detail',
+    );
   });
 });
 

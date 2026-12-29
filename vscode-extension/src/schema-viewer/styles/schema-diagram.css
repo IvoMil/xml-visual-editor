@@ -1,3 +1,84 @@
+/* Explicit Diagram Color Theme overrides (when not set to 'auto' / VS Code Color Theme) */
+html body .sv-app[data-diagram-theme='delftFewsClassic'] {
+  --sv-canvas-bg: #fefde0;
+  --sv-enclosure-bg: #faf8cc;
+  --sv-enclosure-border: #9e9e70;
+  --sv-enclosure-label: #5a5a3a;
+  --sv-box-fill: #ffffff;
+  --sv-box-border: #222222;
+  --sv-box-shadow: rgba(0, 0, 0, 0.14);
+  --sv-text-primary: #111111;
+  --sv-text-prefix: #666666;
+  --sv-text-doc: #444444;
+  --sv-text-card: #333333;
+  --sv-connector: #333333;
+  --sv-comp-fill: #ffffff;
+  --sv-comp-border: #333333;
+  --sv-toggle-fill: #ffffff;
+  --sv-toggle-border: #333333;
+  --sv-attr-header-bg: #ececec;
+}
+
+html body .sv-app[data-diagram-theme='visualStudioLight'] {
+  --sv-canvas-bg: #ffffff;
+  --sv-enclosure-bg: #f8fafc;
+  --sv-enclosure-border: #94a3b8;
+  --sv-enclosure-label: #475569;
+  --sv-box-fill: #f3f7fd;
+  --sv-box-border: #0052cc;
+  --sv-box-shadow: rgba(23, 43, 77, 0.12);
+  --sv-text-primary: #172b4d;
+  --sv-text-prefix: #6b778c;
+  --sv-text-doc: #475569;
+  --sv-text-card: #334155;
+  --sv-connector: #475569;
+  --sv-comp-fill: #fff8e6;
+  --sv-comp-border: #b45309;
+  --sv-toggle-fill: #ffffff;
+  --sv-toggle-border: #475569;
+  --sv-attr-header-bg: #eef2f7;
+}
+
+html body .sv-app[data-diagram-theme='visualStudioDark'] {
+  --sv-canvas-bg: #1e1e1e;
+  --sv-enclosure-bg: #252526;
+  --sv-enclosure-border: #5a5a5a;
+  --sv-enclosure-label: #b5b5b5;
+  --sv-box-fill: #252d38;
+  --sv-box-border: #4fc1ff;
+  --sv-box-shadow: rgba(0, 0, 0, 0.45);
+  --sv-text-primary: #e8e8e8;
+  --sv-text-prefix: #9cdcfe;
+  --sv-text-doc: #b8b8b8;
+  --sv-text-card: #c5c5c5;
+  --sv-connector: #8c8c8c;
+  --sv-comp-fill: #332c1e;
+  --sv-comp-border: #d7ba7d;
+  --sv-toggle-fill: #2d2d30;
+  --sv-toggle-border: #9e9e9e;
+  --sv-attr-header-bg: #323234;
+}
+
+html body .sv-app[data-diagram-theme='highContrast'] {
+  --sv-canvas-bg: #000000;
+  --sv-enclosure-bg: #0a0a0a;
+  --sv-enclosure-border: #6fc3df;
+  --sv-enclosure-label: #ffffff;
+  --sv-box-fill: #000000;
+  --sv-box-border: #6fc3df;
+  --sv-box-shadow: rgba(255, 255, 255, 0.08);
+  --sv-text-primary: #ffffff;
+  --sv-text-prefix: #ffff00;
+  --sv-text-doc: #e0e0e0;
+  --sv-text-card: #ffff00;
+  --sv-connector: #ffffff;
+  --sv-comp-fill: #000000;
+  --sv-comp-border: #ffff00;
+  --sv-toggle-fill: #000000;
+  --sv-toggle-border: #ffffff;
+  --sv-attr-header-bg: #1a1a1a;
+}
+
 /* Interactive XSD Schema Viewer — SVG Diagram Visual Grammar */
 
 .sv-enclosure-rect {

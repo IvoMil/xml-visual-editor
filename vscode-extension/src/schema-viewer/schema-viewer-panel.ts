@@ -15,6 +15,8 @@ import {
   SchemaViewMode,
   SchemaViewerToHostMessage,
 } from '../shared-protocol/schema-viewer-protocol';
+import { exportXsdHtmlDocumentation } from './xsd-html-export-command';
+import type { DiagramThemeId } from './model/diagram-theme-palette';
 import {
   buildNoSchemaFallbackHtml,
   buildSchemaViewerHtml,
@@ -246,6 +248,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
   ): Promise<void> {
     switch (msg.type) {
       case 'ready': {
+        this.sendDiagramThemeTo(webview);
         await this.loadAndSendGraph(document, webview, session);
         break;
       }
@@ -305,44 +308,20 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
         void vscode.window.setStatusBarMessage(`Copied XPath: ${msg.xpath}`, 2500);
         break;
       }
-      case 'openSourceLocation': {
-        await openXsdSourceFileAtLine(
-          msg.file,
-          msg.line,
-          msg.fullPath,
-          session.schemaBaseDir ?? path.dirname(document.uri.fsPath),
-          true,
-        );
+      case 'openSourceLocation':
+        await openXsdSourceFileAtLine(msg.file, msg.line, msg.fullPath, session.schemaBaseDir ?? path.dirname(document.uri.fsPath), true);
         break;
-      }
       case 'switchToTextView': {
         const src = msg.fullPath ? { fullPath: msg.fullPath, line: msg.line } : session.lastSelection?.source;
-        const isLocal =
-          Boolean(src?.fullPath) &&
-          path.resolve(src!.fullPath!).toLowerCase() === path.resolve(document.uri.fsPath).toLowerCase();
-        const line = isLocal
-          ? src?.line ?? 1
-          : this.activeElementTracker.getXsdLine(document.uri.toString()) ?? 1;
-        await replaceWithTextEditorAtLine(
-          document.uri.fsPath,
-          line,
-          session.webviewPanel.viewColumn,
-          true,
-        );
+        const isLocal = Boolean(src?.fullPath) && path.resolve(src!.fullPath!).toLowerCase() === path.resolve(document.uri.fsPath).toLowerCase();
+        const line = isLocal ? src?.line ?? 1 : this.activeElementTracker.getXsdLine(document.uri.toString()) ?? 1;
+        await replaceWithTextEditorAtLine(document.uri.fsPath, line, session.webviewPanel.viewColumn, true);
         break;
       }
       case 'openIncludeFile': {
-        const baseDir = session.schemaBaseDir ?? path.dirname(document.uri.fsPath);
-        const resolved = resolveIncludedXsdPath(msg.location, baseDir);
-        if (!resolved) {
-          void vscode.window.showWarningMessage(`Included XSD file not found: ${msg.location}`);
-          return;
-        }
-        await vscode.commands.executeCommand(
-          'vscode.openWith',
-          vscode.Uri.file(resolved),
-          session.viewType || SCHEMA_LIST_VIEW_TYPE,
-        );
+        const resolved = resolveIncludedXsdPath(msg.location, session.schemaBaseDir ?? path.dirname(document.uri.fsPath));
+        if (!resolved) { void vscode.window.showWarningMessage(`Included XSD file not found: ${msg.location}`); return; }
+        await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(resolved), session.viewType || SCHEMA_LIST_VIEW_TYPE);
         break;
       }
       case 'switchXsdView': {
@@ -384,6 +363,17 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
             `Exported schema diagram to ${path.basename(uri.fsPath)}`,
           );
         }
+        break;
+      }
+      case 'exportHtmlDocs': {
+        const s = session.lastSelection;
+        const partial = s ? { elementName: s.elementName, elementPath: s.elementPath, typeName: s.typeName, sourceFile: s.source?.file, sourceLine: s.source?.line } : undefined;
+        void exportXsdHtmlDocumentation(this.extensionContext.extensionUri, this.engineClient, this.schemaService, document.uri, session.schemaId, session.schemaFilePath, partial);
+        break;
+      }
+      case 'setDiagramTheme': {
+        await vscode.workspace.getConfiguration('xmlVisualEditor', null).update('schemaViewer.diagramTheme', msg.theme, vscode.ConfigurationTarget.Global);
+        this.syncDiagramTheme();
         break;
       }
       case 'generateSampleXml':
@@ -482,6 +472,13 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     }
   }
 
+  syncDiagramTheme(): void {
+    for (const set of this.sessions.values()) for (const s of set) this.sendDiagramThemeTo(s.webviewPanel.webview);
+  }
+  private sendDiagramThemeTo(webview: vscode.Webview): void {
+    const theme = vscode.workspace.getConfiguration('xmlVisualEditor', null).get<DiagramThemeId>('schemaViewer.diagramTheme', 'auto');
+    this.postMessage(webview, { type: 'setDiagramTheme', theme });
+  }
   private postMessage(webview: vscode.Webview, msg: HostToSchemaViewerMessage): void {
     void webview.postMessage(msg);
   }

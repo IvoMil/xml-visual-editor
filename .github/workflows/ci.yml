@@ -28,6 +28,8 @@ jobs:
             preset: ci
           - os: ubuntu-latest
             preset: ci-linux
+          - os: macos-14
+            preset: ci-macos
 
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +37,10 @@ jobs:
       - name: Install Linux build dependencies (Ninja)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install macOS build dependencies (Ninja)
+        if: runner.os == 'macOS'
+        run: brew install ninja
 
       - name: Setup vcpkg (pre-installed runner image)
         shell: pwsh

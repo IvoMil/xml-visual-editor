@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { CursorContext, CursorTrackingService } from '../services/cursor-tracking-service';
 import { SchemaService } from '../services/schema-service';
 import { EditorOperations } from '../services/editor-operations';
 import { ElementsPanelProvider } from '../panels/elements-panel';
 import { AttributesPanelProvider } from '../panels/attributes-panel';
 import { InfoPanelProvider } from '../panels/info-panel';
-import { XmlActionsProvider } from '../panels/xml-actions-provider';
+import { XmlStatusBarController } from '../services/xml-status-bar';
 import { GridViewPanel } from '../grid-view/grid-view-panel';
 import { SchemaViewerPanel } from '../schema-viewer/schema-viewer-panel';
 import { EngineClient } from '../engine/engine-client';
@@ -26,7 +27,7 @@ export interface GridHelperBridgeDeps {
   elementsPanelProvider: ElementsPanelProvider;
   attributesPanelProvider: AttributesPanelProvider;
   infoPanelProvider: InfoPanelProvider;
-  xmlActionsProvider: XmlActionsProvider;
+  statusBar: XmlStatusBarController;
   getLastCursorContext: () => CursorContext | undefined;
   getInsertRequiredMode: () => boolean;
   onCursorContextUpdated: (ctx: CursorContext) => void;
@@ -51,7 +52,7 @@ export function registerCustomEditorHelperBridge(
     elementsPanelProvider,
     attributesPanelProvider,
     infoPanelProvider,
-    xmlActionsProvider,
+    statusBar,
     getLastCursorContext,
     getInsertRequiredMode,
     onCursorContextUpdated,
@@ -62,9 +63,9 @@ export function registerCustomEditorHelperBridge(
   context.subscriptions.push(
     schemaViewerProvider.onDidSelectSchemaElement((sel) => {
       void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
-      xmlActionsProvider.setActiveFile(sel.schemaFilePath);
-      xmlActionsProvider.setSchema(
-        sel.schemaFilePath.split(/[\\/]/).pop() ?? sel.schemaFilePath,
+      statusBar.setActiveFile(sel.schemaFilePath, true);
+      statusBar.setSchema(
+        path.basename(sel.schemaFilePath),
         sel.schemaFilePath,
       );
       void infoPanelProvider.showSchemaElement(sel.elementName, sel.schemaId, sel.elementPath);
@@ -91,13 +92,13 @@ export function registerCustomEditorHelperBridge(
             elementsPanelProvider,
             attributesPanelProvider,
             infoPanelProvider,
-            xmlActionsProvider,
+            statusBar,
           });
           return;
         }
 
         void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.isXmlFileOpen', true);
-        xmlActionsProvider.setActiveFile(sel.document.uri.fsPath);
+        statusBar.setActiveFile(sel.document.uri.fsPath, false);
 
         let schemaId = schemaService.getSchemaIdForDocument(uriKey);
         if (!schemaId) {
@@ -105,10 +106,9 @@ export function registerCustomEditorHelperBridge(
           if (myGen !== gridSelGen) return;
           schemaId = schemaService.getSchemaIdForDocument(uriKey);
         }
-        xmlActionsProvider.setSchema(schemaId ?? '');
-        xmlActionsProvider.setValidationStatus(
-          vscode.languages.getDiagnostics(sel.document.uri).length,
-        );
+        const schemaPath = schemaService.getSchemaFilePathForDocument(uriKey);
+        statusBar.setSchema(schemaPath ? path.basename(schemaPath) : (schemaId ?? ''), schemaPath);
+        statusBar.setValidationStatus(vscode.languages.getDiagnostics(sel.document.uri).length);
 
         const ctx = buildGridCursorContext(
           {

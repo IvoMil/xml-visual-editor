@@ -1,6 +1,10 @@
 import { GridWebviewStore } from '../model/grid-store';
 import { RowDepthEntry } from '../model/batch-expand-helpers';
-import { toggleTableModeForSelection } from './grid-app-handlers';
+import {
+  toggleTableModeForSelection,
+  tryEnterExpandedDrillBox,
+  tryExitDrillBoxUp,
+} from './grid-app-handlers';
 import { runGridShortcutAction } from './grid-shortcut-actions';
 import { InlineEditSession } from './GridInlineEditor';
 
@@ -293,14 +297,8 @@ export function handleGridKeyDown(
         e.key === 'ArrowRight')
     ) {
       e.preventDefault();
-      const dir =
-        e.key === 'ArrowUp'
-          ? 'up'
-          : e.key === 'ArrowDown'
-            ? 'down'
-            : e.key === 'ArrowLeft'
-              ? 'left'
-              : 'right';
+      if (e.key === 'ArrowDown' && !e.shiftKey && !mod && tryEnterExpandedDrillBox(container, store, activeCell.rowNodeId, activeCell.columnId)) return;
+      const dir = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowLeft' ? 'left' : 'right';
       store.moveTableCell(dir, matrix, { shift: e.shiftKey, ctrl: mod });
       return;
     }
@@ -437,6 +435,7 @@ export function handleGridKeyDown(
   switch (e.key) {
     case 'ArrowUp':
       e.preventDefault();
+      if (idx >= 0 && tryExitDrillBoxUp(store, selectable[idx])) break;
       navigateTo(idx > 0 ? idx - 1 : 0);
       break;
     case 'ArrowDown':
@@ -472,20 +471,12 @@ export function handleGridKeyDown(
       break;
     }
     case '+':
-    case '=': {
-      if (snap.nodeIds.length > 0) {
-        const changed = store.batchExpandOrCollapse('+', snapshotVisibleRows(container));
-        if (changed) e.preventDefault();
-      }
+    case '=':
+      if (snap.nodeIds.length > 0 && store.batchExpandOrCollapse('+', snapshotVisibleRows(container))) e.preventDefault();
       break;
-    }
-    case '-': {
-      if (snap.nodeIds.length > 0) {
-        const changed = store.batchExpandOrCollapse('-', snapshotVisibleRows(container));
-        if (changed) e.preventDefault();
-      }
+    case '-':
+      if (snap.nodeIds.length > 0 && store.batchExpandOrCollapse('-', snapshotVisibleRows(container))) e.preventDefault();
       break;
-    }
     case 'Tab':
       e.preventDefault();
       if (e.shiftKey) navigateTo(idx > 0 ? idx - 1 : 0);

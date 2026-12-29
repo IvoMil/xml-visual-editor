@@ -13,6 +13,7 @@ int main() {
     xve::RegisterHelperHandlers(server);
     xve::RegisterGridViewHandlers(server);
     xve::RegisterGridEditHandlers(server);
+    xve::RegisterCompareHandlers(server);
 
     server.Run();
 

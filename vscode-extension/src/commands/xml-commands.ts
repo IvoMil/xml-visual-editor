@@ -5,7 +5,8 @@ import { ValidationService } from '../services/validation-service';
 import { SchemaService } from '../services/schema-service';
 import { CursorTrackingService } from '../services/cursor-tracking-service';
 import { EditorOperations } from '../services/editor-operations';
-import { XmlActionsProvider } from '../panels/xml-actions-provider';
+import { XmlStatusBarController } from '../services/xml-status-bar';
+import { GutterDecorationService } from '../services/gutter-decoration-service';
 import { ElementsPanelProvider } from '../panels/elements-panel';
 import { AttributesPanelProvider } from '../panels/attributes-panel';
 import { TagAutoCloseService } from '../services/tag-autoclose';
@@ -16,7 +17,8 @@ export interface XmlCommandDeps {
   getEngine: () => EngineClient | undefined;
   getValidation: () => ValidationService | undefined;
   getSchema: () => SchemaService | undefined;
-  getXmlActions: () => XmlActionsProvider | undefined;
+  getStatusBar: () => XmlStatusBarController | undefined;
+  getGutter?: () => GutterDecorationService | undefined;
   getCursorTracking: () => CursorTrackingService | undefined;
   editorOps: EditorOperations;
   getElementsPanel: () => ElementsPanelProvider | undefined;
@@ -29,7 +31,8 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
     getEngine,
     getValidation,
     getSchema,
-    getXmlActions,
+    getStatusBar,
+    getGutter,
     getCursorTracking,
     editorOps,
     getElementsPanel,
@@ -96,19 +99,26 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
 
   context.subscriptions.push(
     vscode.commands.registerCommand('xmlVisualEditor.validateDocument', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.document.languageId !== 'xml') {
+      const editor =
+        vscode.window.activeTextEditor?.document.languageId === 'xml'
+          ? vscode.window.activeTextEditor
+          : vscode.window.visibleTextEditors.find((e) => e.document.languageId === 'xml');
+      if (!editor) {
         void vscode.window.showWarningMessage('No active XML document to validate.');
         return;
       }
       await getValidation()?.validateFull(editor.document);
+      getGutter?.()?.updateDecorations(editor);
       const count = vscode.languages.getDiagnostics(editor.document.uri).length;
-      getXmlActions()?.setValidationStatus(count);
+      getStatusBar()?.setValidationStatus(count);
     }),
 
     vscode.commands.registerCommand('xmlVisualEditor.checkWellFormedness', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.document.languageId !== 'xml') {
+      const editor =
+        vscode.window.activeTextEditor?.document.languageId === 'xml'
+          ? vscode.window.activeTextEditor
+          : vscode.window.visibleTextEditors.find((e) => e.document.languageId === 'xml');
+      if (!editor) {
         void vscode.window.showWarningMessage('No active XML document to check.');
         return;
       }
@@ -120,8 +130,9 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
       } finally {
         statusMsg.dispose();
       }
+      getGutter?.()?.updateDecorations(editor);
       const count = vscode.languages.getDiagnostics(editor.document.uri).length;
-      getXmlActions()?.setValidationStatus(count);
+      getStatusBar()?.setValidationStatus(count);
       if (count === 0) {
         void vscode.window.showInformationMessage('XML is well-formed — no errors found.');
       } else {
@@ -268,7 +279,7 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
       try {
         const schemaId = await getSchema()?.loadSchemaFromFile(uris[0].fsPath);
         void vscode.window.showInformationMessage(`Schema loaded: ${uris[0].fsPath}`);
-        getXmlActions()?.setSchema(path.basename(uris[0].fsPath), uris[0].fsPath);
+        getStatusBar()?.setSchema(path.basename(uris[0].fsPath), uris[0].fsPath);
 
         const editor = vscode.window.activeTextEditor;
         if (editor && editor.document.languageId === 'xml' && schemaId) {
@@ -287,7 +298,6 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
         .update('autoCloseTag', true, vscode.ConfigurationTarget.Global);
       void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.autoCloseActive', true);
       getAutoClose()?.enable();
-      getXmlActions()?.setAutoCloseActive(true);
     }),
 
     vscode.commands.registerCommand('xmlVisualEditor.toggleAutoCloseActive', () => {
@@ -296,7 +306,6 @@ export function registerXmlCommands(context: vscode.ExtensionContext, deps: XmlC
         .update('autoCloseTag', false, vscode.ConfigurationTarget.Global);
       void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.autoCloseActive', false);
       getAutoClose()?.disable();
-      getXmlActions()?.setAutoCloseActive(false);
     }),
 
     vscode.commands.registerCommand('xmlVisualEditor.copyXmlPath', async () => {

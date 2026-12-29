@@ -1,168 +1,205 @@
 import { strict as assert } from 'assert';
 import * as vscode from 'vscode';
-import { XmlFixProvider, levenshteinDistance } from '../../providers/xml-fix-provider';
+import { XmlFixProvider } from '../../providers/xml-fix-provider';
 
-describe('XmlFixProvider', () => {
-  let provider: XmlFixProvider;
-  let originalGetConfiguration: typeof vscode.workspace.getConfiguration;
+interface TextEditRecord {
+  type: 'insert' | 'replace' | 'delete';
+  position?: vscode.Position;
+  range?: vscode.Range;
+  text?: string;
+}
+
+function makeDocument(content: string): vscode.TextDocument {
+  const lines = content.split('\n');
+  const lineStarts: number[] = [];
+  let acc = 0;
+  for (const line of lines) {
+    lineStarts.push(acc);
+    acc += line.length + 1;
+  }
+  const offsetAt = (pos: vscode.Position): number => lineStarts[pos.line] + pos.character;
+  const positionAt = (offset: number): vscode.Position => {
+    for (let i = lineStarts.length - 1; i >= 0; i--) {
+      if (offset >= lineStarts[i]) {
+        return new vscode.Position(i, offset - lineStarts[i]);
+      }
+    }
+    return new vscode.Position(0, 0);
+  };
+  return {
+    uri: vscode.Uri.file('/workspace/test.xml'),
+    languageId: 'xml',
+    lineCount: lines.length,
+    getText: () => content,
+    offsetAt,
+    positionAt,
+    lineAt: (line: number) => ({
+      text: lines[line] ?? '',
+      range: new vscode.Range(line, 0, line, (lines[line] ?? '').length),
+    }),
+  } as unknown as vscode.TextDocument;
+}
+
+function applyWorkspaceEdit(content: string, edit: vscode.WorkspaceEdit): string {
+  const doc = makeDocument(content);
+  const records = (edit as unknown as { _edits?: TextEditRecord[] })._edits ?? [];
+  const ops = records
+    .map((r) => ({
+      start: doc.offsetAt(r.type === 'insert' ? r.position! : r.range!.start),
+      end: doc.offsetAt(r.type === 'insert' ? r.position! : r.range!.end),
+      text: r.type === 'delete' ? '' : (r.text ?? ''),
+    }))
+    .sort((a, b) => b.start - a.start);
+  let out = content;
+  for (const op of ops) {
+    out = out.slice(0, op.start) + op.text + out.slice(op.end);
+  }
+  return out;
+}
+
+describe('XmlFixProvider (Smart Fix Quick Actions)', () => {
+  let origGetConfig: typeof vscode.workspace.getConfiguration;
 
   beforeEach(() => {
-    provider = new XmlFixProvider();
-    originalGetConfiguration = vscode.workspace.getConfiguration;
+    origGetConfig = vscode.workspace.getConfiguration;
+    (vscode.workspace as unknown as { getConfiguration: unknown }).getConfiguration = () => ({
+      get: (_key: string, def: unknown) => def,
+    });
   });
 
   afterEach(() => {
-    vscode.workspace.getConfiguration = originalGetConfiguration;
+    (vscode.workspace as unknown as { getConfiguration: unknown }).getConfiguration = origGetConfig;
   });
 
-  function mockConfiguration(overrides: Record<string, unknown>): void {
-    vscode.workspace.getConfiguration = (() => ({
-      get: (key: string, defaultValue?: unknown) => {
-        return key in overrides ? overrides[key] : defaultValue;
-      },
-    })) as any;
+  function makeDiag(line: number, message: string): vscode.Diagnostic {
+    const diag = new vscode.Diagnostic(new vscode.Range(line, 0, line, 10), message);
+    diag.source = 'XML Visual Editor';
+    return diag;
   }
 
-  function mockDocument(text: string): any {
-    const lines = text.split('\n');
-    return {
-      uri: { fsPath: 'test.xml', toString: () => 'test.xml' },
-      getText: () => text,
-      lineAt: (line: number) => ({
-        text: lines[line] || '',
-        range: {
-          end: new vscode.Position(line, (lines[line] || '').length),
-        },
-      }),
-    };
-  }
-
-  function mockContext(diagnostics: any[]): any {
-    return { diagnostics };
-  }
-
-  describe('provideCodeActions', () => {
-    it('returns empty when showFixSuggestions is false', () => {
-      mockConfiguration({ 'validation.showFixSuggestions': false });
-      const doc = mockDocument('<root/>');
-      const context = mockContext([]);
-      const actions = provider.provideCodeActions(
-        doc,
-        new vscode.Range(0, 0, 0, 7),
-        context,
-        {} as any,
-      );
-      assert.strictEqual(actions.length, 0);
-    });
-
-    it('returns empty when no diagnostics match source', () => {
-      mockConfiguration({ 'validation.showFixSuggestions': true });
-      const doc = mockDocument('<root/>');
-      const diag = {
-        source: 'other-extension',
-        message: 'Missing required element: "title"',
-        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } },
-      };
-      const context = mockContext([diag]);
-      const actions = provider.provideCodeActions(
-        doc,
-        new vscode.Range(0, 0, 0, 7),
-        context,
-        {} as any,
-      );
-      assert.strictEqual(actions.length, 0);
-    });
-
-    it('creates insert action for "Missing required element" diagnostic', () => {
-      mockConfiguration({ 'validation.showFixSuggestions': true });
-      const doc = mockDocument('<root>\n</root>');
-      const diag = {
-        source: 'XML Visual Editor',
-        message: 'Missing required child element: "title"',
-        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } },
-      };
-      const context = mockContext([diag]);
-      const actions = provider.provideCodeActions(
-        doc,
-        new vscode.Range(0, 0, 0, 6),
-        context,
-        {} as any,
-      );
-      assert.ok(actions.length > 0, 'Expected at least one action');
-      assert.ok(
-        actions[0].title.includes('title'),
-        `Expected title to mention "title", got: ${actions[0].title}`,
-      );
-      assert.ok(actions[0].edit, 'Expected action to have an edit');
-    });
-
-    it('creates rename suggestion for "Element not expected" with typo', () => {
-      mockConfiguration({ 'validation.showFixSuggestions': true });
-      const doc = mockDocument('<root>\n<titl>text</titl>\n<title>other</title>\n</root>');
-      const diag = {
-        source: 'XML Visual Editor',
-        message: 'Element "titl" is not expected',
-        range: { start: { line: 1, character: 0 }, end: { line: 1, character: 22 } },
-      };
-      const context = mockContext([diag]);
-      const actions = provider.provideCodeActions(
-        doc,
-        new vscode.Range(1, 0, 1, 22),
-        context,
-        {} as any,
-      );
-      const typoFix = actions.find((a) => a.title.includes('Did you mean'));
-      assert.ok(typoFix, 'Expected a "Did you mean" suggestion');
-      assert.ok(
-        typoFix.title.includes('title'),
-        `Expected suggestion for "title", got: ${typoFix.title}`,
-      );
-    });
-
-    it('does not suggest rename for short element names (< 3 chars)', () => {
-      mockConfiguration({ 'validation.showFixSuggestions': true });
-      const doc = mockDocument('<root>\n<ab>x</ab>\n<ac>y</ac>\n</root>');
-      const diag = {
-        source: 'XML Visual Editor',
-        message: 'Element "ab" is not expected',
-        range: { start: { line: 1, character: 0 }, end: { line: 1, character: 14 } },
-      };
-      const context = mockContext([diag]);
-      const actions = provider.provideCodeActions(
-        doc,
-        new vscode.Range(1, 0, 1, 14),
-        context,
-        {} as any,
-      );
-      const typoFix = actions.find((a) => a.title.includes('Did you mean'));
-      assert.strictEqual(typoFix, undefined, 'Should not suggest for names < 3 chars');
-    });
+  it('inserts missing required child element with indentation (and expands self-closing parents)', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<grids>\n  <regular locationId="A"/>\n</grids>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(1, 0, 1, 5),
+      { diagnostics: [makeDiag(1, "Element 'rows' is required in 'regular' (minOccurs=1, found=0)")] } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.strictEqual(actions.length, 1);
+    assert.ok(actions[0].title.includes('<rows>'));
+    const updated = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.ok(updated.includes('<regular locationId="A">\n    <rows></rows>\n  </regular>'));
   });
 
-  describe('levenshteinDistance', () => {
-    it('returns 2 for "test" vs "tset" (transposition)', () => {
-      assert.strictEqual(levenshteinDistance('test', 'tset'), 2);
-    });
+  it('offers one quick fix per branch for missing required choice diagnostics', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<grid>\n  <rows>10</rows>\n</grid>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(0, 0, 0, 5),
+      { diagnostics: [makeDiag(0, "Missing required choice in 'grid': expected one of [center, corners]")] } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.strictEqual(actions.length, 2);
+    assert.ok(actions[0].title.includes('<center>'));
+    assert.ok(actions[1].title.includes('<corners>'));
+    const updated = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.ok(updated.includes('<grid>\n  <center></center>\n  <rows>10</rows>'));
+  });
 
-    it('returns 3 for "abc" vs "xyz"', () => {
-      assert.strictEqual(levenshteinDistance('abc', 'xyz'), 3);
-    });
+  it('adds missing required attribute inside opening or self-closing tags', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<grids>\n  <regular/>\n</grids>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(1, 0, 1, 5),
+      { diagnostics: [makeDiag(1, "Missing required attribute 'locationId' on element 'regular'")] } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.strictEqual(actions.length, 1);
+    const updated = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.strictEqual(updated, '<grids>\n  <regular locationId=""/>\n</grids>');
+  });
 
-    it('returns 0 for identical strings', () => {
-      assert.strictEqual(levenshteinDistance('hello', 'hello'), 0);
-    });
+  it('renames misspelled unknown attribute using schema Allowed list and offers removal', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<grids>\n  <regular locatonId="A"/>\n</grids>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(1, 0, 1, 5),
+      {
+        diagnostics: [
+          makeDiag(1, "Unknown attribute 'locatonId' on element 'regular'. Allowed: [locationId, name]"),
+        ],
+      } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.ok(actions.some((a) => a.title.includes("Rename attribute 'locatonId' to 'locationId'")));
+    assert.ok(actions.some((a) => a.title.includes("Remove unknown attribute 'locatonId'")));
+    const renamed = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.strictEqual(renamed, '<grids>\n  <regular locationId="A"/>\n</grids>');
+    const removed = applyWorkspaceEdit(xml, actions[actions.length - 1].edit!);
+    assert.strictEqual(removed, '<grids>\n  <regular/>\n</grids>');
+  });
 
-    it('returns length of other string when one is empty', () => {
-      assert.strictEqual(levenshteinDistance('', 'abc'), 3);
-      assert.strictEqual(levenshteinDistance('xyz', ''), 3);
-    });
+  it('renames both opening and closing tags for disallowed child elements and offers removal', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<regular>\n  <rowz>10</rowz>\n</regular>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(1, 0, 1, 5),
+      {
+        diagnostics: [
+          makeDiag(1, "Element 'rowz' is not allowed as child of 'regular'. Allowed: [rows, columns]"),
+        ],
+      } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.ok(actions[0].title.includes("Rename '<rowz>' to '<rows>'"));
+    const renamed = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.strictEqual(renamed, '<regular>\n  <rows>10</rows>\n</regular>');
+    const removed = applyWorkspaceEdit(xml, actions[actions.length - 1].edit!);
+    assert.strictEqual(removed, '<regular>\n</regular>');
+  });
 
-    it('returns 1 for single substitution', () => {
-      assert.strictEqual(levenshteinDistance('cat', 'bat'), 1);
-    });
+  it('offers closest allowed enum values for invalid element text content', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<regular>\n  <geoDatum>WGS 198</geoDatum>\n</regular>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(1, 0, 1, 5),
+      {
+        diagnostics: [
+          makeDiag(1, "Value 'WGS 198' is not allowed for element 'geoDatum'. Allowed values: [LOCAL, WGS 1984, EPSG:3577]"),
+        ],
+      } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.strictEqual(actions.length, 3);
+    assert.ok(actions[0].title.includes("Replace 'WGS 198' with 'WGS 1984'"));
+    const updated = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.strictEqual(updated, '<regular>\n  <geoDatum>WGS 1984</geoDatum>\n</regular>');
+  });
 
-    it('returns 1 for single insertion', () => {
-      assert.strictEqual(levenshteinDistance('cat', 'cats'), 1);
-    });
+  it('removes extra occurrence for Too many elements diagnostic', () => {
+    const provider = new XmlFixProvider();
+    const xml = '<regular>\n  <rows>10</rows>\n  <rows>20</rows>\n</regular>';
+    const doc = makeDocument(xml);
+    const actions = provider.provideCodeActions(
+      doc,
+      new vscode.Range(0, 0, 0, 5),
+      { diagnostics: [makeDiag(0, "Too many 'rows' elements in 'regular' (maxOccurs=1, found=2)")] } as unknown as vscode.CodeActionContext,
+      {} as vscode.CancellationToken,
+    );
+    assert.strictEqual(actions.length, 1);
+    const updated = applyWorkspaceEdit(xml, actions[0].edit!);
+    assert.strictEqual(updated, '<regular>\n  <rows>10</rows>\n</regular>');
   });
 });

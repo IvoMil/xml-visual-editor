@@ -94,6 +94,9 @@
         setDiagnostics(diagnostics) {
           deliver({ type: 'validationDiagnostics', diagnostics });
         },
+        setXPathHighlights(nodeIds) {
+          deliver({ type: 'xpathHighlights', nodeIds });
+        },
         setTheme(theme) {
           document.documentElement.setAttribute('data-theme', theme);
         },

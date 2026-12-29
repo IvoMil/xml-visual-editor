@@ -1,5 +1,5 @@
 :root {
-  --indent: 20px;
+  --indent: 14px;
 }
 * {
   box-sizing: border-box;
@@ -10,7 +10,8 @@ body {
   background: var(--vscode-editor-background);
   color: var(--vscode-editor-foreground);
   font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size, 13px);
+  font-size: var(--vscode-font-size, 12px);
+  line-height: 1.25;
   overflow-x: auto;
 }
 table {
@@ -24,9 +25,10 @@ th {
   z-index: 5;
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));
   text-align: left;
-  padding: 4px 8px;
-  border-bottom: 2px solid var(--vscode-editorWidget-border, #555);
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--vscode-editorWidget-border, #555);
   font-weight: 600;
+  font-size: 11px;
   white-space: nowrap;
 }
 th.col-name {
@@ -55,14 +57,14 @@ th.col-type {
   background: transparent;
   border: 1px solid var(--vscode-editorWidget-border, #444);
   color: var(--vscode-foreground, #ccc);
-  font-size: 14px;
-  width: 22px;
-  height: 22px;
+  font-size: 12px;
+  width: 18px;
+  height: 18px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  border-radius: 2px;
   padding: 0;
   line-height: 1;
 }
@@ -70,8 +72,9 @@ th.col-type {
   background: var(--vscode-toolbar-hoverBackground, #5a5d5e50);
 }
 td {
-  padding: 2px 8px;
-  vertical-align: top;
+  padding: 1px 6px;
+  line-height: 1.25;
+  vertical-align: middle;
   border-bottom: 1px solid var(--vscode-editorWidget-border, #333);
   white-space: nowrap;
   overflow: hidden;
@@ -95,18 +98,49 @@ tr.schema-row.hidden-row {
   display: none;
 }
 .node-name {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+}
+td.col-name-cell {
+  position: relative;
+}
+.tree-guides-svg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.tree-guide-line {
+  stroke: var(--vscode-tree-indentGuidesStroke, var(--vscode-descriptionForeground, #888));
+  stroke-width: 1.15;
+  shape-rendering: crispEdges;
+}
+.tree-guide-line.guide-solid {
+  opacity: 0.82;
+}
+.tree-guide-line.guide-dotted {
+  stroke-dasharray: 2 2;
+  opacity: 0.65;
+}
+tr.schema-row.focused-child .tree-guide-line,
+tr.schema-row.selected .tree-guide-line {
+  stroke: var(--vscode-list-activeSelectionForeground, #fff);
+  opacity: 0.65;
 }
 .arrow {
   display: inline-block;
-  width: 16px;
+  width: 13px;
   text-align: center;
   user-select: none;
   transition: transform 0.12s;
   color: var(--vscode-foreground, #ccc);
-  font-size: 10px;
+  font-size: 9px;
 }
 .arrow.expanded {
   transform: rotate(90deg);
@@ -115,13 +149,13 @@ tr.schema-row.hidden-row {
   visibility: hidden;
 }
 .icon {
-  width: 16px;
+  width: 14px;
   text-align: center;
   flex-shrink: 0;
 }
 .icon.nt-element {
   font-weight: 700;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--vscode-foreground, #ccc);
 }
 .badge {
@@ -159,9 +193,10 @@ body.hide-type .cell-type {
 }
 .insert-action {
   display: none;
-  padding: 1px 6px;
+  padding: 0 5px;
   margin-left: 4px;
-  font-size: 11px;
+  font-size: 10.5px;
+  line-height: 1.3;
   cursor: pointer;
   background: var(--vscode-button-background, #007acc);
   color: var(--vscode-button-foreground, #fff);
@@ -172,15 +207,16 @@ tr.schema-row:hover .insert-action {
   display: inline-block;
 }
 .cardinality-chip {
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1.2;
   padding: 0 4px;
-  margin-left: 4px;
-  border-radius: 8px;
+  margin-left: 3px;
+  border-radius: 7px;
   background: var(--vscode-badge-background, #4d4d4d);
   color: var(--vscode-badge-foreground, #ccc);
 }
 .compositor-badge {
-  font-size: 10px;
+  font-size: 9.5px;
   opacity: 0.7;
   margin-left: 2px;
   color: var(--vscode-descriptionForeground, #888);
@@ -190,18 +226,18 @@ tr.schema-row:hover .insert-action {
   position: sticky;
   top: 0;
   z-index: 11;
-  padding: 4px 8px;
+  padding: 3px 6px;
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));
   border-bottom: 1px solid var(--vscode-editorWidget-border, #444);
 }
 .filter-bar input {
   width: 100%;
-  padding: 3px 6px;
+  padding: 2px 5px;
   background: var(--vscode-input-background, #3c3c3c);
   color: var(--vscode-input-foreground, #ccc);
   border: 1px solid var(--vscode-input-border, #555);
   border-radius: 2px;
-  font-size: 12px;
+  font-size: 11.5px;
   outline: none;
 }
 .filter-bar input:focus {
@@ -217,7 +253,70 @@ tr.schema-row:hover .insert-action {
   font-style: italic;
 }
 body.filter-visible th {
-  top: 33px;
+  top: 26px;
+}
+body.has-status-strip th {
+  top: 22px;
+}
+body.has-status-strip .filter-bar {
+  top: 22px;
+}
+body.has-status-strip.filter-visible th {
+  top: 48px;
+}
+.status-strip {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  background: var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background, var(--vscode-editor-background)));
+  border-bottom: 1px solid var(--vscode-editorWidget-border, #444);
+  font-size: 11px;
+  line-height: 1;
+}
+.status-pill,
+.status-schema {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 2px;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.status-pill:hover,
+.status-schema:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.22));
+}
+.status-pill.status-valid {
+  color: var(--vscode-testing-iconPassed, #2da44e);
+  font-weight: 600;
+}
+.status-pill.status-invalid {
+  color: var(--vscode-errorForeground, #f14c4c);
+  font-weight: 600;
+}
+.status-pill.status-neutral,
+.status-pill.status-xsd {
+  color: var(--vscode-descriptionForeground, #888);
+}
+.status-schema {
+  color: var(--vscode-foreground, #ccc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  margin-left: auto;
+}
+.status-schema-missing {
+  color: var(--vscode-descriptionForeground, #888);
+  font-style: italic;
 }
 tr.schema-row.filtered-out {
   display: none;

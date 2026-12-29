@@ -2,6 +2,10 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { makeNode, createProvider, getItems } from './completion-provider-test-helpers';
 
+function itemText(i: vscode.CompletionItem): string {
+  return typeof i.label === 'string' ? i.label : `${i.label.label}${i.label.detail ?? ''}`;
+}
+
 suite('XmlCompletionProvider — element completions', () => {
   test('inactive choice branch is hidden by Rule 1', async () => {
     const panelData = {
@@ -105,13 +109,17 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const elem = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('single'));
+    const elem = items.find((i) => itemText(i).includes('single'));
     assert.ok(elem, 'single element should exist');
-    const desc = typeof elem.label !== 'string' ? elem.label.description : '';
-    assert.ok(desc?.includes('(present)'), `description should contain "(present)", got: ${desc}`);
+    assert.ok(
+      elem.detail?.includes('(present)'),
+      `detail should contain "(present)", got: ${elem.detail}`,
+    );
+    assert.strictEqual(elem.kind, vscode.CompletionItemKind.Reference);
+    assert.ok(elem.command, 'exhausted element should remain insertable');
   });
 
-  test('required unsatisfied element shows cardinality with (required)', async () => {
+  test('required unsatisfied element shows cardinality with req', async () => {
     const panelData = {
       content_model: [
         makeNode({
@@ -130,16 +138,16 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const elem = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('<> req'));
-    assert.ok(elem, 'req element should exist');
+    const elem = items.find((i) => itemText(i).includes('\u25CF req'));
+    assert.ok(elem, 'req element should exist with ● required marker');
     const desc = typeof elem.label !== 'string' ? elem.label.description : '';
     assert.ok(
       desc?.includes('1..5'),
       `description should contain cardinality "1..5", got: ${desc}`,
     );
     assert.ok(
-      desc?.includes('(required)'),
-      `description should contain "(required)", got: ${desc}`,
+      desc?.includes('req'),
+      `description should contain "req", got: ${desc}`,
     );
   });
 
@@ -162,13 +170,13 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const elem = items.find((i) => typeof i.label !== 'string' && i.label.label.includes('opt'));
+    const elem = items.find((i) => itemText(i).includes('opt'));
     assert.ok(elem, 'opt element should exist');
     const desc = typeof elem.label !== 'string' ? elem.label.description : '';
     assert.strictEqual(desc, '0..1');
   });
 
-  test('choice header shows option count and active branch', async () => {
+  test('choice header shows active branch (or option count when no active branch)', async () => {
     const panelData = {
       content_model: [
         makeNode({
@@ -190,16 +198,13 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const header = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
-    );
+    const header = items.find((i) => itemText(i).includes('choice'));
     assert.ok(header, 'choice header should exist');
-    const desc = typeof header.label !== 'string' ? header.label.description : '';
-    assert.ok(desc?.includes('3 options'), `should show 3 options, got: ${desc}`);
-    assert.ok(desc?.includes('active: optA'), `should show active branch, got: ${desc}`);
+    const detail = typeof header.label !== 'string' ? header.label.detail : '';
+    assert.ok(detail?.includes('active: optA'), `should show active branch, got: ${detail}`);
   });
 
-  test('required choice header shows (required)', async () => {
+  test('required choice header shows req', async () => {
     const panelData = {
       content_model: [
         makeNode({
@@ -218,15 +223,15 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const header = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
-    );
+    const header = items.find((i) => itemText(i).includes('choice'));
     assert.ok(header, 'choice header should exist');
     const desc = typeof header.label !== 'string' ? header.label.description : '';
-    assert.ok(desc?.includes('(required)'), `choice should show (required), got: ${desc}`);
+    assert.ok(desc?.includes('req'), `choice should show req, got: ${desc}`);
+    const detail = typeof header.label !== 'string' ? header.label.detail : '';
+    assert.ok(detail?.includes('2 options'), `should show 2 options, got: ${detail}`);
   });
 
-  test('optional choice header does not show (required)', async () => {
+  test('optional choice header does not show req', async () => {
     const panelData = {
       content_model: [
         makeNode({
@@ -245,14 +250,12 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const header = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
-    );
+    const header = items.find((i) => itemText(i).includes('choice'));
     assert.ok(header, 'choice header should exist');
     const desc = typeof header.label !== 'string' ? header.label.description : '';
     assert.ok(
-      !desc?.includes('(required)'),
-      `optional choice should NOT show (required), got: ${desc}`,
+      !desc?.includes('req'),
+      `optional choice should NOT show req, got: ${desc}`,
     );
   });
 
@@ -278,9 +281,7 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const header = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('choice'),
-    );
+    const header = items.find((i) => itemText(i).includes('choice'));
     assert.ok(!header, 'exhausted choice header should be removed when all children are filtered');
   });
 
@@ -308,13 +309,11 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    const seqHeader = items.find(
-      (i) => typeof i.label !== 'string' && i.label.label.includes('sequence'),
-    );
+    const seqHeader = items.find((i) => itemText(i).includes('sequence'));
     assert.ok(seqHeader, 'sequence header should exist for nested sequence with >1 children');
   });
 
-  test('toggle item is first and comment item is last', async () => {
+  test('element item is first (no toggle) and comment item is last', async () => {
     const panelData = {
       content_model: [makeNode({ name: 'el' })],
       content_complete: false,
@@ -323,15 +322,10 @@ suite('XmlCompletionProvider — element completions', () => {
     const provider = createProvider(panelData);
     const items = await getItems(provider, '<root>\n  <');
 
-    assert.ok(items.length >= 3, 'should have toggle + element + comment');
-    const firstLabel = typeof items[0].label !== 'string' ? items[0].label.label : items[0].label;
-    assert.ok(
-      firstLabel.includes('Insert + required'),
-      `first item should be toggle, got: ${firstLabel}`,
-    );
+    assert.strictEqual(items.length, 2, 'should have element + comment (no toggle)');
+    assert.ok(itemText(items[0]).includes('el'), `first item should be el, got: ${itemText(items[0])}`);
     const lastItem = items[items.length - 1];
-    const lastLabel = typeof lastItem.label !== 'string' ? lastItem.label.label : lastItem.label;
-    assert.ok(lastLabel.includes('Comment'), `last item should be comment, got: ${lastLabel}`);
+    assert.ok(itemText(lastItem).includes('Comment'), `last item should be comment, got: ${itemText(lastItem)}`);
   });
 
   test('completions correct when XML comments contain tag-like content', async () => {

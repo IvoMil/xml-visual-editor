@@ -31,6 +31,23 @@ struct GridColumnPayload {
     std::vector<std::string> values;
 };
 
+struct GridSortSpec {
+    std::string column_id;
+    bool ascending = true;
+};
+
+struct GridReplaceTarget {
+    std::string row_node_id;
+    std::string column_id;
+};
+
+struct GridReplaceResult {
+    bool success = false;
+    int replaced_count = 0;
+    std::string content;
+    std::string error;
+};
+
 class IGridEditService {
 public:
     virtual ~IGridEditService() = default;
@@ -115,7 +132,13 @@ public:
     virtual auto SortTableColumn(const std::string& doc_id,
                                  const std::string& table_parent_id,
                                  const std::string& column_id,
-                                 bool ascending) -> GridEditResult = 0;
+                                 bool ascending,
+                                 const std::string& row_tag_name = "") -> GridEditResult = 0;
+
+    virtual auto SortTableColumns(const std::string& doc_id,
+                                  const std::string& table_parent_id,
+                                  const std::vector<GridSortSpec>& sort_specs,
+                                  const std::string& row_tag_name = "") -> GridEditResult = 0;
 
     virtual auto GetCellSchemaHints(const std::string& schema_id,
                                     const std::vector<std::string>& element_path,
@@ -124,6 +147,13 @@ public:
     virtual auto GetRenameSchemaHints(const std::string& schema_id,
                                       const std::vector<std::string>& parent_path,
                                       bool is_attr) -> std::vector<std::string> = 0;
+
+    virtual auto ReplaceValues(const std::string& doc_id,
+                               const std::vector<GridReplaceTarget>& targets,
+                               const std::string& find_text,
+                               const std::string& replace_text,
+                               bool case_sensitive,
+                               bool whole_cell) -> GridReplaceResult = 0;
 };
 
 }  // namespace xve

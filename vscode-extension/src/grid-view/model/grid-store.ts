@@ -57,9 +57,11 @@ export class GridWebviewStore {
   private readOnly = false;
   private focusedCell: GridFocusedCell | null = null;
   private latestFingerprints = new Map<string, string>();
+  private fingerprintsDirty = true;
   private cellHintsCache = new Map<string, string[]>();
   private renameHintsCache = new Map<string, string[]>();
   private diagnostics: GridValidationDiagnostic[] = [];
+  private xpathHighlights = new Set<string>();
   private lastInternalCopy: InternalCopyRecord | null = null;
   private pendingPasteSelection: PendingPasteSelection | null = null;
   private readonly listeners = new Set<() => void>();
@@ -101,21 +103,12 @@ export class GridWebviewStore {
   dispatchAction(action: GridShortcutAction): void {
     for (const l of Array.from(this.actionListeners)) l(action);
   }
-  setDiagnostics(diagnostics: GridValidationDiagnostic[]): void {
-    this.diagnostics = diagnostics;
-    this.notify();
-  }
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
-  }
-  private notify(): void {
-    this.version += 1;
-    for (const listener of Array.from(this.listeners)) listener();
-  }
-  private emitSelectionSnapshot(): void {
-    this.emitToHost?.({ type: 'selectionChanged', selection: this.getSelectionSnapshot() });
-  }
+  setDiagnostics(diagnostics: GridValidationDiagnostic[]): void { this.diagnostics = diagnostics; this.notify(); }
+  getXPathHighlights(): ReadonlySet<string> { return this.xpathHighlights; }
+  setXPathHighlights(nodeIds: readonly string[]): void { this.xpathHighlights = new Set(nodeIds); this.notify(); }
+  subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
+  private notify(): void { this.version += 1; for (const listener of Array.from(this.listeners)) listener(); }
+  private emitSelectionSnapshot(): void { this.emitToHost?.({ type: 'selectionChanged', selection: this.getSelectionSnapshot() }); }
 
   getCellRangeSnapshot(): GridCellRangeSnapshot | null {
     const r = this.cellSelection.range;
@@ -248,6 +241,7 @@ export class GridWebviewStore {
     if (this.readOnly) return;
     const cell = resolveGridElementPath(rowNodeId, columnId);
     applyOptimisticCellValue(this.model, rowNodeId, columnId, value);
+    this.fingerprintsDirty = true;
     this.emitToHost?.({ type: 'commitCellEdit', rowNodeId, columnId, elementPath: cell.elementPath, value });
     this.notify();
   }
@@ -255,6 +249,7 @@ export class GridWebviewStore {
     const trimmed = newName.trim();
     if (this.readOnly || !trimmed || trimmed === oldName) return;
     applyOptimisticNodeRename(this.model, rowNodeId, columnId, oldName, trimmed);
+    this.fingerprintsDirty = true;
     this.emitToHost?.({ type: 'renameNode', rowNodeId, columnId, oldName, newName: trimmed });
     this.notify();
   }
@@ -287,8 +282,11 @@ export class GridWebviewStore {
     if (this.cellSelection.range) selected.push(...this.cellSelection.range.rowNodeIds);
     if (collapseUnselectedNodes(this.model, selected, activeId)) { this.reconcileSelection(); this.notify(); }
   }
-  sortTableColumn(tableParentId: string, columnId: string, direction: 'asc' | 'desc'): void {
-    this.emitToHost?.({ type: 'sortTableColumn', tableParentId, columnId, direction });
+  sortTableColumn(tableParentId: string, columnId: string, direction: 'asc' | 'desc', rowTagName?: string, sortSpecs?: Array<{ columnId: string; direction: 'asc' | 'desc' }>): void {
+    if (!this.readOnly) this.emitToHost?.({ type: 'sortTableColumn', tableParentId, columnId, direction, rowTagName, sortSpecs });
+  }
+  requestReplaceValues(targets: Array<{ rowNodeId: string; columnId: string }>, findText: string, replaceText: string, caseSensitive: boolean, wholeCell: boolean): void {
+    if (!this.readOnly && findText) this.emitToHost?.({ type: 'replaceValues', targets, findText, replaceText, caseSensitive, wholeCell });
   }
   requestValidate(): void { this.emitToHost?.({ type: 'validateDocument' }); }
 
@@ -320,11 +318,12 @@ export class GridWebviewStore {
       }
     }
 
-    this.reconcileSelection();
+    this.fingerprintsDirty = true;
+    this.reconcileSelection(true);
     this.notify();
   }
 
-  clearTree(): void { this.selection.clear(); this.latestFingerprints.clear(); this.notify(); }
+  clearTree(): void { this.selection.clear(); this.latestFingerprints.clear(); this.fingerprintsDirty = true; this.notify(); }
   /** Toggle a single node (or `#group` representative) open/closed immediately. */
   toggleExpand(rawNodeId: string): boolean {
     const node = this.model.findNode(rawNodeId.replace(/#group$/, ''));
@@ -433,25 +432,21 @@ export class GridWebviewStore {
     this.emitToHost?.({ type: 'nodeSelected', nodeId, nodeType });
     this.notify();
   }
-
   extendRowRangeTo(targetId: string, orderedIds: readonly string[]): void {
     this.selection.extendRangeTo(targetId, orderedIds);
     this.captureFingerprints();
     this.emitSelectionSnapshot();
     this.notify();
   }
-
   extendColumnByStep(delta: -1 | 1, orderedColumnIds: readonly string[]): void {
     const cur = this.selection.columnActiveCursor;
     if (!cur || orderedColumnIds.length === 0) return;
     const idx = orderedColumnIds.indexOf(cur);
     if (idx < 0) return;
-    const nextIdx = Math.max(0, Math.min(orderedColumnIds.length - 1, idx + delta));
-    this.selection.extendColumnRange(orderedColumnIds[nextIdx], orderedColumnIds);
+    this.selection.extendColumnRange(orderedColumnIds[Math.max(0, Math.min(orderedColumnIds.length - 1, idx + delta))], orderedColumnIds);
     this.emitSelectionSnapshot();
     this.notify();
   }
-
   selectAllVisible(allIds: readonly string[]): void {
     if (allIds.length === 0) return;
     this.selection.selectAll(allIds);
@@ -459,42 +454,35 @@ export class GridWebviewStore {
     this.emitSelectionSnapshot();
     this.notify();
   }
-
   clearSelection(): void {
-    if (this.selection.size === 0 && this.selection.columnSize === 0) {
-      return;
-    }
+    if (this.selection.size === 0 && this.selection.columnSize === 0) return;
     this.selection.clear();
     this.emitSelectionSnapshot();
     this.notify();
   }
-
-  requestGenerateSampleXml(): void {
-    this.emitToHost?.({ type: 'generateSampleXml' });
-  }
-
-  /**
-   * Batch expand (`+`) or innermost-first collapse (`-`) across all selected rows.
-   */
+  requestGenerateSampleXml(): void { this.emitToHost?.({ type: 'generateSampleXml' }); }
   batchExpandOrCollapse(direction: '+' | '-', visibleRows: readonly RowDepthEntry[]): boolean {
-    if (!runBatchExpandOrCollapse(this.model, this.selection, direction, visibleRows)) {
-      return false;
-    }
+    if (!runBatchExpandOrCollapse(this.model, this.selection, direction, visibleRows)) return false;
     this.reconcileSelection();
     this.notify();
     return true;
   }
-
-  private captureFingerprints(): void {
-    this.selection.captureFingerprints(this.latestFingerprints);
+  requestExportTableCsv(tableName: string, csvContent: string): void { this.emitToHost?.({ type: 'exportTableCsv', tableName, csvContent }); }
+  private ensureFingerprints(): void {
+    if (!this.fingerprintsDirty) return;
+    this.latestFingerprints = computeFingerprints(this.model);
+    this.fingerprintsDirty = false;
   }
-
-  private reconcileSelection(): void {
+  private captureFingerprints(): void { this.ensureFingerprints(); this.selection.captureFingerprints(this.latestFingerprints); }
+  private reconcileSelection(treeMutated = false): void {
+    if (!treeMutated && this.selection.size === 0) return;
     const root = this.model.getRoot();
     const existingIds = root ? collectRenderableIds(root) : [];
-    const fallback = existingIds.length > 0 ? existingIds[0] : null;
-    this.latestFingerprints = computeFingerprints(this.model);
-    this.selection.reconcileWithFingerprints(existingIds, this.latestFingerprints, fallback);
+    if (treeMutated) this.fingerprintsDirty = true;
+    if (this.selection.size > 0) {
+      this.ensureFingerprints();
+      this.selection.reconcileWithFingerprints(existingIds, this.latestFingerprints, existingIds[0] ?? null);
+    }
     this.emitSelectionSnapshot();
   }
 }

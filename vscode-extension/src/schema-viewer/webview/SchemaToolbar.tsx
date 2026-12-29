@@ -7,6 +7,10 @@ import {
 } from '../../shared-protocol/schema-viewer-protocol';
 import { DiagramViewIcon, GridViewIcon, ListViewIcon } from '../../shared-protocol/view-icons';
 import { SchemaSearchHit } from '../model/schema-store';
+import {
+  DIAGRAM_THEME_CHOICES,
+  type DiagramThemeId,
+} from '../model/diagram-theme-palette';
 
 interface SchemaToolbarProps {
   overview: SchemaOverview | null;
@@ -29,6 +33,9 @@ interface SchemaToolbarProps {
   onSearchChange: (q: string) => void;
   onJumpToHit: (hit: SchemaSearchHit) => void;
   onExportSvg: () => void;
+  onExportHtmlDocs?: () => void;
+  diagramTheme?: DiagramThemeId;
+  onChangeDiagramTheme?: (theme: DiagramThemeId) => void;
   onGenerateSampleXml: () => void;
 }
 
@@ -241,6 +248,35 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
               >
                 SVG
               </button>
+              {props.onExportHtmlDocs ? (
+                <button
+                  type="button"
+                  class="sv-btn"
+                  data-sv-action="export-html-docs"
+                  onClick={props.onExportHtmlDocs}
+                  title="Export standalone offline HTML schema documentation"
+                >
+                  HTML Docs
+                </button>
+              ) : null}
+              {props.onChangeDiagramTheme ? (
+                <select
+                  class="sv-select sv-theme-select"
+                  data-sv-action="diagram-theme"
+                  aria-label="Diagram Color Theme"
+                  title="Diagram View Color Theme (linked to VS Code Select Color Theme when set to Auto)"
+                  value={props.diagramTheme ?? 'auto'}
+                  onChange={(ev) =>
+                    props.onChangeDiagramTheme?.(ev.currentTarget.value as DiagramThemeId)
+                  }
+                >
+                  {DIAGRAM_THEME_CHOICES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id === 'auto' ? 'Theme: VS Code' : c.label}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             <div class="sv-toolbar-sep" />

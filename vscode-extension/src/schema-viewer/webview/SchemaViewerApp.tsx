@@ -214,7 +214,11 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
       : []);
 
   return (
-    <div class="sv-app" onClick={() => setContextMenu(null)}>
+    <div
+      class="sv-app"
+      data-diagram-theme={snap.diagramTheme}
+      onClick={() => setContextMenu(null)}
+    >
       <SchemaToolbar
         overview={snap.overview}
         rootNode={snap.rootNode}
@@ -239,6 +243,9 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           viewportRef.current?.focus();
         }}
         onExportSvg={handleExportSvg}
+        onExportHtmlDocs={() => store.exportHtmlDocs()}
+        diagramTheme={snap.diagramTheme}
+        onChangeDiagramTheme={(theme) => store.setDiagramTheme(theme)}
         onGenerateSampleXml={() =>
           store.generateSampleXml(
             snap.rootNode?.id.startsWith('el:/') ? snap.rootNode.name : undefined,

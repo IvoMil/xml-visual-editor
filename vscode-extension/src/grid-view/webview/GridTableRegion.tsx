@@ -14,13 +14,25 @@ import {
   resolveCell,
 } from '../model/hybrid-columns';
 import {
+  ColumnFilterButton,
+  ColumnSortButton,
   FlipIcon,
+  type GridSortColumnSpec,
   IndentCells,
   StyleObj,
   TableModeOnIcon,
   axisClass,
+  tableSortKey,
 } from './grid-table-shared';
+import {
+  GridTableFilterMap,
+  collectDistinctColumnValues,
+  isColumnFilterActive,
+  rowMatchesTableFilters,
+} from '../model/grid-column-filter';
 import { FlippedTableRegion } from './GridTableFlipped';
+
+export type { GridSortColumnSpec } from './grid-table-shared';
 
 export interface TableRegionProps {
   nodes: readonly GridNode[];
@@ -28,6 +40,7 @@ export interface TableRegionProps {
   parentNodeId: string;
   iconKey: string;
   flipped: boolean;
+  readOnly?: boolean;
   selection: GridSelectionModel;
   tableRuns?: readonly GridTableRunUnion[];
   /** When true (single non-repeated container toggled into 1-row table mode,
@@ -37,6 +50,18 @@ export interface TableRegionProps {
   externalGutter?: boolean;
   columnWidths?: ReadonlyMap<string, number>;
   diagnostics?: readonly GridValidationDiagnostic[];
+  sortMap?: ReadonlyMap<string, readonly GridSortColumnSpec[]>;
+  filterMap?: GridTableFilterMap;
+  xpathHighlights?: ReadonlySet<string>;
+  onToggleColumnSort?: (tableParentId: string, columnId: string, rowTagName: string) => void;
+  onOpenColumnFilter?: (
+    tableKey: string,
+    columnId: string,
+    colName: string,
+    anchorEl: HTMLElement,
+    distinctValues: Array<{ value: string; count: number }>,
+  ) => void;
+  onClearTableFilters?: (tableKey: string) => void;
   onStartResizeColumn?: (ev: MouseEvent, columnId: string, headerEl: HTMLElement) => void;
   onResetColumnWidth?: (columnId: string) => void;
   renderDrillBox: (
@@ -104,33 +129,59 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     parentNodeId,
     iconKey,
     flipped,
+    readOnly = false,
     selection,
     tableRuns,
     externalGutter = false,
     columnWidths,
     diagnostics,
+    sortMap,
+    filterMap,
+    xpathHighlights,
+    onToggleColumnSort,
+    onOpenColumnFilter,
+    onClearTableFilters,
     onStartResizeColumn,
     onResetColumnWidth,
     renderDrillBox,
   } = props;
   if (nodes.length === 0) return null;
 
+  const rowTagName = nodes[0].name;
+  const tKey = tableSortKey(parentNodeId, rowTagName);
+  const canSortTable = !readOnly && nodes.length >= 2 && Boolean(onToggleColumnSort);
+  const canFilterTable = nodes.length >= 2 && Boolean(onOpenColumnFilter);
+  const activeSortSpecs = sortMap?.get(tKey);
+  const tableFilters = filterMap?.get(tKey);
   const { cols, textOnlyValueCol } = resolveColumns(nodes, tableRuns);
   const effectiveCols: HybridColumn[] = textOnlyValueCol
     ? [{ kind: 'elem-scalar', name: 'Abc' }]
     : cols;
+  const visibleEntries = nodes
+    .map((node, origIndex) => ({ node, origIndex }))
+    .filter(({ node }) =>
+      rowMatchesTableFilters(node, effectiveCols, textOnlyValueCol, parentNodeId, tableFilters),
+    );
+  const isTableFiltered = Boolean(tableFilters && tableFilters.size > 0);
 
   if (flipped) {
     return (
       <FlippedTableRegion
-        nodes={nodes}
+        nodes={visibleEntries.map((e) => e.node)}
+        allNodes={nodes}
         cols={effectiveCols}
         textOnlyValueCol={textOnlyValueCol}
         depth={depth}
         parentNodeId={parentNodeId}
         iconKey={iconKey}
+        readOnly={readOnly}
         selection={selection}
         externalGutter={externalGutter}
+        activeSortSpecs={activeSortSpecs}
+        tableFilters={tableFilters}
+        xpathHighlights={xpathHighlights}
+        onToggleColumnSort={onToggleColumnSort}
+        onOpenColumnFilter={onOpenColumnFilter}
         renderDrillBox={renderDrillBox}
       />
     );
@@ -218,6 +269,27 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
             style={{ gridColumn: gc }}
           >
             <span class="g-col-header-label">{label}</span>
+            {canSortTable && col.kind !== 'comment' ? (
+              <ColumnSortButton
+                tableParentId={parentNodeId}
+                rowTagName={rowTagName}
+                columnId={cid}
+                colName={col.name}
+                activeSpecs={activeSortSpecs}
+                onToggleColumnSort={onToggleColumnSort}
+              />
+            ) : null}
+            {canFilterTable && col.kind !== 'comment' ? (
+              <ColumnFilterButton
+                columnId={cid}
+                colName={col.name}
+                active={isColumnFilterActive(tableFilters?.get(cid))}
+                onOpenFilter={(ev): void => {
+                  const distinct = collectDistinctColumnValues(nodes, col, textOnlyValueCol);
+                  onOpenColumnFilter?.(tKey, cid, col.name, ev.currentTarget as HTMLElement, distinct);
+                }}
+              />
+            ) : null}
             {onStartResizeColumn ? (
               <span
                 class="g-col-resizer"
@@ -239,8 +311,33 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     </div>,
   );
 
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
+  if (isTableFiltered) {
+    out.push(
+      <div key={`fban-${iconKey}`} class="g-row r-trow g-filter-banner d-0" data-depth={0} style={{ '--depth': 0 }}>
+        {externalGutter ? null : <IndentCells count={1} />}
+        <span class="t-cell g-filter-banner-cell" style={{ gridColumn: `${1 + colOffset} / -1` }}>
+          Filtered: {visibleEntries.length} / {nodes.length} rows
+          {onClearTableFilters ? (
+            <button
+              type="button"
+              class="g-filter-clear-link"
+              data-action="clear-table-filters"
+              onClick={(ev): void => {
+                ev.stopPropagation();
+                onClearTableFilters(tKey);
+              }}
+            >
+              Clear filter
+            </button>
+          ) : null}
+        </span>
+      </div>,
+    );
+  }
+
+  for (let vi = 0; vi < visibleEntries.length; vi++) {
+    const { node, origIndex } = visibleEntries[vi];
+    const i = origIndex;
 
     const expandedDrills: Array<{ host: GridNode; gc: string; cid: string }> = [];
     for (let cIdx = 0; cIdx < effectiveCols.length; cIdx++) {
@@ -259,11 +356,12 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     const hasDrills = expandedDrills.length > 0;
     const spanCount = hasDrills ? 2 : 1;
     const isRowSel = selection.hasRow(node.nodeId);
+    const isXPathMatch = Boolean(xpathHighlights?.has(node.nodeId));
 
     out.push(
       <div
         key={node.nodeId}
-        class={`g-row r-trow d-0${isRowSel ? ' selected' : ''}`}
+        class={`g-row r-trow d-0${isRowSel ? ' selected' : ''}${isXPathMatch ? ' g-xpath-match' : ''}`}
         data-node-id={node.nodeId}
         data-node-type="element"
         data-depth={0}
@@ -387,6 +485,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       ) : null}
       <div
         class="g-table-box"
+        data-row-tag={rowTagName}
         style={{
           gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,
           display: 'grid',

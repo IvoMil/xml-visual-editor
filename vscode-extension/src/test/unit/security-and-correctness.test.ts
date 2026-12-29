@@ -1,6 +1,5 @@
 import { strict as assert } from 'assert';
 import { extractSchemaImportLocations } from '../../services/schema-service';
-import { XmlActionsProvider } from '../../panels/xml-actions-provider';
 import { AttributesPanelProvider } from '../../panels/attributes-panel';
 import { buildBundledWebviewHtml } from '../../shared/webview-html';
 import { EngineClient } from '../../engine/engine-client';
@@ -63,51 +62,6 @@ describe('Security & Correctness Regression Guards', () => {
       assert.ok(html1.includes('<title>&lt;script&gt;xss&lt;/script&gt;</title>'));
       assert.ok(html1.includes("style-src vscode-webview://test 'unsafe-inline'"));
       assert.ok(html2.includes('style-src vscode-webview://test;'));
-    });
-  });
-
-  describe('XmlActionsProvider command allowlist', () => {
-    it('executes allowlisted XML commands and drops arbitrary unknown commands', () => {
-      const executed: string[] = [];
-      const origExec = vscode.commands.executeCommand;
-      (vscode.commands as unknown as { executeCommand: (cmd: string) => Promise<void> }).executeCommand =
-        (cmd: string) => {
-          executed.push(cmd);
-          return Promise.resolve();
-        };
-
-      try {
-        let onMsg: ((m: { command?: unknown }) => void) | undefined;
-        const fakeView = {
-          visible: true,
-          webview: {
-            options: {},
-            html: '',
-            postMessage: () => Promise.resolve(true),
-            onDidReceiveMessage: (cb: (m: { command?: unknown }) => void) => {
-              onMsg = cb;
-              return { dispose: () => undefined };
-            },
-          },
-          onDidChangeVisibility: () => ({ dispose: () => undefined }),
-        } as unknown as vscode.WebviewView;
-
-        const provider = new XmlActionsProvider();
-        provider.resolveWebviewView(
-          fakeView,
-          {} as vscode.WebviewViewResolveContext,
-          {} as vscode.CancellationToken,
-        );
-
-        assert.ok(onMsg, 'message handler must be registered');
-        onMsg({ command: 'xmlVisualEditor.validateDocument' });
-        onMsg({ command: 'workbench.action.terminal.new' });
-        onMsg({ command: 12345 });
-
-        assert.deepStrictEqual(executed, ['xmlVisualEditor.validateDocument']);
-      } finally {
-        (vscode.commands as unknown as { executeCommand: typeof origExec }).executeCommand = origExec;
-      }
     });
   });
 

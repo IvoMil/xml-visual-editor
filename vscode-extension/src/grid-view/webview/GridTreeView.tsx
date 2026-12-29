@@ -5,7 +5,8 @@ import { ToggleState } from '../model/toggle-state';
 import { GridValidationDiagnostic } from '../../shared-protocol/grid-protocol';
 import { computeGridCols } from '../model/compute-grid-cols';
 import { groupChildSegments } from '../model/group-table-runs';
-import { GridTableRegion } from './GridTableRegion';
+import { GridTableRegion, type GridSortColumnSpec } from './GridTableRegion';
+import { type GridTableFilterMap } from '../model/grid-column-filter';
 import {
   hasSeparateTextValueRow,
   IndentCells,
@@ -21,8 +22,21 @@ export { renderCommentRow } from './grid-tree-rows';
 export interface TreeRenderCtx {
   toggleState: ToggleState;
   selection: GridSelectionModel;
+  readOnly?: boolean;
   columnWidths?: ReadonlyMap<string, number>;
   diagnostics?: readonly GridValidationDiagnostic[];
+  sortMap?: ReadonlyMap<string, readonly GridSortColumnSpec[]>;
+  filterMap?: GridTableFilterMap;
+  xpathHighlights?: ReadonlySet<string>;
+  onToggleColumnSort?: (tableParentId: string, columnId: string, rowTagName: string) => void;
+  onOpenColumnFilter?: (
+    tableKey: string,
+    columnId: string,
+    colName: string,
+    anchorEl: HTMLElement,
+    distinctValues: Array<{ value: string; count: number }>,
+  ) => void;
+  onClearTableFilters?: (tableKey: string) => void;
   onStartResizeColumn?: (ev: MouseEvent, columnId: string, headerEl: HTMLElement) => void;
   onResetColumnWidth?: (columnId: string) => void;
 }
@@ -126,10 +140,17 @@ function renderDrillBox(
           parentNodeId={parentRow.nodeId}
           iconKey={`${host.nodeId}#group`}
           flipped={ctx.toggleState.isFlipped(`${host.nodeId}#group`)}
+          readOnly={ctx.readOnly}
           selection={ctx.selection}
           tableRuns={parentRow.tableRuns}
           columnWidths={ctx.columnWidths}
           diagnostics={ctx.diagnostics}
+          sortMap={ctx.sortMap}
+          filterMap={ctx.filterMap}
+          xpathHighlights={ctx.xpathHighlights}
+          onToggleColumnSort={ctx.onToggleColumnSort}
+          onOpenColumnFilter={ctx.onOpenColumnFilter}
+          onClearTableFilters={ctx.onClearTableFilters}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
           renderDrillBox={(h, gc, pr, cid, k, pRow) =>
@@ -301,10 +322,17 @@ function renderSegmentedChildren(
           parentNodeId={parent.nodeId}
           iconKey={toggleKey}
           flipped={flipped}
+          readOnly={ctx.readOnly}
           selection={ctx.selection}
           tableRuns={parent.tableRuns}
           columnWidths={ctx.columnWidths}
           diagnostics={ctx.diagnostics}
+          sortMap={ctx.sortMap}
+          filterMap={ctx.filterMap}
+          xpathHighlights={ctx.xpathHighlights}
+          onToggleColumnSort={ctx.onToggleColumnSort}
+          onOpenColumnFilter={ctx.onOpenColumnFilter}
+          onClearTableFilters={ctx.onClearTableFilters}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
           renderDrillBox={(h, gc, pr, cid, k, pRow) =>
@@ -332,6 +360,7 @@ export function renderTreeNode(
   const separateText = hasSeparateTextValueRow(node);
   const isNonLeaf = node.hasChildren || node.isTableLike;
   const isSel = ctx.selection.hasRow(node.nodeId);
+  const isXPath = Boolean(ctx.xpathHighlights?.has(node.nodeId));
 
   let valueNode: JSX.Element | null = null;
   let valueEditable = false;
@@ -347,7 +376,7 @@ export function renderTreeNode(
   out.push(
     <div
       key={node.nodeId}
-      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ''}`}
+      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ''}${isXPath ? ' g-xpath-match' : ''}`}
       data-node-id={node.nodeId}
       data-node-type="element"
       data-depth={depth}

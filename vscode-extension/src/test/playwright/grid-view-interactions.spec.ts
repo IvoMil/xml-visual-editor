@@ -211,4 +211,80 @@ test.describe('Grid View — Real Chromium Interactions', () => {
     expect(openSchemaMsg?.elementPath).toEqual(['root', 'items', 'item', 'label']);
     expect(switchTextMsg?.elementPath).toEqual(['root', 'items', 'item', 'label']);
   });
+
+  test('table column header multi-column sort cycles off -> asc -> desc -> off with 1/2 priority badges', async ({
+    page,
+  }) => {
+    await openHarness(page);
+    await page.locator('.expand-toggle[data-node-id="/root[1]"]').click();
+    await page.locator('.expand-toggle[data-node-id="/root[1]/items[1]"]').click();
+    await page
+      .locator('.expand-toggle[data-node-id="/root[1]/items[1]/item[1]#group"]')
+      .click();
+
+    const labelSort = page.locator(
+      '.g-col-header[data-column-id="/root[1]/items[1]#col/label"] .g-col-sort-btn',
+    );
+    const codeSort = page.locator(
+      '.g-col-header[data-column-id="/root[1]/items[1]#col/@code"] .g-col-sort-btn',
+    );
+
+    // 1) Click label -> single active sort (▲, no rank badge)
+    await expect(labelSort).toBeVisible();
+    await labelSort.click();
+    await expect(labelSort).toHaveAttribute('data-sort-state', 'asc');
+    await expect(labelSort).toHaveAttribute('data-sort-rank', '');
+    await expect(labelSort.locator('.g-sort-icon')).toHaveText('\u25b2');
+
+    // 2) Click @code -> multi-column sort (label gets ▲1, @code gets ▲2)
+    await codeSort.click();
+    await expect(labelSort).toHaveAttribute('data-sort-rank', '1');
+    await expect(labelSort.locator('.g-sort-rank')).toHaveText('1');
+    await expect(codeSort).toHaveAttribute('data-sort-state', 'asc');
+    await expect(codeSort).toHaveAttribute('data-sort-rank', '2');
+    await expect(codeSort.locator('.g-sort-rank')).toHaveText('2');
+
+    // 3) Click @code again -> ▼2
+    await codeSort.click();
+    await expect(codeSort).toHaveAttribute('data-sort-state', 'desc');
+    await expect(codeSort.locator('.g-sort-icon')).toHaveText('\u25bc');
+    await expect(codeSort.locator('.g-sort-rank')).toHaveText('2');
+
+    // 4) Click @code third time -> off; label drops back to single active ▲ (no rank)
+    await codeSort.click();
+    await expect(codeSort).toHaveAttribute('data-sort-state', 'off');
+    await expect(codeSort).toHaveAttribute('data-sort-rank', '');
+    await expect(labelSort).toHaveAttribute('data-sort-state', 'asc');
+    await expect(labelSort).toHaveAttribute('data-sort-rank', '');
+
+    // 5) Toggle label -> desc -> off
+    await labelSort.click();
+    await expect(labelSort).toHaveAttribute('data-sort-state', 'desc');
+    await labelSort.click();
+    await expect(labelSort).toHaveAttribute('data-sort-state', 'off');
+
+    const sortMsgs = (await page.evaluate(() => window.__harness.getMessages())).filter(
+      (m: unknown) => (m as { type?: string }).type === 'sortTableColumn',
+    ) as Array<{
+      tableParentId?: string;
+      columnId?: string;
+      direction?: string;
+      rowTagName?: string;
+      sortSpecs?: Array<{ columnId: string; direction: string }>;
+    }>;
+
+    expect(sortMsgs.map((m) => m.sortSpecs)).toEqual([
+      [{ columnId: '/root[1]/items[1]#col/label', direction: 'asc' }],
+      [
+        { columnId: '/root[1]/items[1]#col/label', direction: 'asc' },
+        { columnId: '/root[1]/items[1]#col/@code', direction: 'asc' },
+      ],
+      [
+        { columnId: '/root[1]/items[1]#col/label', direction: 'asc' },
+        { columnId: '/root[1]/items[1]#col/@code', direction: 'desc' },
+      ],
+      [{ columnId: '/root[1]/items[1]#col/label', direction: 'asc' }],
+      [{ columnId: '/root[1]/items[1]#col/label', direction: 'desc' }],
+    ]);
+  });
 });

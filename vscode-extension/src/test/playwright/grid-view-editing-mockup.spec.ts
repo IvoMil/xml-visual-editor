@@ -408,9 +408,20 @@ test.describe('Grid View — 2D Cell Block Selection, Dual Copy (XML/TSV), Direc
     await page.keyboard.press('+');
     await expect(page.locator('.g-drill-box')).toHaveCount(1);
 
+    // ArrowDown enters the expanded drill-box, ArrowUp returns cleanly to the host hybrid cell
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.g-drill-box .g-row.selected')).toHaveCount(1);
+    await page.keyboard.press('ArrowUp');
+    await expect(priceCell).toHaveClass(/cell-focused/);
+
     // '-' collapses it back
     await page.keyboard.press('-');
     await expect(page.locator('.g-drill-box')).toHaveCount(0);
+
+    // Clicking Validate gives immediate visual confirmation
+    const validateBtn = page.locator('[data-tb-action="validate"]');
+    await validateBtn.click();
+    await expect(validateBtn).toContainText('Validated');
   });
 
   test('double-clicking a header shows schema autocomplete suggestions while still allowing free-typing', async ({

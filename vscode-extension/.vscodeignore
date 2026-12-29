@@ -19,5 +19,6 @@ test-harness/**
 test-results/**
 playwright-report/**
 resources/screenshots/**
+scripts/**
 *.vsix
 .gitignore

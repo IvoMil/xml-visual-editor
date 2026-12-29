@@ -93,6 +93,63 @@ void RegisterDocumentHandlers(JsonRpcServer& server) {
             }
             return {{"content", doc->ToString(false)}};
         });
+
+    server.RegisterMethod(
+        "document.evaluateXPath", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            if (!params.contains("content") || !params["content"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: content");
+            }
+            if (!params.contains("expression") || !params["expression"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: expression");
+            }
+            int max_results = 500;
+            if (params.contains("max_results") && params["max_results"].is_number_integer()) {
+                max_results = params["max_results"].get<int>();
+            }
+            auto res = container.GetDocumentService()->EvaluateXPath(
+                params["content"].get<std::string>(), params["expression"].get<std::string>(), max_results);
+            auto matches = nlohmann::json::array();
+            for (const auto& m : res.matches) {
+                matches.push_back({{"kind", m.kind},
+                                   {"nodeId", m.node_id},
+                                   {"xpath", m.xpath},
+                                   {"name", m.name},
+                                   {"value", m.value},
+                                   {"xmlSnippet", m.xml_snippet},
+                                   {"line", m.line},
+                                   {"column", m.column},
+                                   {"attrName", m.attr_name}});
+            }
+            return {{"success", res.success},
+                    {"resultType", res.result_type},
+                    {"scalarValue", res.scalar_value},
+                    {"matches", std::move(matches)},
+                    {"totalMatches", res.total_matches},
+                    {"truncated", res.truncated},
+                    {"error", res.error}};
+        });
+
+    server.RegisterMethod(
+        "document.canonicalize", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            if (!params.contains("content") || !params["content"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: content");
+            }
+            CanonicalizeOptions opts;
+            if (params.contains("ignore_comments") && params["ignore_comments"].is_boolean()) {
+                opts.ignore_comments = params["ignore_comments"].get<bool>();
+            }
+            if (params.contains("sort_attributes") && params["sort_attributes"].is_boolean()) {
+                opts.sort_attributes = params["sort_attributes"].get<bool>();
+            }
+            if (params.contains("normalize_whitespace") && params["normalize_whitespace"].is_boolean()) {
+                opts.normalize_whitespace = params["normalize_whitespace"].get<bool>();
+            }
+            if (params.contains("indent") && params["indent"].is_string()) {
+                opts.indent = params["indent"].get<std::string>();
+            }
+            auto res = container.GetDocumentService()->CanonicalizeXml(params["content"].get<std::string>(), opts);
+            return {{"success", res.success}, {"content", res.content}, {"error", res.error}};
+        });
 }
 
 void RegisterValidationHandlers(JsonRpcServer& server) {

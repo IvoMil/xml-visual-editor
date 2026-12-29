@@ -91,7 +91,13 @@ public:
     auto SortTableColumn(const std::string& doc_id,
                          const std::string& table_parent_id,
                          const std::string& column_id,
-                         bool ascending) -> GridEditResult override;
+                         bool ascending,
+                         const std::string& row_tag_name = "") -> GridEditResult override;
+
+    auto SortTableColumns(const std::string& doc_id,
+                          const std::string& table_parent_id,
+                          const std::vector<GridSortSpec>& sort_specs,
+                          const std::string& row_tag_name = "") -> GridEditResult override;
 
     auto GetCellSchemaHints(const std::string& schema_id,
                             const std::vector<std::string>& element_path,
@@ -100,6 +106,13 @@ public:
     auto GetRenameSchemaHints(const std::string& schema_id,
                               const std::vector<std::string>& parent_path,
                               bool is_attr) -> std::vector<std::string> override;
+
+    auto ReplaceValues(const std::string& doc_id,
+                       const std::vector<GridReplaceTarget>& targets,
+                       const std::string& find_text,
+                       const std::string& replace_text,
+                       bool case_sensitive,
+                       bool whole_cell) -> GridReplaceResult override;
 
 private:
     auto SerializeAndSync(const std::string& doc_id) -> GridEditResult;

@@ -5,9 +5,11 @@ import * as https from 'https';
 import * as http from 'http';
 import * as crypto from 'crypto';
 import { EngineClient } from '../engine/engine-client';
+import { resolveSchemaOffline } from './xml-catalog-service';
 
 const SCHEMA_LOCATION_PATTERN = /xsi:noNamespaceSchemaLocation\s*=\s*["']([^"']+)["']/;
 const SCHEMA_LOCATION_NS_PATTERN = /xsi:schemaLocation\s*=\s*["']([^"']+)["']/;
+const ROOT_XMLNS_PATTERN = /<[A-Za-z_][\w:.-]*[^>]*\bxmlns\s*=\s*["']([^"']+)["']/;
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 5;
@@ -137,6 +139,11 @@ export class SchemaService implements vscode.Disposable {
     }
   }
 
+  clearDocumentAssociations(): void {
+    this.documentSchemas.clear();
+    this.documentSchemaPaths.clear();
+  }
+
   dispose(): void {
     this.documentSchemas.clear();
     this.documentSchemaPaths.clear();
@@ -178,22 +185,50 @@ export class SchemaService implements vscode.Disposable {
     const maxLines = Math.min(document.lineCount, 50);
     const headerText = document.getText(new vscode.Range(0, 0, maxLines, 0));
 
-    // Try noNamespaceSchemaLocation first
+    let rawLocation: string | undefined;
+    let targetNamespace: string | undefined;
+
     const noNsMatch = SCHEMA_LOCATION_PATTERN.exec(headerText);
     if (noNsMatch?.[1]) {
-      return this.resolveSchemaRef(document, noNsMatch[1]);
-    }
-
-    // Try schemaLocation (namespace uri pairs)
-    const nsMatch = SCHEMA_LOCATION_NS_PATTERN.exec(headerText);
-    if (nsMatch?.[1]) {
-      const parts = nsMatch[1].trim().split(/\s+/);
-      // schemaLocation is pairs of (namespace, location) — take the second element
-      if (parts.length >= 2) {
-        return this.resolveSchemaRef(document, parts[1]);
+      rawLocation = noNsMatch[1];
+    } else {
+      const nsMatch = SCHEMA_LOCATION_NS_PATTERN.exec(headerText);
+      if (nsMatch?.[1]) {
+        const parts = nsMatch[1].trim().split(/\s+/);
+        if (parts.length >= 2) {
+          targetNamespace = parts[0];
+          rawLocation = parts[1];
+        }
       }
     }
 
+    if (!targetNamespace) {
+      const xmlnsMatch = ROOT_XMLNS_PATTERN.exec(headerText);
+      if (xmlnsMatch?.[1]) targetNamespace = xmlnsMatch[1];
+    }
+
+    // 1. Check offline OASIS XML Catalogs & local schemaMappings BEFORE any network fetch
+    const cfg = vscode.workspace.getConfiguration('xmlVisualEditor', document.uri);
+    const catalogPaths = cfg.get<string[]>('xmlCatalogs', []);
+    const schemaMappings = cfg.get<Record<string, string>>('schemaMappings', {});
+    const workspaceRoot =
+      vscode.workspace.getWorkspaceFolder?.(document.uri)?.uri.fsPath ??
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const offlineResolved = resolveSchemaOffline({
+      schemaRef: rawLocation,
+      targetNamespace,
+      documentFsPath: document.uri.scheme === 'file' ? document.uri.fsPath : undefined,
+      schemaMappings,
+      catalogPaths,
+      workspaceRoot,
+    });
+    if (offlineResolved) {
+      return offlineResolved;
+    }
+
+    if (rawLocation) {
+      return this.resolveSchemaRef(document, rawLocation);
+    }
     return null;
   }
 

@@ -7,10 +7,31 @@ import { EditorOperations } from './services/editor-operations';
 import { ElementsPanelProvider } from './panels/elements-panel';
 import { AttributesPanelProvider } from './panels/attributes-panel';
 import { InfoPanelProvider } from './panels/info-panel';
-import { XmlActionsProvider } from './panels/xml-actions-provider';
+import { XmlStatusBarController } from './services/xml-status-bar';
 import { XmlCompletionProvider } from './providers/xml-completion-provider';
 import { GutterDecorationService } from './services/gutter-decoration-service';
 import { XmlFixProvider } from './providers/xml-fix-provider';
+import { XmlHoverProvider } from './providers/xml-hover-provider';
+import { XmlLinkedEditingProvider } from './providers/xml-linked-editing-provider';
+import { XmlDefinitionProvider } from './providers/xml-definition-provider';
+import {
+  XmlDocumentSymbolProvider,
+  XmlFoldingRangeProvider,
+} from './providers/xml-symbol-provider';
+import { openNewXmlFromSchemaWizard, recordRecentSchema } from './sample-xml/new-xml-wizard';
+import { XPathHighlightService } from './xpath/xpath-highlight-service';
+import { XPathPanelProvider } from './xpath/xpath-panel-provider';
+import { runBatchXmlValidation } from './services/batch-validation-service';
+import {
+  CANONICAL_DIFF_SCHEME,
+  CanonicalXmlContentProvider,
+} from './services/semantic-diff-service';
+import {
+  launchCompareWithFile,
+  launchCompareWithGitHead,
+} from './compare/compare-view-panel';
+import { SplitViewSyncService } from './services/split-view-sync-service';
+import { exportXsdHtmlDocumentation } from './schema-viewer/xsd-html-export-command';
 import { resolveThemeColors } from './shared/panel-utils';
 import { TagAutoCloseService } from './services/tag-autoclose';
 import { registerElementInsertionCommands } from './commands/element-insertion-commands';
@@ -23,7 +44,7 @@ import {
   syncXsdDefaultViewAssociation,
 } from './schema-viewer/schema-viewer-providers';
 import { ActiveElementTracker } from './services/active-element-tracker';
-import { updateStatusBar, type DocumentHandlerDeps } from './extension/document-handlers';
+import { type DocumentHandlerDeps } from './extension/document-handlers';
 import { registerCustomEditorHelperBridge } from './extension/grid-helper-bridge';
 import {
   registerEngineLifecycleHandlers,
@@ -67,7 +88,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.extensionUri,
   );
   const infoPanelProvider = new InfoPanelProvider(engineClient, context.extensionUri);
-  const xmlActionsProvider = new XmlActionsProvider(context.extensionUri);
+  const statusBar = new XmlStatusBarController();
+  context.subscriptions.push(
+    statusBar.onDidChangeStatus((s) => {
+      elementsPanelProvider.setStatus(s);
+      if (s.schemaPath) void recordRecentSchema(context, s.schemaPath);
+    }),
+  );
   const activeElementTracker = new ActiveElementTracker();
   const gridViewProvider = new GridViewPanel(
     context,
@@ -82,13 +109,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     schemaService,
     activeElementTracker,
   );
-  const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBarItem.text = '$(loading~spin) XVE: Starting...';
-  statusBarItem.show();
+  const xpathHighlightService = new XPathHighlightService();
+  const xpathPanelProvider = new XPathPanelProvider(
+    context,
+    engineClient,
+    xpathHighlightService,
+    gridViewProvider,
+  );
+  const canonicalDiffProvider = new CanonicalXmlContentProvider();
+  const splitViewSync = new SplitViewSyncService(gridViewProvider);
 
   const docHandlerDeps: DocumentHandlerDeps = {
     schemaService,
-    xmlActionsProvider,
+    statusBar,
     engineClient,
     cursorTrackingService,
     validationService,
@@ -99,17 +132,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     gutterService,
     validationService,
     schemaService,
-    statusBarItem,
+    statusBar,
     cursorTrackingService,
     elementsPanelProvider,
     attributesPanelProvider,
     infoPanelProvider,
-    xmlActionsProvider,
     autoCloseService,
     editorOps,
     activeElementTracker,
     gridViewProvider,
     schemaViewerProvider,
+    xpathHighlightService,
+    xpathPanelProvider,
     docHandlerDeps,
     insertRequiredMode: true,
     suppressAutoReveal: false,
@@ -127,10 +161,31 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       new XmlFixProvider(),
       XmlFixProvider.metadata,
     ),
-    vscode.window.registerWebviewViewProvider('xmlvisualeditor.actionsPanel', xmlActionsProvider, retain),
+    vscode.languages.registerHoverProvider(
+      xmlDocSelector,
+      new XmlHoverProvider(engineClient, schemaService),
+    ),
+    vscode.languages.registerLinkedEditingRangeProvider(
+      xmlDocSelector,
+      new XmlLinkedEditingProvider(),
+    ),
+    vscode.languages.registerDefinitionProvider(
+      xmlDocSelector,
+      new XmlDefinitionProvider(engineClient, schemaService),
+    ),
+    vscode.languages.registerDocumentSymbolProvider(
+      xmlDocSelector,
+      new XmlDocumentSymbolProvider(),
+    ),
+    vscode.languages.registerFoldingRangeProvider(
+      xmlDocSelector,
+      new XmlFoldingRangeProvider(),
+    ),
     vscode.window.registerWebviewViewProvider('xmlvisualeditor.elementsPanel', elementsPanelProvider, retain),
     vscode.window.registerWebviewViewProvider('xmlvisualeditor.attributesPanel', attributesPanelProvider, retain),
     vscode.window.registerWebviewViewProvider('xmlvisualeditor.infoPanel', infoPanelProvider, retain),
+    vscode.window.registerWebviewViewProvider(XPathPanelProvider.viewType, xpathPanelProvider, retain),
+    vscode.workspace.registerTextDocumentContentProvider(CANONICAL_DIFF_SCHEME, canonicalDiffProvider),
     vscode.languages.registerCompletionItemProvider(
       xmlDocSelector,
       new XmlCompletionProvider(engineClient, schemaService, (uri) => uri, () => state.insertRequiredMode),
@@ -153,7 +208,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     elementsPanelProvider,
     attributesPanelProvider,
     infoPanelProvider,
-    xmlActionsProvider,
+    statusBar,
     getLastCursorContext: () => state.lastCursorContext,
     getInsertRequiredMode: () => state.insertRequiredMode,
     onCursorContextUpdated: (ctx) => {
@@ -166,7 +221,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     .getConfiguration('xmlVisualEditor', null)
     .get<boolean>('autoCloseTag', true);
   void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.autoCloseActive', autoCloseDefault);
-  xmlActionsProvider.setAutoCloseActive(autoCloseDefault);
+  const xpathEnabledDefault = vscode.workspace
+    .getConfiguration('xmlVisualEditor', null)
+    .get<boolean>('xpath.enabled', true);
+  void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.xpathEnabled', xpathEnabledDefault);
   if (autoCloseDefault) {
     autoCloseService.enable();
   }
@@ -182,7 +240,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       state.insertRequiredMode,
     );
     elementsPanelProvider.setInsertMode(state.insertRequiredMode);
-    xmlActionsProvider.setInsertRequiredActive(state.insertRequiredMode);
     void vscode.commands.executeCommand('editor.action.triggerSuggest');
   };
 
@@ -190,7 +247,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     getEngine: () => state.engineClient,
     getValidation: () => state.validationService,
     getSchema: () => state.schemaService,
-    getXmlActions: () => state.xmlActionsProvider,
+    getStatusBar: () => state.statusBar,
+    getGutter: () => state.gutterService,
     getCursorTracking: () => state.cursorTrackingService,
     editorOps,
     getElementsPanel: () => state.elementsPanelProvider,
@@ -214,6 +272,58 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequired', toggleInsertRequired),
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequiredActive', toggleInsertRequired),
+    vscode.commands.registerCommand('xmlVisualEditor.validationStatusValid', () =>
+      vscode.commands.executeCommand('xmlVisualEditor.validateDocument'),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.validationStatusInvalid', async () => {
+      await vscode.commands.executeCommand('xmlVisualEditor.validateDocument');
+      const editor =
+        vscode.window.activeTextEditor?.document.languageId === 'xml'
+          ? vscode.window.activeTextEditor
+          : vscode.window.visibleTextEditors.find((e) => e.document.languageId === 'xml');
+      if (editor && vscode.languages.getDiagnostics(editor.document.uri).length > 0) {
+        await vscode.commands.executeCommand('workbench.actions.view.problems');
+      }
+    }),
+    vscode.commands.registerCommand('xmlVisualEditor.validationStatusUnknown', () =>
+      vscode.commands.executeCommand('xmlVisualEditor.validateDocument'),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.editorTitleSep', () => undefined),
+    vscode.commands.registerCommand('xmlVisualEditor.newXmlFromSchema', () =>
+      openNewXmlFromSchemaWizard(context, engineClient, schemaService),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.openXPathEvaluator', async () => {
+      const enabled = vscode.workspace
+        .getConfiguration('xmlVisualEditor', null)
+        .get<boolean>('xpath.enabled', true);
+      if (!enabled) {
+        void vscode.window.showInformationMessage(
+          'XPath Evaluator is disabled. Enable "xmlVisualEditor.xpath.enabled" in Settings.',
+        );
+        return;
+      }
+      await vscode.commands.executeCommand('xmlvisualeditor.xpathPanel.focus');
+      xpathPanelProvider.syncActiveDocument();
+    }),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.validateWorkspaceFolder',
+      (folderUri?: vscode.Uri) => runBatchXmlValidation(schemaService, validationService, folderUri),
+    ),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.semanticDiffWithGitHead',
+      (argUri?: vscode.Uri) => launchCompareWithGitHead(context, engineClient, argUri),
+    ),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.semanticDiffWithFile',
+      (argUri?: vscode.Uri, selectedUris?: vscode.Uri[]) =>
+        launchCompareWithFile(context, engineClient, argUri, selectedUris),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.openSplitView', (argUri?: vscode.Uri) =>
+      splitViewSync.openSplitView(argUri),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.exportXsdHtmlDocs', (argUri?: vscode.Uri) =>
+      exportXsdHtmlDocumentation(context.extensionUri, engineClient, schemaService, argUri),
+    ),
     vscode.commands.registerCommand('xmlVisualEditor.openSettings', () => {
       state.suppressAutoReveal = true;
       void vscode.commands.executeCommand(
@@ -227,17 +337,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     engineClient,
     validationService,
     schemaService,
-    statusBarItem,
+    statusBar,
     cursorTrackingService,
     elementsPanelProvider,
     gutterService,
     autoCloseService,
+    xpathHighlightService,
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('xmlVisualEditor.schemaViewer.diagramTheme')) {
+        schemaViewerProvider.syncDiagramTheme();
+      }
+    }),
+    vscode.window.onDidChangeActiveColorTheme(() => {
+      schemaViewerProvider.syncDiagramTheme();
+    }),
+    xpathPanelProvider,
+    canonicalDiffProvider,
+    splitViewSync,
   );
 
   void engineClient.start().catch((err: unknown) => {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`Failed to start engine: ${message}`);
-    updateStatusBar(statusBarItem, 'error');
+    statusBar.setEngineState('error');
     void vscode.window.showErrorMessage(`XML Visual Editor: Failed to start engine — ${message}`);
   });
 }

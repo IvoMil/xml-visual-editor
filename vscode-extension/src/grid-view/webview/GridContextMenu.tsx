@@ -10,6 +10,7 @@ export interface GridContextMenuState {
   inTableRow?: boolean;
   tableParentId?: string;
   columnId?: string;
+  rowTagName?: string;
 }
 
 interface GridContextMenuProps {
@@ -17,6 +18,7 @@ interface GridContextMenuProps {
   readOnly?: boolean;
   onCopyXml: () => void;
   onCopyValues: () => void;
+  onExportTableCsv?: () => void;
   onPaste: (position?: 'before' | 'after') => void;
   onEditCell: () => void;
   onInsertBefore?: () => void;
@@ -30,6 +32,9 @@ interface GridContextMenuProps {
   onMoveDown?: () => void;
   onMoveLeft?: () => void;
   onMoveRight?: () => void;
+  onSortColumn?: (direction: 'asc' | 'desc') => void;
+  onClearTableSort?: () => void;
+  hasActiveTableSort?: boolean;
   onDeleteSelection: () => void;
   onOpenSchemaViewer: (cell: GridFocusedCell) => void;
   onOpenXsdView?: (view: 'diagram' | 'list', cell: GridFocusedCell) => void;
@@ -43,6 +48,7 @@ export function GridContextMenu({
   readOnly = false,
   onCopyXml,
   onCopyValues,
+  onExportTableCsv,
   onPaste,
   onEditCell,
   onInsertBefore,
@@ -56,6 +62,9 @@ export function GridContextMenu({
   onMoveDown,
   onMoveLeft,
   onMoveRight,
+  onSortColumn,
+  onClearTableSort,
+  hasActiveTableSort = false,
   onDeleteSelection,
   onOpenSchemaViewer,
   onOpenXsdView,
@@ -116,6 +125,18 @@ export function GridContextMenu({
         <span>Copy Values (CSV)</span>
         <span class="g-context-shortcut">Ctrl+Shift+C</span>
       </button>
+      {menu.tableParentId && onExportTableCsv ? (
+        <button
+          type="button"
+          class="g-context-item"
+          role="menuitem"
+          data-action="export-table-csv"
+          onClick={() => { onExportTableCsv(); onClose(); }}
+        >
+          <span class="g-context-icon">{'\u2913'}</span>
+          <span>Export Table to CSV…</span>
+        </button>
+      ) : null}
       {!readOnly ? (
         <>
           <button
@@ -296,6 +317,43 @@ export function GridContextMenu({
                 <span>Move Right</span>
                 <span class="g-context-shortcut">Alt+Right</span>
               </button>
+            </>
+          ) : null}
+          {menu.tableParentId && menu.columnId && !menu.columnId.endsWith('/<!--') && onSortColumn ? (
+            <>
+              <div class="g-context-sep" />
+              <button
+                type="button"
+                class="g-context-item"
+                role="menuitem"
+                data-action="sort-asc"
+                onClick={() => { onSortColumn('asc'); onClose(); }}
+              >
+                <span class="g-context-icon">{'\u25b2'}</span>
+                <span>Sort Table Ascending</span>
+              </button>
+              <button
+                type="button"
+                class="g-context-item"
+                role="menuitem"
+                data-action="sort-desc"
+                onClick={() => { onSortColumn('desc'); onClose(); }}
+              >
+                <span class="g-context-icon">{'\u25bc'}</span>
+                <span>Sort Table Descending</span>
+              </button>
+              {hasActiveTableSort && onClearTableSort ? (
+                <button
+                  type="button"
+                  class="g-context-item"
+                  role="menuitem"
+                  data-action="sort-clear"
+                  onClick={() => { onClearTableSort(); onClose(); }}
+                >
+                  <span class="g-context-icon">{'\u2715'}</span>
+                  <span>Clear Table Sort</span>
+                </button>
+              ) : null}
             </>
           ) : null}
           <button

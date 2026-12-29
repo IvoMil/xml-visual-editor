@@ -28,7 +28,7 @@ jobs:
             preset: ci
           - os: ubuntu-latest
             preset: ci-linux
-          - os: macos-14
+          - os: macos-15
             preset: ci-macos
 
     steps:

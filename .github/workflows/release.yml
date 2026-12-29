@@ -40,7 +40,7 @@ jobs:
             preset: release-linux
             engine_src: build/release-linux/core/xve-engine
             engine_dest: xve-engine
-          - os: macos-14
+          - os: macos-15
             target: darwin-arm64
             preset: release-macos-arm64
             engine_src: build/release-macos-arm64/core/xve-engine

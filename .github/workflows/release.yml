@@ -212,24 +212,16 @@ jobs:
   publish-marketplace:
     name: Publish All 4 VSIXs to VS Code Marketplace
     needs: [package-vsix, attach-release-assets]
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      !contains(github.ref_name, '-') &&
+      github.repository == 'IvoMil/xml-visual-editor'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Check VSCE_PAT repository secret
-        id: check-secret
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "VSCE_PAT secret is not configured — skipping automatic Marketplace publish."
-            echo "Add an Azure DevOps PAT (Marketplace -> Manage) as secret VSCE_PAT to publish automatically on vX.Y.Z tags."
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Download all platform VSIX artifacts
-        if: steps.check-secret.outputs.enabled == 'true'
         uses: actions/download-artifact@v8
         with:
           pattern: vsix-*
@@ -237,14 +229,13 @@ jobs:
           path: dist-vsix
 
       - uses: actions/setup-node@v7
-        if: steps.check-secret.outputs.enabled == 'true'
         with:
           node-version: '22'
 
-      - name: Publish all 4 platform VSIXs to VS Code Marketplace
-        if: steps.check-secret.outputs.enabled == 'true'
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish all 4 platform VSIXs via Trusted Publishing (OIDC)
         run: |
           ls -lh dist-vsix/*.vsix
-          npx --yes @vscode/vsce publish --pat "$VSCE_PAT" --packagePath dist-vsix/*.vsix
+          for vsix in dist-vsix/*.vsix; do
+            echo "Publishing $vsix..."
+            npx --yes @vscode/vsce@latest publish --oidc --skip-duplicate --packagePath "$vsix"
+          done

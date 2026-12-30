@@ -7,8 +7,8 @@ eslint.config.mjs
 tsconfig.json
 **/*.ts
 **/*.tsx
-!out/**/*.js
-out/test/**
+out/**
+!dist/extension.js
 !dist/webviews/*.js
 !dist/webviews/*.css
 **/*.map

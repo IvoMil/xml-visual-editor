@@ -1,5 +1,7 @@
 # XML Visual Editor
 
+[![Documentation Status](https://readthedocs.org/projects/xml-visual-editor/badge/?version=latest)](https://xml-visual-editor.readthedocs.io/en/latest/?badge=latest)
+
 VS Code extension and C++23 toolkit for advanced XSD schema-aware XML editing, featuring an interactive XMLSpy-style **Grid Editor**, an **Interactive XSD Schema Viewer**, real-time XSD validation, schema-aware completions, and live helper panels.
 
 ## Overview
@@ -117,7 +119,7 @@ xml-visual-editor/
 
 ## Documentation
 
-- **[User Manual (Wiki)](docs/wiki/Home.md)** — Complete concise guide with Visual Studio Light & Delft-FEWS Classic screenshots
+- **[User Manual (Read the Docs)](https://xml-visual-editor.readthedocs.io/)** — Complete illustrated guide (source Markdown in [docs/wiki/Home.md](docs/wiki/Home.md))
 - [VS Code Marketplace README](vscode-extension/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Coding Standards](docs/CODING_STANDARDS.md)

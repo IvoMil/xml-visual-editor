@@ -6,7 +6,7 @@ Edit XML visually in an interactive **Grid Editor**, inspect schemas across **Di
 
 ![XML Visual Editor overview](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xve-overview.gif)
 
-> Full User Manual & Screenshots: **[XML Visual Editor Documentation](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/wiki/Home.md)**
+> Full User Manual & Screenshots: **[XML Visual Editor Documentation (Read the Docs)](https://xml-visual-editor.readthedocs.io/)**
 
 ## Highlights
 
@@ -101,7 +101,7 @@ XML Visual Editor brings the everyday visual XML, Grid, XSD inspection, XPath, a
 | **DTD / RelaxNG / XSD 1.1** | XSD 1.0 | ✓ | — | ✓ | ✓ |
 | **Visual XSD Editing & XSLT/XQuery Debugging** | — *(read-only XSD)* | — | XQuery *(basic)* | ✓ | ✓ |
 
-See **[Feature Comparison & Tool Selection Notes](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/wiki/Feature-Comparison.md)** for guidance on choosing the right tool for DTD/RelaxNG, visual XSD authoring, or XSLT debugging workflows.
+See **[Feature Comparison & Tool Selection Notes](https://xml-visual-editor.readthedocs.io/en/latest/Feature-Comparison/)** for guidance on choosing the right tool for DTD/RelaxNG, visual XSD authoring, or XSLT debugging workflows.
 
 ## Requirements
 
@@ -123,11 +123,11 @@ See **[Feature Comparison & Tool Selection Notes](https://github.com/IvoMil/xml-
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Live bidirectional Text ↔ Grid selection sync |
 | `xmlVisualEditor.compare.defaultView` / `showSettingsBeforeCompare` | `"grid"` / `true` | XML Compare default mode & launch settings dialog |
 
-See the full **[Settings, Commands & Shortcuts Reference](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/wiki/Settings-and-Shortcuts.md)** for every option and keybinding.
+See the full **[Settings, Commands & Shortcuts Reference](https://xml-visual-editor.readthedocs.io/en/latest/Settings-and-Shortcuts/)** for every option and keybinding.
 
 ## Documentation & License
 
-- **User Manual**: [XML Visual Editor Documentation](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/wiki/Home.md)
+- **User Manual (Read the Docs)**: [xml-visual-editor.readthedocs.io](https://xml-visual-editor.readthedocs.io/)
 - **Changelog**: [CHANGELOG.md](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/CHANGELOG.md)
 - **Issues & Feature Requests**: [GitHub Issues](https://github.com/IvoMil/xml-visual-editor/issues)
 - **License**: [MIT License](https://github.com/IvoMil/xml-visual-editor/blob/main/LICENSE) · [Third-Party Licenses](https://github.com/IvoMil/xml-visual-editor/blob/main/vscode-extension/THIRD_PARTY_LICENSES.md)

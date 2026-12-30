@@ -97,6 +97,28 @@ function copyCssFiles() {
 async function buildAll() {
   copyCssFiles();
 
+  /** @type {esbuild.BuildOptions} */
+  const hostOptions = {
+    entryPoints: ['src/extension.ts'],
+    outfile: 'dist/extension.js',
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: ['node20'],
+    external: ['vscode'],
+    sourcemap: true,
+    minify: !isWatch,
+    logLevel: 'info',
+  };
+
+  if (isWatch) {
+    const hostCtx = await esbuild.context(hostOptions);
+    await hostCtx.watch();
+    console.log('[esbuild] Watching src/extension.ts -> dist/extension.js');
+  } else {
+    await esbuild.build(hostOptions);
+  }
+
   for (const item of webviewEntries) {
     if (!fs.existsSync(item.entry)) {
       console.log(`[esbuild] Skipping ${item.name} (entry ${item.entry} not present yet)`);

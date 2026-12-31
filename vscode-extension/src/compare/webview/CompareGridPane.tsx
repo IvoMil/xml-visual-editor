@@ -8,6 +8,7 @@ import { createToggleState, type ToggleState } from '../../grid-view/model/toggl
 import { renderCommentRow, renderTreeNode } from '../../grid-view/webview/GridTreeView';
 import type { CompareDiffItem } from '../../shared-protocol/compare-protocol';
 import type { GridDiffBlock } from '../compare-blocks';
+import { computeInlineCharDiff } from '../compare-char-diff';
 
 interface CompareGridPaneProps {
   leftTree?: GridTreeNodeData;
@@ -101,6 +102,48 @@ function findMatchingElement(
   return null;
 }
 
+function clearInlineCharDiffs(container: HTMLElement): void {
+  const marked = container.querySelectorAll<HTMLElement>('[data-cmp-orig-text]');
+  for (const el of marked) {
+    el.textContent = el.dataset.cmpOrigText ?? '';
+    delete el.dataset.cmpOrigText;
+  }
+}
+
+function applyInlineCharDiffToElement(
+  el: HTMLElement,
+  side: 'left' | 'right',
+  leftValue: string,
+  rightValue: string,
+): void {
+  if (!leftValue || !rightValue || leftValue === rightValue) return;
+  const host = el.classList.contains('t-cell')
+    ? el
+    : el.querySelector<HTMLElement>(':scope > .c-value, :scope > .c-comment > .comment-text');
+  if (!host || host.querySelector('.expand-toggle')) return;
+  const currentText = host.textContent ?? '';
+  const targetText = side === 'left' ? leftValue : rightValue;
+  if (currentText !== targetText) return;
+
+  const { leftSegs, rightSegs } = computeInlineCharDiff(leftValue, rightValue);
+  const segs = side === 'left' ? leftSegs : rightSegs;
+  if (!segs.some((s) => s.changed)) return;
+
+  host.dataset.cmpOrigText = currentText;
+  host.textContent = '';
+  const markCls = side === 'left' ? 'cmp-char-del' : 'cmp-char-ins';
+  for (const seg of segs) {
+    if (seg.changed) {
+      const mk = document.createElement('mark');
+      mk.className = markCls;
+      mk.textContent = seg.text;
+      host.appendChild(mk);
+    } else {
+      host.appendChild(document.createTextNode(seg.text));
+    }
+  }
+}
+
 function applyPaneHighlights(
   container: HTMLElement | null,
   side: 'left' | 'right',
@@ -108,6 +151,7 @@ function applyPaneHighlights(
   activeDiffSet: ReadonlySet<number>,
 ): HTMLElement | null {
   if (!container) return null;
+  clearInlineCharDiffs(container);
   const prev = container.querySelectorAll<HTMLElement>(
     '.cmp-g-modified, .cmp-g-added, .cmp-g-removed, .cmp-g-active',
   );
@@ -125,6 +169,9 @@ function applyPaneHighlights(
     if (!el) continue;
     el.classList.add(`cmp-g-${d.kind}`);
     el.dataset.cmpDiffIndex = String(d.diffIndex);
+    if (d.kind === 'modified') {
+      applyInlineCharDiffToElement(el, side, d.leftValue, d.rightValue);
+    }
     if (activeDiffSet.has(d.diffIndex)) {
       el.classList.add('cmp-g-active');
       if (!firstActiveEl) firstActiveEl = el;

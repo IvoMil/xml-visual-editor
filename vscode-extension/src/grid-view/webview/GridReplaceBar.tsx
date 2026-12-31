@@ -1,21 +1,32 @@
 import { JSX, RefObject } from 'preact';
+import { LookupTableIcon } from '../../shared-ui/action-icons';
+import { validateRegexSyntax } from '../model/grid-cell-parsers';
 
-export type GridReplaceScope = 'all' | 'column' | 'visible';
+export { validateRegexSyntax };
+
+export type GridReplaceScope = 'all' | 'column' | 'visible' | 'tagAttr';
 
 export interface GridReplaceBarProps {
   findText: string;
   replaceText: string;
   caseSensitive: boolean;
   wholeCell: boolean;
+  useRegex: boolean;
   scope: GridReplaceScope;
+  tagAttrTarget: string;
+  availableTags: string[];
+  availableAttrs: string[];
   hasSelectedColumn: boolean;
   replaceInputRef: RefObject<HTMLInputElement | null>;
   onReplaceTextChange: (val: string) => void;
   onToggleCaseSensitive: () => void;
   onToggleWholeCell: () => void;
+  onToggleRegex: () => void;
   onScopeChange: (scope: GridReplaceScope) => void;
+  onTagAttrTargetChange: (val: string) => void;
   onReplaceOne: () => void;
   onReplaceAll: () => void;
+  onOpenLookupModal: () => void;
   onClose: () => void;
 }
 
@@ -25,19 +36,27 @@ export function GridReplaceBar(props: GridReplaceBarProps): JSX.Element {
     replaceText,
     caseSensitive,
     wholeCell,
+    useRegex,
     scope,
+    tagAttrTarget,
+    availableTags,
+    availableAttrs,
     hasSelectedColumn,
     replaceInputRef,
     onReplaceTextChange,
     onToggleCaseSensitive,
     onToggleWholeCell,
+    onToggleRegex,
     onScopeChange,
+    onTagAttrTargetChange,
     onReplaceOne,
     onReplaceAll,
+    onOpenLookupModal,
     onClose,
   } = props;
 
-  const disabled = !findText;
+  const regexErr = useRegex ? validateRegexSyntax(findText) : null;
+  const disabled = !findText || Boolean(regexErr);
 
   return (
     <div
@@ -51,7 +70,7 @@ export function GridReplaceBar(props: GridReplaceBarProps): JSX.Element {
         ref={replaceInputRef}
         type="text"
         class="g-rp-input"
-        placeholder="Replace with..."
+        placeholder={useRegex ? 'Replace ($1, $2...)' : 'Replace with...'}
         aria-label="Replace with"
         value={replaceText}
         onInput={(ev): void => onReplaceTextChange(ev.currentTarget.value)}
@@ -67,6 +86,16 @@ export function GridReplaceBar(props: GridReplaceBarProps): JSX.Element {
           }
         }}
       />
+      <button
+        type="button"
+        class={`g-tb-btn${useRegex ? ' g-tb-active' : ''}`}
+        data-rp-action="use-regex"
+        aria-pressed={useRegex ? 'true' : 'false'}
+        title="Use Regular Expression (ECMAScript; supports $1, $2 capture groups)"
+        onClick={onToggleRegex}
+      >
+        .*
+      </button>
       <button
         type="button"
         class={`g-tb-btn${caseSensitive ? ' g-tb-active' : ''}`}
@@ -98,7 +127,38 @@ export function GridReplaceBar(props: GridReplaceBarProps): JSX.Element {
         <option value="column" disabled={!hasSelectedColumn}>
           Selected Column
         </option>
+        <option value="tagAttr">Specific Tag / @Attr…</option>
       </select>
+      {scope === 'tagAttr' ? (
+        <select
+          class="g-rp-scope"
+          data-testid="rp-tag-attr-select"
+          aria-label="Target element or attribute"
+          value={tagAttrTarget}
+          onChange={(ev): void => onTagAttrTargetChange(ev.currentTarget.value)}
+        >
+          <option value="">(Any tag/attr)</option>
+          {availableAttrs.map((a) => (
+            <option key={`a-${a}`} value={`attr:${a}`}>
+              @{a}
+            </option>
+          ))}
+          {availableTags.map((t) => (
+            <option key={`t-${t}`} value={`tag:${t}`}>
+              &lt;{t}&gt;
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {regexErr ? (
+        <span
+          data-testid="rp-regex-error"
+          style={{ color: 'var(--vscode-errorForeground, #f44747)', fontSize: '11px' }}
+          title={regexErr}
+        >
+          Invalid regex
+        </span>
+      ) : null}
       <button
         type="button"
         class="g-tb-btn"
@@ -118,6 +178,15 @@ export function GridReplaceBar(props: GridReplaceBarProps): JSX.Element {
         onClick={onReplaceAll}
       >
         Replace All
+      </button>
+      <button
+        type="button"
+        class="g-tb-btn"
+        data-rp-action="open-lookup"
+        title="Paste 2-column Lookup Table (Excel TSV/CSV) for single-pass replacement"
+        onClick={onOpenLookupModal}
+      >
+        <LookupTableIcon size={14} /> Lookup Table…
       </button>
       <button type="button" class="g-tb-clear" title="Close Replace (Esc)" onClick={onClose}>
         {'\u00d7'}

@@ -1,5 +1,6 @@
 import { GridWebviewStore } from '../model/grid-store';
 import { readCellValue } from '../model/grid-clipboard';
+import { extrapolateSeries } from '../model/grid-series-autofill';
 import { collectOrderedColumnIds, collectTableMatrix } from './grid-keyboard';
 
 /** Begin dragging a table column border to adjust its pixel width. */
@@ -34,6 +35,182 @@ export interface CellDragCoord {
   startY: number;
 }
 
+function selectCellBlockRange(
+  store: GridWebviewStore,
+  matrix: { tableParentId: string; rowNodeIds: string[]; columnIds: string[] },
+  startRowId: string,
+  startColId: string,
+  endRowId: string,
+  endColId: string,
+): void {
+  store.onTableCellClick({ tableParentId: matrix.tableParentId, rowNodeId: startRowId, columnId: startColId }, matrix);
+  store.onTableCellClick(
+    { tableParentId: matrix.tableParentId, rowNodeId: endRowId, columnId: endColId },
+    matrix,
+    { shift: true },
+  );
+}
+
+function getSeriesSeedsForSelection(
+  store: GridWebviewStore,
+  matrix: { tableParentId: string; rowNodeIds: string[]; columnIds: string[] },
+  fallbackRowId: string,
+  fallbackColId: string,
+): { seedRowIds: string[]; colIds: string[]; lastSeedIdx: number } | null {
+  const range = store.cellSelection.range;
+  const seedRowIds = range && range.rowNodeIds.length > 0 ? range.rowNodeIds : [fallbackRowId];
+  const colIds = range && range.columnIds.length > 0 ? range.columnIds : [fallbackColId];
+  const lastSeedIdx = matrix.rowNodeIds.indexOf(seedRowIds[seedRowIds.length - 1]);
+  if (lastSeedIdx < 0) return null;
+  return { seedRowIds, colIds, lastSeedIdx };
+}
+
+/** Auto-fills selected seed cell(s) down to `targetRowIdx` and selects the entire affected range. */
+export function applySeriesAutoFillToIndex(
+  store: GridWebviewStore,
+  tableBox: HTMLElement,
+  fallbackRowId: string,
+  fallbackColId: string,
+  targetRowIdx: number,
+  incrementSingle: boolean,
+): boolean {
+  const matrix = collectTableMatrix(tableBox);
+  if (!matrix) return false;
+  const ctx = getSeriesSeedsForSelection(store, matrix, fallbackRowId, fallbackColId);
+  if (!ctx || targetRowIdx <= ctx.lastSeedIdx) return false;
+
+  const fillCount = targetRowIdx - ctx.lastSeedIdx;
+  for (const colId of ctx.colIds) {
+    const seeds = ctx.seedRowIds.map((rid) => {
+      const n = store.model.findNode(rid.replace(/#group$/, ''));
+      return n ? readCellValue(n, colId) : '';
+    });
+    const generated = extrapolateSeries(seeds, fillCount, incrementSingle);
+    for (let k = 0; k < generated.length; k++) {
+      const destRow = matrix.rowNodeIds[ctx.lastSeedIdx + 1 + k];
+      if (destRow) store.commitCellEdit(destRow, colId, generated[k]);
+    }
+  }
+  const endRowId = matrix.rowNodeIds[targetRowIdx];
+  if (endRowId) {
+    selectCellBlockRange(
+      store,
+      matrix,
+      ctx.seedRowIds[0],
+      ctx.colIds[0],
+      endRowId,
+      ctx.colIds[ctx.colIds.length - 1],
+    );
+  }
+  return true;
+}
+
+/** Double-click on the '+' fill handle: auto-fill down to the last visible row of the table. */
+export function applyFillHandleToBottom(store: GridWebviewStore, handleEl: HTMLElement): boolean {
+  const cellEl = handleEl.closest<HTMLElement>('.t-cell[data-cell-column-id]');
+  const rowEl = cellEl?.closest<HTMLElement>('.g-row.r-trow[data-node-id]');
+  const tableBox = rowEl?.closest<HTMLElement>('.g-table-box');
+  const rowId = rowEl?.getAttribute('data-node-id');
+  const colId = cellEl?.getAttribute('data-cell-column-id');
+  if (!tableBox || !rowId || !colId) return false;
+  const matrix = collectTableMatrix(tableBox);
+  if (!matrix || matrix.rowNodeIds.length === 0) return false;
+  return applySeriesAutoFillToIndex(store, tableBox, rowId, colId, matrix.rowNodeIds.length - 1, true);
+}
+
+/** Drag the '+' fill handle downward with live floating series preview badge. */
+export function beginFillHandleDrag(
+  e: MouseEvent,
+  handleEl: HTMLElement,
+  store: GridWebviewStore,
+  onApplied: () => void,
+): void {
+  const cellEl = handleEl.closest<HTMLElement>('.t-cell[data-cell-column-id]');
+  const rowEl = cellEl?.closest<HTMLElement>('.g-row.r-trow[data-node-id]');
+  const tableBox = rowEl?.closest<HTMLElement>('.g-table-box');
+  const rowId = rowEl?.getAttribute('data-node-id');
+  const colId = cellEl?.getAttribute('data-cell-column-id');
+  if (!tableBox || !rowId || !colId) return;
+  const matrix = collectTableMatrix(tableBox);
+  if (!matrix) return;
+  const ctx = getSeriesSeedsForSelection(store, matrix, rowId, colId);
+  if (!ctx) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  const startY = e.clientY;
+  let movedEnough = false;
+  let targetRowIdx = ctx.lastSeedIdx;
+  const badge = document.createElement('div');
+  badge.className = 'g-series-badge';
+  let badgeMounted = false;
+  const previewHighlights: HTMLElement[] = [];
+
+  const clearPreview = (): void => {
+    for (const el of previewHighlights) el.classList.remove('g-drag-target');
+    previewHighlights.length = 0;
+  };
+
+  const onMove = (mv: MouseEvent): void => {
+    if (!movedEnough) {
+      if (Math.abs(mv.clientY - startY) < 6) return;
+      movedEnough = true;
+    }
+    const under = document.elementFromPoint(mv.clientX, mv.clientY) as HTMLElement | null;
+    const hoverRow = under?.closest<HTMLElement>('.g-row.r-trow[data-node-id]');
+    if (!hoverRow || hoverRow.closest('.g-table-box') !== tableBox) return;
+    const hoverRowId = hoverRow.getAttribute('data-node-id');
+    const idx = hoverRowId ? matrix.rowNodeIds.indexOf(hoverRowId) : -1;
+    if (idx <= ctx.lastSeedIdx) return;
+
+    targetRowIdx = idx;
+    clearPreview();
+    for (let r = ctx.lastSeedIdx + 1; r <= targetRowIdx; r++) {
+      const escR = matrix.rowNodeIds[r].replace(/"/g, '\\"');
+      for (const c of ctx.colIds) {
+        const escC = c.replace(/"/g, '\\"');
+        const cEl = tableBox.querySelector<HTMLElement>(
+          `.g-row[data-node-id="${escR}"] [data-cell-column-id="${escC}"]`,
+        );
+        if (cEl) {
+          cEl.classList.add('g-drag-target');
+          previewHighlights.push(cEl);
+        }
+      }
+    }
+
+    const firstCol = ctx.colIds[0];
+    const seeds = ctx.seedRowIds.map((rid) => {
+      const n = store.model.findNode(rid.replace(/#group$/, ''));
+      return n ? readCellValue(n, firstCol) : '';
+    });
+    const gen = extrapolateSeries(seeds, targetRowIdx - ctx.lastSeedIdx, true);
+    badge.textContent =
+      gen.length === 1 ? `Fill: ${gen[0]}` : `Fill (${gen.length}): ${gen[0]} \u2192 ${gen[gen.length - 1]}`;
+    badge.style.left = `${Math.min(mv.clientX + 14, window.innerWidth - 220)}px`;
+    badge.style.top = `${Math.min(mv.clientY + 14, window.innerHeight - 36)}px`;
+    if (!badgeMounted) {
+      document.body.appendChild(badge);
+      badgeMounted = true;
+    }
+  };
+
+  const onUp = (): void => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    clearPreview();
+    if (badgeMounted) badge.remove();
+    if (!movedEnough || targetRowIdx <= ctx.lastSeedIdx) return;
+    if (applySeriesAutoFillToIndex(store, tableBox, rowId, colId, targetRowIdx, true)) {
+      onApplied();
+    }
+  };
+
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
 /**
  * Apply pointer drag-and-drop move or Ctrl+Drag copy-fill for a single cell
  * OR an entire selected 2D cell block inside a table.
@@ -56,6 +233,13 @@ export function applyCellDragTransfer(
     (range.rowNodeIds.length > 1 || range.columnIds.length > 1);
 
   if (draggingSelectedBlock && range && matrix) {
+    // Excel-style series auto-fill when Ctrl+Dragging a 2+ row single-column selection vertically
+    if (copyMode && range.columnIds.length === 1 && range.rowNodeIds.length >= 2 && targetColumnId === range.columnIds[0]) {
+      const targetIdx = matrix.rowNodeIds.indexOf(targetRowNodeId);
+      if (applySeriesAutoFillToIndex(store, source.tableBox, source.rowNodeId, source.columnId, targetIdx, false)) {
+        return true;
+      }
+    }
     // Emit single atomic moveCellBlock RPC for multi-cell drag
     store.moveCellBlock(
       matrix.tableParentId,
@@ -92,6 +276,14 @@ export function applyCellDragTransfer(
             store.commitCellEdit(rid, cid, srcVal);
           }
         }
+        selectCellBlockRange(
+          store,
+          matrix,
+          matrix.rowNodeIds[minR],
+          matrix.columnIds[minC],
+          matrix.rowNodeIds[maxR],
+          matrix.columnIds[maxC],
+        );
         return true;
       }
     }
@@ -252,21 +444,34 @@ export function applySearchHighlights(
   container: HTMLElement,
   query: string,
   activeIdx: number,
+  useRegex = false,
+  caseSensitive = false,
 ): HTMLElement[] {
   container
     .querySelectorAll('.g-search-match, .g-search-active')
     .forEach((el) => el.classList.remove('g-search-match', 'g-search-active'));
 
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
+  const raw = query.trim();
+  if (!raw) return [];
+
+  let re: RegExp | null = null;
+  if (useRegex) {
+    try {
+      re = new RegExp(raw, caseSensitive ? '' : 'i');
+    } catch {
+      return [];
+    }
+  }
+  const needle = caseSensitive ? raw : raw.toLowerCase();
 
   const candidates = container.querySelectorAll<HTMLElement>(
     '.t-cell.g-editable, .c-value.g-editable, .c-name .node-name',
   );
   const matches: HTMLElement[] = [];
   for (const el of Array.from(candidates)) {
-    const txt = (el.textContent ?? '').toLowerCase();
-    if (txt.includes(q)) {
+    const txt = el.textContent ?? '';
+    const hit = re ? re.test(txt) : (caseSensitive ? txt : txt.toLowerCase()).includes(needle);
+    if (hit) {
       el.classList.add('g-search-match');
       matches.push(el);
     }

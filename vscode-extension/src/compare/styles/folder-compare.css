@@ -1,0 +1,362 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vscode-editor-background, #1e1e1e);
+  color: var(--vscode-editor-foreground, #d4d4d4);
+  font-family: var(--vscode-font-family, 'Segoe UI', sans-serif);
+  font-size: 12px;
+}
+
+.fc-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.fc-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: var(--vscode-editorWidget-background, #252526);
+  border-bottom: 1px solid var(--vscode-panel-border, #3c3c3c);
+}
+
+.fc-path-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.fc-dir-input {
+  flex: 1;
+  min-width: 120px;
+  height: 23px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-family: var(--vscode-editor-font-family, Consolas, monospace);
+  background: var(--vscode-input-background, #3c3c3c);
+  color: var(--vscode-input-foreground, #cccccc);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, #555));
+  border-radius: 3px;
+}
+
+.fc-filter-input {
+  width: 82px;
+  height: 23px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-family: var(--vscode-editor-font-family, Consolas, monospace);
+  background: var(--vscode-input-background, #3c3c3c);
+  color: var(--vscode-input-foreground, #cccccc);
+  border: 1px solid var(--vscode-input-border, #555);
+  border-radius: 3px;
+}
+
+.fc-opts-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.fc-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  border-radius: 3px;
+  background: var(--vscode-editor-background, rgba(0, 0, 0, 0.08));
+}
+
+.fc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.fc-select {
+  height: 21px;
+  font-size: 11.5px;
+  padding: 0 4px;
+  background: var(--vscode-dropdown-background, #3c3c3c);
+  color: var(--vscode-dropdown-foreground, #cccccc);
+  border: 1px solid var(--vscode-dropdown-border, #555);
+  border-radius: 3px;
+}
+
+.fc-btn {
+  height: 23px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  border-radius: 3px;
+  border: 1px solid var(--vscode-button-border, var(--vscode-panel-border, #555));
+  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  color: var(--vscode-button-secondaryForeground, #ffffff);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.fc-btn:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground, #45494e);
+}
+
+.fc-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fc-btn-primary {
+  background: var(--vscode-button-background, #0e639c);
+  color: var(--vscode-button-foreground, #ffffff);
+  border-color: transparent;
+}
+
+.fc-btn-primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground, #1177bb);
+}
+
+.fc-btn-danger {
+  background: var(--vscode-inputValidation-errorBorder, #be1100);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.fc-btn-danger:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.fc-show-pill {
+  height: 20px;
+  min-width: 26px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid var(--vscode-panel-border, #555);
+  background: transparent;
+  opacity: 0.4;
+  cursor: pointer;
+}
+
+.fc-show-pill.is-on {
+  opacity: 1;
+  background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 22%, transparent);
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+/* Compact Total Commander-style dense table */
+.fc-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.fc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 12px;
+}
+
+.fc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 3px 6px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 11.5px;
+  background: var(--vscode-editorWidget-background, #252526);
+  border-bottom: 1px solid var(--vscode-panel-border, #3c3c3c);
+  white-space: nowrap;
+}
+
+.fc-dir-row td {
+  padding: 2px 6px;
+  font-weight: 600;
+  font-size: 11.5px;
+  line-height: 1.25;
+  background: var(--vscode-sideBarSectionHeader-background, rgba(128, 128, 128, 0.14));
+  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
+}
+
+.fc-row {
+  cursor: default;
+  user-select: none;
+}
+
+.fc-row td {
+  padding: 1px 6px;
+  line-height: 1.25;
+  height: 20px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.12));
+}
+
+.fc-row:hover {
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+}
+
+.fc-row.is-selected {
+  background: var(--vscode-list-activeSelectionBackground, #094771);
+  color: var(--vscode-list-activeSelectionForeground, #ffffff);
+}
+
+.fc-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+.fc-date {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  font-size: 11px;
+}
+
+.fc-dir-col {
+  text-align: center;
+  width: 34px;
+}
+
+.fc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.fc-st-different { color: var(--vscode-charts-red, #d73a49); }
+.fc-st-unique-left { color: var(--vscode-charts-green, #22863a); }
+.fc-st-unique-right { color: var(--vscode-charts-blue, #0366d6); }
+.fc-st-format-only { color: var(--vscode-descriptionForeground, #8a8a8a); font-style: italic; }
+.fc-st-identical { color: var(--vscode-descriptionForeground, #888888); }
+
+.fc-row.is-selected .fc-st-different,
+.fc-row.is-selected .fc-st-unique-left,
+.fc-row.is-selected .fc-st-unique-right,
+.fc-row.is-selected .fc-st-format-only,
+.fc-row.is-selected .fc-st-identical {
+  color: inherit;
+}
+
+.fc-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  background: var(--vscode-editorWidget-background, #252526);
+  border-top: 1px solid var(--vscode-panel-border, #3c3c3c);
+}
+
+/* Right-click row context menu */
+.fc-ctx-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 195px;
+  padding: 4px 0;
+  background: var(--vscode-menu-background, #252526);
+  color: var(--vscode-menu-foreground, #cccccc);
+  border: 1px solid var(--vscode-menu-border, #454545);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.fc-ctx-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 4px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fc-ctx-item:hover:not(:disabled) {
+  background: var(--vscode-menu-selectionBackground, #094771);
+  color: var(--vscode-menu-selectionForeground, #ffffff);
+}
+
+.fc-ctx-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fc-ctx-sep {
+  height: 1px;
+  margin: 3px 0;
+  background: var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.3));
+}
+
+/* Synchronize confirmation modal */
+.fc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-modal {
+  width: 440px;
+  max-width: 92vw;
+  background: var(--vscode-editorWidget-background, #252526);
+  border: 1px solid var(--vscode-panel-border, #454545);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.fc-modal-hdr {
+  padding: 10px 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--vscode-panel-border, #3c3c3c);
+}
+
+.fc-modal-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-modal-ftr {
+  padding: 8px 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--vscode-panel-border, #3c3c3c);
+}

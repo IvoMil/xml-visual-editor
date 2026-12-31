@@ -55,7 +55,7 @@ The generated single-file `.html` works 100% offline with zero external dependen
 
 ### Batch Export XSD HTML Documentation & Portal `index.html`
 
-Right-click a folder or multi-selected `.xsd` / `.xml` files in Explorer → **XVE: Batch Export XSD Documentation (HTML)…** to export complete documentation for every unique schema resolved from your selection into a chosen target directory, optionally generating a themed, searchable offline `index.html` portal linking all exported schemas.
+Need to export documentation for multiple `.xsd` or `.xml` files at once with a searchable `index.html` portal? See **[Batch & Workspace Operations → Batch Export XSD HTML Documentation](Batch-Operations.md#batch-export-xsd-html-documentation--portal-indexhtml)**.
 
 Press `?` (or click `?` in the toolbar) at any time in the Schema Viewer to open the Keyboard Shortcuts overlay.
 

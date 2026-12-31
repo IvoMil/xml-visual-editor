@@ -7,6 +7,7 @@ declare global {
       loadTree(tree: unknown, uri?: string): void;
       clearTree(): void;
       selectNode(nodeId: string): void;
+      deliverMessage?(msg: unknown): void;
       setTheme(theme: 'dark' | 'light'): void;
       getMessages(): Array<{ type: string; [key: string]: unknown }>;
       clearMessages(): void;

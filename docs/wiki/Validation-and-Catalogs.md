@@ -20,16 +20,15 @@ When `xmlVisualEditor.validation.showFixSuggestions` is enabled (default `true`)
 - Add missing required attributes, rename misspelled elements/attributes using schema `Allowed` lists, replace invalid enum values, or remove unknown/extra nodes
 - **Fix All Safe Issues**: Run **`XVE: Fix All Safe XML Issues`** (Command Palette, Tools menu, editor context menu, Grid Smart Fix menu, or `source.fixAll.xmlVisualEditor`) to apply all deterministic, non-destructive fixes in one sweep
 
+![Text View well-formedness error and lightbulb Quick Fix removing a duplicate attribute](../../vscode-extension/resources/screenshots/validation-wellformed-quickfix-light.png)
+
 ![Grid Editor validation banner and inline error badge](../../vscode-extension/resources/screenshots/grid-validation-banner-light.png)
 
 ![Grid Editor Smart Fix popover](../../vscode-extension/resources/screenshots/grid-smart-fix-popover-light.png)
 
-## Batch Validation & Batch Formatting
+## Batch Validation & Formatting
 
-Process an entire folder, workspace, or multi-selected files at once:
-
-- **Batch Validation**: Right-click any folder in Explorer → **XVE: Validate All XML Files in Folder / Workspace** (or run from Command Palette / **XML Visual Editor Tools**). Reuses cached XSD schemas across files, skips empty XML files cleanly, populates VS Code's **Problems** panel for every file, and offers one-click **CSV summary report** export.
-- **Batch Format XML**: Right-click any folder or multi-selected `.xml` files in Explorer → **XVE: Batch Format XML Files...** and pick **Pretty-Print**, **Linearize (Single Line)**, or **Strip Whitespace**. Malformed XML files are safely skipped and reported in the `XVE Batch Format` output channel.
+To validate or format an entire folder, workspace, or multi-selected `.xml` files at once (with cached XSD reuse, malformed-XML skip protection, and CSV summary reports), see **[Batch & Workspace Operations](Batch-Operations.md)**.
 
 ## OASIS XML Catalogs & Offline Schema Mappings
 

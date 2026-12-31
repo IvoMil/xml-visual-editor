@@ -100,6 +100,9 @@
         setXPathHighlights(nodeIds) {
           deliver({ type: 'xpathHighlights', nodeIds });
         },
+        deliverMessage(msg) {
+          deliver(msg);
+        },
         setTheme(theme) {
           document.documentElement.setAttribute('data-theme', theme);
         },

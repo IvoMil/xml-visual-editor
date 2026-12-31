@@ -1,8 +1,8 @@
 {
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
-  "description": "XMLSpy-style XML & XSD toolkit: interactive Grid Editor, Split View, XSD Diagram/List/Grid Viewer, offline HTML docs, XPath 1.0, XML Compare & Merge, Smart Fix, and OASIS Catalogs",
-  "version": "2.1.0",
+  "description": "XMLSpy-style XML & XSD toolkit: Grid Editor Pro (auto-fill, XPath cols, regex/lookup replace), Split View, XSD Viewer & HTML Docs, XPath 1.0, XML & Folder Semantic Compare, Smart Fix, and OASIS Catalogs",
+  "version": "2.2.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",
@@ -36,6 +36,9 @@
     "xpath",
     "xml-diff",
     "xml-compare",
+    "folder-compare",
+    "regex",
+    "markdown",
     "oasis-catalog",
     "sample-xml",
     "html-docs",
@@ -569,6 +572,14 @@
         }
       },
       {
+        "command": "xmlVisualEditor.compareFolders",
+        "title": "XVE: Compare Folders Semantically...",
+        "icon": {
+          "light": "resources/icons/compare-folders-light.svg",
+          "dark": "resources/icons/compare-folders-dark.svg"
+        }
+      },
+      {
         "command": "xmlVisualEditor.openSplitView",
         "title": "XVE: Open Synchronized Split View (Text + Grid)",
         "icon": {
@@ -590,6 +601,14 @@
         "icon": {
           "light": "resources/icons/batch-run-light.svg",
           "dark": "resources/icons/batch-run-dark.svg"
+        }
+      },
+      {
+        "command": "xmlVisualEditor.batchLookupReplace",
+        "title": "XVE: Batch Lookup-Table Replace in Folder...",
+        "icon": {
+          "light": "resources/icons/lookup-replace-light.svg",
+          "dark": "resources/icons/lookup-replace-dark.svg"
         }
       },
       {
@@ -884,6 +903,11 @@
           "group": "0_xve_4_xpath@5"
         },
         {
+          "command": "xmlVisualEditor.compareFolders",
+          "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
+          "group": "0_xve_4_xpath@5b"
+        },
+        {
           "command": "xmlVisualEditor.openSplitView",
           "when": "editorLangId == xml && resourceExtname != .xsd && !activeCustomEditorId",
           "group": "0_xve_4_xpath@6"
@@ -954,6 +978,16 @@
           "command": "xmlVisualEditor.batchFormatXml",
           "when": "explorerResourceIsFolder || resourceExtname == .xml",
           "group": "navigation@7"
+        },
+        {
+          "command": "xmlVisualEditor.compareFolders",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@6"
+        },
+        {
+          "command": "xmlVisualEditor.batchLookupReplace",
+          "when": "explorerResourceIsFolder || resourceExtname == .xml",
+          "group": "navigation@7b"
         },
         {
           "command": "xmlVisualEditor.batchExportXsdHtmlDocs",
@@ -1072,6 +1106,10 @@
         {
           "command": "xmlVisualEditor.semanticDiffWithFile",
           "group": "4_xpath@5"
+        },
+        {
+          "command": "xmlVisualEditor.compareFolders",
+          "group": "4_xpath@5b"
         },
         {
           "command": "xmlVisualEditor.openSplitView",
@@ -1447,6 +1485,56 @@
             "order": 8,
             "scope": "window",
             "description": "Font family for the completion dropdown. Empty = inherit from editor."
+          },
+          "xmlVisualEditor.grid.stickyHeaders": {
+            "type": "boolean",
+            "default": true,
+            "order": 8.5,
+            "scope": "window",
+            "description": "Pin Grid Editor table column headers to the top of the viewport while scrolling vertically."
+          },
+          "xmlVisualEditor.grid.freezeFirstColumn": {
+            "type": "boolean",
+            "default": true,
+            "order": 9,
+            "scope": "window",
+            "description": "Freeze the row-index (#) and first ID column horizontally when scrolling wide Grid Editor tables."
+          },
+          "xmlVisualEditor.grid.rowDensity": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "comfortable"
+            ],
+            "enumDescriptions": [
+              "Compact high-density Grid Editor rows",
+              "Comfortable relaxed padding and vertical rhythm"
+            ],
+            "default": "compact",
+            "order": 10,
+            "scope": "window",
+            "description": "Vertical row density in the XML Grid Editor."
+          },
+          "xmlVisualEditor.grid.showDirtyMarkers": {
+            "type": "boolean",
+            "default": true,
+            "order": 11,
+            "scope": "window",
+            "description": "Highlight Grid Editor cells modified since the last save."
+          },
+          "xmlVisualEditor.grid.showColorSwatches": {
+            "type": "boolean",
+            "default": true,
+            "order": 12,
+            "scope": "window",
+            "description": "Render clickable inline color swatches for hex/RGB color values in Grid Editor cells."
+          },
+          "xmlVisualEditor.grid.showBase64Previews": {
+            "type": "boolean",
+            "default": true,
+            "order": 13,
+            "scope": "window",
+            "description": "Render an IMG badge with hover thumbnail preview for base64-encoded PNG/JPEG/GIF/WebP values in Grid Editor cells."
           }
         }
       },

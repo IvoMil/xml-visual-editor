@@ -32,6 +32,8 @@ target_sources(xve-core
         src/services/grid_edit_paste.cpp
         src/services/grid_edit_move.cpp
         src/services/grid_edit_replace.cpp
+        src/services/grid_edit_lookup_replace.cpp
+        src/services/grid_edit_xpath_populate.cpp
         src/services/helper_data_service.cpp
         src/services/helper_data_service_insert.cpp
         src/services/helper_data_service_insert_element.cpp
@@ -110,6 +112,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_grid_view_perf.cpp
         tests/unit/test_grid_edit_service.cpp
         tests/unit/test_xpath_and_replace.cpp
+        tests/unit/test_grid_pro_v220.cpp
         tests/unit/test_canonicalizer.cpp
         tests/unit/test_xml_compare.cpp
         tests/unit/test_well_formedness.cpp

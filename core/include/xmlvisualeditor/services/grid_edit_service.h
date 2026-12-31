@@ -48,6 +48,30 @@ struct GridReplaceResult {
     std::string error;
 };
 
+struct GridLookupMapping {
+    std::string key;
+    std::string value;
+};
+
+struct GridXPathPreviewRow {
+    std::string row_node_id;
+    std::string current_value;
+    std::string next_value;
+};
+
+struct GridXPathPopulateResult {
+    bool success = false;
+    int affected_count = 0;
+    std::vector<GridXPathPreviewRow> rows;
+    int numeric_count = 0;
+    double sum = 0.0;
+    double avg = 0.0;
+    double min_val = 0.0;
+    double max_val = 0.0;
+    std::string content;
+    std::string error;
+};
+
 class IGridEditService {
 public:
     virtual ~IGridEditService() = default;
@@ -153,7 +177,27 @@ public:
                                const std::string& find_text,
                                const std::string& replace_text,
                                bool case_sensitive,
-                               bool whole_cell) -> GridReplaceResult = 0;
+                               bool whole_cell,
+                               bool use_regex = false,
+                               const std::string& scope_tag = "",
+                               const std::string& scope_attr = "") -> GridReplaceResult = 0;
+
+    virtual auto LookupReplace(const std::string& doc_id,
+                               const std::vector<GridReplaceTarget>& targets,
+                               const std::vector<GridLookupMapping>& mappings,
+                               bool case_sensitive,
+                               bool whole_cell,
+                               const std::string& scope_tag = "",
+                               const std::string& scope_attr = "",
+                               bool dry_run = false) -> GridReplaceResult = 0;
+
+    virtual auto PopulateByXPath(const std::string& doc_id,
+                                 const std::string& table_parent_id,
+                                 const std::string& row_tag_name,
+                                 const std::string& target_column_suffix,
+                                 const std::string& xpath_expr,
+                                 bool dry_run = true,
+                                 const std::string& insert_after_col = "") -> GridXPathPopulateResult = 0;
 };
 
 }  // namespace xve

@@ -112,7 +112,27 @@ public:
                        const std::string& find_text,
                        const std::string& replace_text,
                        bool case_sensitive,
-                       bool whole_cell) -> GridReplaceResult override;
+                       bool whole_cell,
+                       bool use_regex = false,
+                       const std::string& scope_tag = "",
+                       const std::string& scope_attr = "") -> GridReplaceResult override;
+
+    auto LookupReplace(const std::string& doc_id,
+                       const std::vector<GridReplaceTarget>& targets,
+                       const std::vector<GridLookupMapping>& mappings,
+                       bool case_sensitive,
+                       bool whole_cell,
+                       const std::string& scope_tag = "",
+                       const std::string& scope_attr = "",
+                       bool dry_run = false) -> GridReplaceResult override;
+
+    auto PopulateByXPath(const std::string& doc_id,
+                         const std::string& table_parent_id,
+                         const std::string& row_tag_name,
+                         const std::string& target_column_suffix,
+                         const std::string& xpath_expr,
+                         bool dry_run = true,
+                         const std::string& insert_after_col = "") -> GridXPathPopulateResult override;
 
 private:
     auto SerializeAndSync(const std::string& doc_id) -> GridEditResult;

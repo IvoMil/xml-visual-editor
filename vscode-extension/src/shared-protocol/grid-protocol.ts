@@ -45,6 +45,39 @@ export interface GridQuickFixItem {
   kind: 'quickfix' | 'fixAll';
 }
 
+/** User-toggleable Grid Editor ergonomics & visual preferences. */
+export interface GridPreferencesState {
+  stickyHeaders: boolean;
+  freezeFirstColumn: boolean;
+  rowDensity: 'compact' | 'comfortable';
+  showDirtyMarkers: boolean;
+  showColorSwatches: boolean;
+  showBase64Previews: boolean;
+}
+
+export interface GridLookupMappingItem {
+  key: string;
+  value: string;
+}
+
+export interface GridXPathPopulateRow {
+  rowNodeId: string;
+  currentValue: string;
+  nextValue: string;
+}
+
+export interface GridXPathPopulateResponse {
+  success: boolean;
+  affectedCount: number;
+  rows: GridXPathPopulateRow[];
+  numericCount: number;
+  sum: number;
+  avg: number;
+  min: number;
+  max: number;
+  error?: string;
+}
+
 /** Inline validation diagnostic mapped to Grid View rows/cells. */
 export interface GridValidationDiagnostic {
   line: number;
@@ -115,6 +148,22 @@ export type HostToGridMessage =
       line: number;
       nodeId: string;
       fixes: GridQuickFixItem[];
+    }
+  | {
+      type: 'gridPreferences';
+      prefs: GridPreferencesState;
+      columnWidths?: Record<string, number>;
+      dirtyKeys?: string[];
+    }
+  | {
+      type: 'xpathPopulateResult';
+      result: GridXPathPopulateResponse;
+    }
+  | {
+      type: 'lookupReplaceResult';
+      dryRun: boolean;
+      replacedCount: number;
+      error?: string;
     };
 
 /** Messages sent from the Grid View Webview to the VS Code Extension Host. */
@@ -248,6 +297,28 @@ export type GridToHostMessage =
       replaceText: string;
       caseSensitive: boolean;
       wholeCell: boolean;
+      useRegex?: boolean;
+      scopeTag?: string;
+      scopeAttr?: string;
+    }
+  | {
+      type: 'lookupReplace';
+      targets: Array<{ rowNodeId: string; columnId: string }>;
+      mappings: GridLookupMappingItem[];
+      caseSensitive: boolean;
+      wholeCell: boolean;
+      scopeTag?: string;
+      scopeAttr?: string;
+      dryRun: boolean;
+    }
+  | {
+      type: 'populateByXPath';
+      tableParentId: string;
+      rowTagName: string;
+      targetColumnSuffix: string;
+      xpathExpr: string;
+      dryRun: boolean;
+      insertAfterCol?: string;
     }
   | {
       type: 'validateDocument';
@@ -293,6 +364,15 @@ export type GridToHostMessage =
   | {
       type: 'log';
       message: string;
+    }
+  | {
+      type: 'updateGridPreference';
+      key: keyof GridPreferencesState;
+      value: boolean | string;
+    }
+  | {
+      type: 'saveColumnWidths';
+      widths: Record<string, number>;
     };
 
 export function createEmptySelectionSnapshot(): GridSelectionSnapshot {

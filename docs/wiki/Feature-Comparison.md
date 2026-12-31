@@ -11,7 +11,7 @@ The table below compares XML Visual Editor against the most widely used VS Code 
 | Capability | XML Visual Editor | Red Hat XML *(VS Code)* | XML Tools *(VS Code)* | Altova XMLSpy *(Desktop)* | Oxygen XML *(Desktop)* |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Environment & License** | VS Code · Free (MIT) | VS Code · Free (EPL) | VS Code · Free (MIT) | Windows · Commercial | Desktop · Commercial |
-| **Interactive Grid Editor** *(tables, sort, filter, Excel paste)* | ✓ | — | — | ✓ | ✓ |
+| **Interactive Grid Editor** *(tables, pin/freeze, auto-fill, XPath cols, regex/lookup replace, swatches)* | ✓ | — | — | ✓ | ✓ |
 | **Synchronized Split View** *(Text + Grid)* | ✓ | — | — | ✓ | ✓ |
 | **Schema-Aware Text View** *(completions, hover, F12, outline)* | ✓ | ✓ | Partial | ✓ | ✓ |
 | **Live Entry Helper Panels** *(Elements, Attributes, Info)* | ✓ | — | Read-only tree | ✓ | ✓ |
@@ -20,7 +20,7 @@ The table below compares XML Visual Editor against the most widely used VS Code 
 | **Real-Time Validation, Smart Fix & Batch Validate** | ✓ | Text + single-file | Syntax only | ✓ | ✓ |
 | **OASIS XML Catalogs & Offline Mappings** | ✓ | ✓ | — | ✓ | ✓ |
 | **Interactive XPath Evaluator** | XPath 1.0 | — | XPath 1.0 | XPath 1–3.1 | XPath 1–3.1 |
-| **XML-Aware Compare & Merge** *(Grid & Text)* | ✓ | — | — | ✓ | ✓ |
+| **XML-Aware Compare & Merge** *(Grid, Text, char diffs, HTML/CSV reports & Folder Semantic Sync)* | ✓ | — | — | ✓ *(DiffDog)* | ✓ |
 | **DTD / RelaxNG / XSD 1.1** | XSD 1.0 | ✓ | — | ✓ | ✓ |
 | **Visual XSD Editing & XSLT/XQuery Debugging** | — *(read-only XSD)* | — | XQuery *(basic)* | ✓ | ✓ |
 

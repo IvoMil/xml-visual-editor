@@ -534,3 +534,18 @@ body,
   display: flex;
   gap: 8px;
 }
+
+/* Inline character-level diff highlights inside modified Grid Compare cells */
+.cmp-grid-pane mark.cmp-char-del {
+  background: rgba(248, 81, 73, 0.36);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.cmp-grid-pane mark.cmp-char-ins {
+  background: rgba(46, 160, 67, 0.36);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}

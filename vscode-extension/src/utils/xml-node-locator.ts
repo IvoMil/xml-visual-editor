@@ -345,3 +345,77 @@ export function findXmlNodeIdAtOffset(xmlText: string, rawOffset: number): strin
 
   return stack.length > 0 ? buildIndexedPath(stack) : null;
 }
+
+/** Combine a Grid table row `nodeId` + `#col/...` `columnId` into an exact target node ID. */
+export function resolveGridCellTargetNodeId(nodeId: string, columnId?: string): string {
+  const cleanRow = (nodeId || '').replace(/#group$/, '');
+  if (!cleanRow || !columnId || !columnId.includes('#col/')) return cleanRow;
+  const suf = columnId.slice(columnId.indexOf('#col/') + 5);
+  if (suf === '#comment' || suf.startsWith('#comment@')) return `${cleanRow}/#comment[1]`;
+  if (suf.startsWith('@')) return `${cleanRow}/${suf}`;
+  if (suf && suf !== 'Abc' && suf !== '(value)') return `${cleanRow}/${suf}`;
+  return cleanRow;
+}
+
+function findFullAttrValueSpan(
+  xml: string,
+  tagStart: number,
+  tagEnd: number,
+  attrName: string,
+): XmlNodeSpan | null {
+  const header = xml.slice(tagStart, tagEnd + 1);
+  const escaped = attrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?:\\s)(${escaped}\\s*=\\s*(?:"[^"]*"|'[^']*'))`);
+  const m = re.exec(header);
+  if (!m) return null;
+  const start = tagStart + m.index + m[0].indexOf(m[1]);
+  return { startOffset: start, endOffset: start + m[1].length };
+}
+
+/**
+ * Exact token span for Split View Grid -> Text highlighting:
+ * - Attribute: full `name="value"` span
+ * - Leaf element: full `<tag>value</tag>` (or `<tag/>`) span when compact (<= 240 chars)
+ * - Container element: opening `<tag ...>` span
+ * - Comment: full `<!-- ... -->` span
+ */
+export function findXmlExactTokenSpan(
+  xmlText: string,
+  nodeId?: string,
+  fallbackPath?: readonly string[],
+): XmlNodeSpan | null {
+  const base = findXmlNodeOffset(xmlText, nodeId, fallbackPath);
+  if (!base) return null;
+  const cleanId = (nodeId ?? '').trim();
+  const isComment = cleanId.includes('/#comment');
+  if (isComment) return base;
+
+  const attrPos = cleanId.lastIndexOf('/@');
+  if (attrPos > 0) {
+    const attrName = cleanId.slice(attrPos + 2);
+    const lt = xmlText.lastIndexOf('<', base.startOffset);
+    if (lt >= 0) {
+      const gt = scanTagEnd(xmlText, lt + 1);
+      const fullAttr = findFullAttrValueSpan(xmlText, lt, gt, attrName);
+      if (fullAttr) return fullAttr;
+    }
+    return base;
+  }
+
+  const lt = xmlText.lastIndexOf('<', base.startOffset);
+  if (lt < 0) return base;
+  const tagEnd = scanTagEnd(xmlText, lt + 1);
+  const tagName = xmlText.slice(base.startOffset, base.endOffset);
+  const selfClosing = tagEnd > lt && xmlText[tagEnd - 1] === '/';
+  if (selfClosing) return { startOffset: lt, endOffset: tagEnd + 1 };
+
+  const closeToken = `</${tagName}>`;
+  const closeIdx = xmlText.indexOf(closeToken, tagEnd + 1);
+  if (closeIdx > tagEnd && closeIdx - lt <= 240) {
+    const inner = xmlText.slice(tagEnd + 1, closeIdx);
+    if (!inner.includes('<')) {
+      return { startOffset: lt, endOffset: closeIdx + closeToken.length };
+    }
+  }
+  return { startOffset: lt, endOffset: tagEnd + 1 };
+}

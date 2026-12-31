@@ -145,7 +145,7 @@ describe('QoL Polish (Schema Quick-Menu, Diagnostics Report) & Colorful SVG Icon
       (sum, g) => sum + Object.keys(g.properties).length,
       0,
     );
-    assert.strictEqual(totalProps, 32);
+    assert.strictEqual(totalProps, 38);
     const fmtGroup = pkg.contributes.configuration.find((g) => g.title === 'Formatting & Editing');
     assert.ok(fmtGroup && 'xmlVisualEditor.indentation' in fmtGroup.properties);
   });

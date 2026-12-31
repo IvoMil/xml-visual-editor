@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XVE Folder Semantic Compare Test Harness</title>
+  <link rel="stylesheet" href="../dist/webviews/folder-compare.css" />
+  <style>
+    :root[data-theme="dark"] {
+      --vscode-editor-background: #1e1e1e;
+      --vscode-editor-foreground: #d4d4d4;
+      --vscode-editorWidget-background: #252526;
+      --vscode-panel-border: #3c3c3c;
+      --vscode-input-background: #3c3c3c;
+      --vscode-input-foreground: #cccccc;
+      --vscode-button-background: #0e639c;
+      --vscode-button-foreground: #ffffff;
+      --vscode-button-secondaryBackground: #3a3d41;
+      --vscode-button-secondaryForeground: #ffffff;
+      --vscode-list-hoverBackground: #2a2d2e;
+      --vscode-list-activeSelectionBackground: #094771;
+      --vscode-list-activeSelectionForeground: #ffffff;
+      --vscode-focusBorder: #007fd4;
+    }
+    :root[data-theme="light"] {
+      --vscode-editor-background: #ffffff;
+      --vscode-editor-foreground: #24292f;
+      --vscode-editorWidget-background: #f3f3f3;
+      --vscode-panel-border: #d0d7de;
+      --vscode-input-background: #ffffff;
+      --vscode-input-foreground: #24292f;
+      --vscode-button-background: #0066b8;
+      --vscode-button-foreground: #ffffff;
+      --vscode-button-secondaryBackground: #e8e8e8;
+      --vscode-button-secondaryForeground: #24292f;
+      --vscode-list-hoverBackground: #eaeef2;
+      --vscode-list-activeSelectionBackground: #0060c0;
+      --vscode-list-activeSelectionForeground: #ffffff;
+      --vscode-focusBorder: #0066b8;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="../dist/webviews/folder-compare.js"></script>
+  <script>
+    (function () {
+      const sent = [];
+      const listeners = new Set();
+      const transport = {
+        postMessage(msg) { sent.push(msg); },
+        onMessage(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+      };
+      window.__xveMountFolderCompare(document.getElementById('root'), transport);
+      window.__fcHarness = {
+        setState(state) { for (const fn of listeners) fn({ type: 'setState', state }); },
+        setTheme(t) { document.documentElement.setAttribute('data-theme', t); },
+        getMessages() { return sent.slice(); },
+        clearMessages() { sent.length = 0; },
+      };
+    })();
+  </script>
+</body>
+</html>

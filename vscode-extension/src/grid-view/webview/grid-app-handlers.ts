@@ -10,6 +10,7 @@ import {
   CellDragCoord,
   applyCellDragTransfer,
   beginColumnPointerDrag,
+  beginFillHandleDrag,
   beginRowPointerDrag,
 } from './grid-drag-fill';
 import { GridContextMenuState } from './GridContextMenu';
@@ -260,6 +261,13 @@ export function beginCellPointerDrag(
   const target = e.target as HTMLElement | null;
   if (!target || target.closest('.g-col-resizer, .expand-toggle, .toggle-icon, .g-toolbar')) return;
 
+  // 0. Excel-style '+' series auto-fill handle drag
+  const fillHandle = target.closest<HTMLElement>('.g-fill-handle');
+  if (fillHandle) {
+    beginFillHandleDrag(e, fillHandle, store, onApplied);
+    return;
+  }
+
   // 1. Column header drag -> reorder/copy column(s)
   const colHeader = target.closest<HTMLElement>('.g-col-header[data-column-id]');
   if (
@@ -280,14 +288,7 @@ export function beginCellPointerDrag(
     const columnId = cellEl.getAttribute('data-cell-column-id');
     if (!rowNodeId || !columnId) return;
 
-    const drag: CellDragCoord = {
-      rowNodeId,
-      columnId,
-      tableBox,
-      sourceEl: cellEl,
-      startX: e.clientX,
-      startY: e.clientY,
-    };
+      const drag: CellDragCoord = { rowNodeId, columnId, tableBox, sourceEl: cellEl, startX: e.clientX, startY: e.clientY };
     let activeHover: HTMLElement | null = null;
     let movedEnough = false;
 
@@ -345,7 +346,7 @@ export function handleGridClickEvent(
   store: GridWebviewStore,
 ): void {
   const target = e.target as HTMLElement | null;
-  if (!target) return;
+  if (!target || target.closest('.g-fill-handle')) return;
 
   const toggleIcon = target.closest<HTMLElement>('.toggle-icon');
   if (toggleIcon) {
@@ -437,7 +438,8 @@ export function buildContextMenuState(
         colIdForMenu = cellColumnId;
       }
       const alreadyInRange = cellColumnId !== null && store.cellSelection.hasCell(nodeId, cellColumnId);
-      if (!alreadyInRange) {
+      const alreadySelectedRow = !cellColumnId && store.selection.hasRow(nodeId);
+      if (!alreadyInRange && !alreadySelectedRow) {
         if (cellColumnId && inTableRow) {
           const tb = rowEl.closest<HTMLElement>('.g-table-box');
           const matrix = tb ? collectTableMatrix(tb) : null;
@@ -447,12 +449,7 @@ export function buildContextMenuState(
         }
       }
       cell = isComment
-        ? {
-            rowNodeId: nodeId,
-            targetNodeId: nodeId,
-            elementPath: resolveGridElementPath(nodeId.replace(/\/#comment\[\d+\]$/, '')).elementPath,
-            label: '<!--',
-          }
+        ? { rowNodeId: nodeId, targetNodeId: nodeId, elementPath: resolveGridElementPath(nodeId.replace(/\/#comment\[\d+\]$/, '')).elementPath, label: '<!--' }
         : resolveGridElementPath(nodeId, cellColumnId);
     }
   } else if (colHeaderEl) {
@@ -471,15 +468,18 @@ export function buildContextMenuState(
   }
 
   if (!cell) return null;
-  const tableBox = target.closest<HTMLElement>('.g-table-box');
+  let tableBox = target.closest<HTMLElement>('.g-table-box');
+  if (!tableBox && rowEl?.classList.contains('r-tregion-label')) {
+    tableBox = (rowEl.nextElementSibling as HTMLElement | null)?.querySelector<HTMLElement>('.g-table-box') ?? null;
+  }
+  if (!tableParentId && tableBox) {
+    const firstColId = tableBox
+      .querySelector<HTMLElement>(':scope > .g-row.t-header > [data-column-id]')
+      ?.getAttribute('data-column-id');
+    if (firstColId && firstColId.includes('#col/')) {
+      tableParentId = firstColId.split('#col/')[0];
+    }
+  }
   const rowTagName = tableBox?.getAttribute('data-row-tag') ?? undefined;
-  return {
-    x: e.clientX,
-    y: e.clientY,
-    cell,
-    inTableRow,
-    tableParentId,
-    columnId: colIdForMenu,
-    rowTagName,
-  };
+  return { x: e.clientX, y: e.clientY, cell, inTableRow, tableParentId, columnId: colIdForMenu, rowTagName };
 }

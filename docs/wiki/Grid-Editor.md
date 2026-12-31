@@ -17,7 +17,9 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 
 ![Flip Axes normal versus transposed table with nested drill-down](../../vscode-extension/resources/screenshots/grid-flip-axes-light.png)
 
-- **Expand / Collapse & Column Widths**: Use `+` / `-`, chevron clicks, toolbar **Expand Fully** / **Collapse Unselected**, draggable column borders, double-click border auto-fit, or **Optimal Widths**.
+- **Expand / Collapse & Column Widths**: Use `+` / `-`, chevron clicks, toolbar **Expand Fully** / **Collapse Unselected**, draggable column borders, double-click border auto-fit, or **Optimal Widths** (custom widths are persisted per file).
+
+> Looking for **Pin Headers**, **Freeze ID**, **Compact / Comfortable density**, **Dirty markers**, **Series Auto-Fill**, **Color Swatches & Base64 Previews**, **XPath Calculated Columns**, **Copy as Markdown Table**, or **Regex & Lookup-Table Replace**? See **[Grid Pro: Auto-Fill, XPath Columns & Replace](Grid-Pro-Editing.md)**.
 
 ## Inline Editing, Enum Pickers & Header Rename
 
@@ -44,7 +46,7 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 - **Copy Values as CSV (`Ctrl+Shift+C`)**: Copies plain values for Excel/spreadsheets (single-column copies omit delimiters).
 - **Paste from Excel (`Ctrl+V`)**: Select the top-left destination cell and paste tabular data; existing cells are overwritten and extra rows/columns are created automatically.
 - **Drag-and-Drop**: Drag rows, columns, or multi-cell selections to move; hold `Ctrl` while dragging to copy.
-- **Right-Click Context Menu**: Access clipboard actions, structural inserts, **Expand Fully / Collapse Unselected**, row/column moves, **Export Table to CSV…**, **Open in XSD Diagram View**, and **Switch to Text View**:
+- **Right-Click Context Menu**: Access clipboard actions, structural inserts, **Expand Fully / Collapse Unselected**, row/column moves, **Export Table to CSV…**, **Copy as Markdown Table** (works on selected cell ranges, rows, columns, or the full table with right-aligned numeric columns), **XPath Calculated / Populate Column…**, **Open in XSD Diagram View**, and **Switch to Text View**:
 
 ![Grid Editor right-click context menu](../../vscode-extension/resources/screenshots/grid-context-menu-light.png)
 
@@ -55,9 +57,7 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 
 ![Per-column filter popover on xCellSize](../../vscode-extension/resources/screenshots/grid-column-filter-light.png)
 
-- **Find (`Ctrl+F`), Replace (`Ctrl+H`) & CSV Export**: Search across the grid or open the inline Replace bar with case-sensitive (`Aa`), whole-cell (`=`), and scope (`All Cells` / `Visible Filtered Rows` / `Selected Column`) options. Right-click any table cell → **Export Table to CSV…** to save visible rows as UTF-8 BOM RFC 4180 CSV for Excel:
-
-![Grid Editor Find and Replace bar with active filter popover](../../vscode-extension/resources/screenshots/grid-editor-filter-replace-light.png)
+- **Find (`Ctrl+F`), Replace (`Ctrl+H`) & CSV Export**: Search across the grid or press `Ctrl+H` inside Grid Editor for atomic Find & Replace (`Aa` case sensitivity, `=` whole-cell, `.*` Regex, Tag/`@Attr` scope, and Single-Pass Lookup-Table Replace — see **[Grid Pro](Grid-Pro-Editing.md#regex-tag-scoped--lookup-table-replace-ctrlh)**). Right-click any table → **Export Table to CSV…** (UTF-8 BOM RFC 4180) or **Copy as Markdown Table**.
 
 ## Inline Validation Banner & Smart Fix (`Ctrl+.`)
 
@@ -81,10 +81,11 @@ When a document has well-formedness or XSD validation errors (such as out-of-seq
 | `Ctrl+Alt+A` / `Ctrl+Alt+Enter` | Append sibling / Add child |
 | `Alt+Up` / `Alt+Down` / `Alt+Left` / `Alt+Right` | Move selected row(s) or column(s) |
 | `Ctrl+K` / `Delete` | Insert comment / Delete selection |
-| `Ctrl+F` / `Ctrl+H` | Find / Find & Replace |
+| `Ctrl` + Drag `+` / Double-Click `+` | Series auto-fill down (or fill remaining rows) keeping all affected cells selected |
+| `Ctrl+F` / `Ctrl+H` | Find / Find & Replace (Regex `.*`, Tag/`@Attr` Scope, Lookup Table) |
 | `Ctrl+.` | Open Smart Fix menu for validation issues (inline `!` badge + lightbulb) |
 | `?` | Toggle in-app Keyboard Shortcuts reference overlay |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 
 ---
-Previous: **[← Text View](Text-View.md)** · Next: **[Synchronized Split View →](Split-View.md)**
+Previous: **[← Text View](Text-View.md)** · Next: **[Grid Pro: Auto-Fill, XPath Columns & Replace →](Grid-Pro-Editing.md)**

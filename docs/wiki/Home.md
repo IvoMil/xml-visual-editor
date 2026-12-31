@@ -10,14 +10,17 @@
 |---|---|
 | **[Getting Started](Getting-Started.md)** | Requirements, opening XML/XSD files, switching views, and Status Bar indicators |
 | **[Text View](Text-View.md)** | Tab toolbar, schema completions, Insert Required, hover docs, linked tag rename, `F12` Go to Definition, Outline/Breadcrumbs, and formatting |
-| **[Grid Editor](Grid-Editor.md)** | Visual tree/table editing (`F12`), enum pickers, Excel/CSV/XML clipboard, drag-and-drop, multi-column sorting, per-column filters, `Ctrl+H` replace, and CSV export |
-| **[Synchronized Split View](Split-View.md)** | Side-by-side Text View + Grid Editor with live bidirectional focus synchronization |
+| **[Grid Editor](Grid-Editor.md)** | Visual tree/table editing (`F12`), Flip Axes (`⇆`), inline editing & enum pickers, Excel clipboard, multi-column sort, per-column filters, and inline Smart Fix |
+| **[Grid Pro: Auto-Fill, XPath & Replace](Grid-Pro-Editing.md)** | Pin Headers & Freeze ID, Compact/Comfortable density, Dirty markers, `Ctrl` + `+` Series Auto-Fill, color swatches & base64 previews, XPath calculated columns, Markdown export, and Regex/Lookup-Table Replace |
+| **[Synchronized Split View](Split-View.md)** | Side-by-side Text View + Grid Editor with exact `attr="value"` / `<tag>value</tag>` token highlighting and flicker-free live sync |
 | **[Helper Panels](Helper-Panels.md)** | Live **Elements**, **Attributes**, and **Info** sidebar panels with double-click insert and hover tooltips |
 | **[XSD Schema Viewer](XSD-Schema-Viewer.md)** | 4-way XSD inspection (`Text`, `Diagram`, `List`, `Grid`), color themes, multi-file includes, SVG export, and standalone offline HTML docs |
 | **[Sample XML Generator](Sample-XML-Generator.md)** | Generate schema-valid `Untitled-*.xml` files from any `.xsd` via options dialog or New XML Wizard |
-| **[Validation & OASIS Catalogs](Validation-and-Catalogs.md)** | Real-time validation, Smart Quick Fixes, folder/workspace batch validation, OASIS `catalog.xml`, and offline schema mappings |
+| **[Validation & OASIS Catalogs](Validation-and-Catalogs.md)** | Real-time validation, strict XML 1.0 audit, Smart Fix & Fix All Safe Issues, OASIS `catalog.xml`, and offline schema mappings |
 | **[XPath Evaluator](XPath-Evaluator.md)** | Interactive **XVE XPath** bottom panel with history dropdown, live Text/Grid highlights, jump-to-match, and XML/CSV export |
-| **[XML Compare & Merge](XML-Compare-and-Merge.md)** | Side-by-side Grid and Text XML comparison against Git HEAD or files, Compare Settings, Edit mode, and block/multi-selection merge |
+| **[XML Compare & Merge](XML-Compare-and-Merge.md)** | Side-by-side Grid and Text file comparison with inline character diffs, offline HTML/CSV diff reports, and Edit mode merging |
+| **[Folder Semantic Compare](Folder-Semantic-Compare.md)** | Total Commander-style directory comparison with bold sync arrows, Compare mode selector, XML semantic toggles, Synchronize modal, and HTML/CSV reports |
+| **[Batch & Workspace Operations](Batch-Operations.md)** | Folder and multi-file Batch Validation, Batch Format XML, Batch XSD HTML Docs Portal (`index.html`), and Batch Lookup-Table Replace |
 | **[Settings, Commands & Shortcuts](Settings-and-Shortcuts.md)** | Complete reference of all `xmlVisualEditor.*` settings, `XVE:` commands, and keyboard shortcuts |
 | **[CLI Validator (`xve-validate`)](CLI-Validator.md)** | Standalone command-line XML/XSD validator for scripts and CI pipelines |
 | **[Feature Comparison](Feature-Comparison.md)** | Objective capability matrix comparing XVE with Red Hat XML, XML Tools, Altova XMLSpy, and Oxygen XML |

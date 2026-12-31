@@ -14,6 +14,7 @@ const webviewEntries = [
       'src/grid-view/styles/grid-layout.css',
       'src/grid-view/styles/grid-table.css',
       'src/grid-view/styles/grid-controls.css',
+      'src/grid-view/styles/grid-ergonomics.css',
       'src/shared-ui/shortcuts-overlay.css',
     ],
     outCss: 'dist/webviews/grid-view.css',
@@ -84,6 +85,13 @@ const webviewEntries = [
       'src/compare/styles/compare-view.css',
     ],
     outCss: 'dist/webviews/compare-view.css',
+  },
+  {
+    name: 'folder-compare',
+    entry: 'src/compare/webview/folder-main.tsx',
+    outJs: 'dist/webviews/folder-compare.js',
+    cssSources: ['src/compare/styles/folder-compare.css'],
+    outCss: 'dist/webviews/folder-compare.css',
   },
 ];
 

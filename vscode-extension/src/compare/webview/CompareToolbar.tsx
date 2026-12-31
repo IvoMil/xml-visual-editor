@@ -7,6 +7,7 @@ import {
   CopyDirectionIcon,
   DoneCheckIcon,
   EditCellIcon,
+  ExportCsvIcon,
   FilePickIcon,
   NavStepIcon,
   RefreshCompareIcon,
@@ -40,6 +41,7 @@ interface CompareToolbarProps {
   onNext: () => void;
   onLast: () => void;
   onQuickSettingChange: (patch: Partial<XmlCompareSettings>) => void;
+  onExportReport?: (format: 'html' | 'csv') => void;
   onOpenSettingsModal: () => void;
   onDone: () => void;
 }
@@ -70,6 +72,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
     onNext,
     onLast,
     onQuickSettingChange,
+    onExportReport,
     onOpenSettingsModal,
     onDone,
   } = props;
@@ -265,6 +268,32 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
           >
             {settings.viewMode === 'grid' ? 'Grid View' : 'Text View'}
           </span>
+          {onExportReport ? (
+            <>
+              <button
+                type="button"
+                class="cmp-btn"
+                data-testid="btn-export-html"
+                title="Export standalone offline HTML semantic diff report"
+                onClick={() => onExportReport('html')}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 1.5H10L12.5 4V14.5H3.5V1.5Z" fill="var(--xve-icon-accent-fill, rgba(0,102,184,0.14))" stroke="var(--xve-icon-accent, #0066b8)" stroke-width="1" shape-rendering="crispEdges" />
+                  <path d="M6.5 7.5L5 9L6.5 10.5M9.5 7.5L11 9L9.5 10.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="square" />
+                </svg>
+                HTML
+              </button>
+              <button
+                type="button"
+                class="cmp-btn"
+                data-testid="btn-export-csv"
+                title="Export semantic diff summary to CSV"
+                onClick={() => onExportReport('csv')}
+              >
+                <ExportCsvIcon size={14} /> CSV
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             class="cmp-btn"

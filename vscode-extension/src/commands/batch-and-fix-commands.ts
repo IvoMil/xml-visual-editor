@@ -3,6 +3,7 @@ import { EngineClient } from '../engine/engine-client';
 import { SchemaService } from '../services/schema-service';
 import { ValidationService } from '../services/validation-service';
 import { runBatchXmlFormat } from '../services/batch-format-service';
+import { runBatchLookupReplaceCommand } from '../services/batch-lookup-replace-service';
 import { exportBatchXsdHtmlDocumentation } from '../schema-viewer/batch-html-docs-command';
 import {
   reorderSequenceChildrenCommand,
@@ -28,6 +29,11 @@ export function registerBatchAndFixCommands(deps: BatchAndFixCommandDeps): void 
       'xmlVisualEditor.batchFormatXml',
       (primaryUri?: vscode.Uri, selectedUris?: vscode.Uri[]) =>
         runBatchXmlFormat(engineClient, primaryUri, selectedUris),
+    ),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.batchLookupReplace',
+      (primaryUri?: vscode.Uri, selectedUris?: vscode.Uri[]) =>
+        runBatchLookupReplaceCommand(engineClient, primaryUri, selectedUris),
     ),
     vscode.commands.registerCommand(
       'xmlVisualEditor.batchExportXsdHtmlDocs',

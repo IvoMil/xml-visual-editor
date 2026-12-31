@@ -25,6 +25,11 @@
 | `xmlVisualEditor.editor.enableGoToDefinition` | `true` | `F12` / `Ctrl+Click` Go to XSD Schema Definition. |
 | `xmlVisualEditor.editor.enableOutlineAndBreadcrumbs` | `true` | Outline symbols, top Breadcrumbs, `Ctrl+Shift+O`, and folding. |
 | `xmlVisualEditor.completion.fontSize` / `fontFamily` | `0` / `""` | Completion dropdown font size (`0` = inherit) and family. |
+| `xmlVisualEditor.grid.stickyHeaders` | `true` | Pin Grid Editor table headers vertically while scrolling. |
+| `xmlVisualEditor.grid.freezeFirstColumn` | `true` | Freeze row-index (`#`) and first ID column horizontally when scrolling wide tables. |
+| `xmlVisualEditor.grid.rowDensity` | `"compact"` | Grid Editor vertical row density: `compact` or `comfortable`. |
+| `xmlVisualEditor.grid.showDirtyMarkers` | `true` | Show left accent markers on cells modified since the last save. |
+| `xmlVisualEditor.grid.showColorSwatches` / `showBase64Previews` | `true` / `true` | Show inline color pickers for `#HEX`/`rgb()` values and 250 ms hover previews for base64 images. |
 
 ### Validation
 
@@ -78,6 +83,9 @@
 | `Ctrl+F` / `Ctrl+H` | Grid Editor | Find / Find & Replace |
 | `Ctrl+.` | Text View & Grid Editor | Open Smart Fix / Quick Fix menu |
 | `?` | Grid Editor & XSD Schema Viewer | Toggle in-app Keyboard Shortcuts reference overlay |
+| `Ctrl` + Drag `+` / Double-Click `+` | Grid Editor | Series auto-fill down (or fill remaining rows) |
+| `Ctrl+D` / `Ctrl+M` / `Alt+Right` / `Alt+Left` / `Ctrl+W` | Folder Compare | Mark default / Unmark / Mark → / Mark ← / Reverse sync direction |
+| `Ctrl+F3` / `F3` / `F4` / `F6` | Folder Compare | Compare / View (`Shift`=Right) / Edit in Grid (`Shift`=Right) / Rename (`Shift`=Right) |
 | `+` / `-` | Grid Editor & XSD Diagram | Expand / collapse focused node |
 
 ## Command Palette (`XVE: ...`)
@@ -87,8 +95,8 @@
 | **Views & Status Bar** | `XVE: Toggle Grid Editor` · `XVE: Open Synchronized Split View (Text + Grid)` · `XVE: Text View` · `XVE: XSD Diagram View (new tab)` · `XVE: XSD Diagram View` · `XVE: XSD List View` · `XVE: XSD Grid View` · `XVE: Schema Quick Actions...` |
 | **Validation, Smart Fix & Schemas** | `XVE: Validate Document` · `XVE: Check Well-Formedness` · `XVE: Validate Against Schema` · `XVE: Validate All XML Files in Folder / Workspace` · `XVE: Fix All Safe XML Issues` · `XVE: Reorder Children to Match XSD Sequence` · `XVE: Load XSD Schema` |
 | **Generation & Docs** | `XVE: Generate Sample XML File...` · `XVE: New XML File from XSD Schema...` · `XVE: Export XSD Documentation (HTML)...` · `XVE: Batch Export XSD Documentation (HTML)...` |
-| **Query & Compare** | `XVE: Evaluate XPath...` · `XVE: Semantic Diff Against Git HEAD` · `XVE: Semantic Diff With Another XML File...` |
-| **Editing, Formatting & Diagnostics** | `XVE: Pretty-Print` · `XVE: Linearize` · `XVE: Strip Whitespace` · `XVE: Batch Format XML Files...` · `XVE: Insert Comment` · `XVE: Copy XML Path` · `XVE: Copy XML Path with Predicates` · `XVE: Select Current Element` · `XVE: Go to Matching Tag` · `XVE: Expand Self-Closing Tag` · `XVE: Open Settings` · `XVE: Copy Diagnostics Info` |
+| **Query & Compare** | `XVE: Evaluate XPath...` · `XVE: Semantic Diff Against Git HEAD` · `XVE: Semantic Diff With Another XML File...` · `XVE: Compare Folders Semantically...` |
+| **Editing, Formatting & Diagnostics** | `XVE: Pretty-Print` · `XVE: Linearize` · `XVE: Strip Whitespace` · `XVE: Batch Format XML Files...` · `XVE: Batch Lookup-Table Replace in Folder...` · `XVE: Insert Comment` · `XVE: Copy XML Path` · `XVE: Copy XML Path with Predicates` · `XVE: Select Current Element` · `XVE: Go to Matching Tag` · `XVE: Expand Self-Closing Tag` · `XVE: Open Settings` · `XVE: Copy Diagnostics Info` |
 
 ---
-Previous: **[← XML Compare & Merge](XML-Compare-and-Merge.md)** · Next: **[CLI Validator →](CLI-Validator.md)**
+Previous: **[← Batch & Workspace Operations](Batch-Operations.md)** · Next: **[CLI Validator →](CLI-Validator.md)**

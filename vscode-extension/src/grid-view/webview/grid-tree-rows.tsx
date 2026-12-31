@@ -5,6 +5,7 @@ import type { GridValidationDiagnostic } from '../../shared-protocol/grid-protoc
 import { GridDiagBadges, matchNodeDiagnostics, type SmartFixAnchor } from './grid-diagnostics-ui';
 import { StyleObj } from './grid-table-shared';
 import { TableModeOffSvgIcon } from '../../shared-ui/action-icons';
+import { GridCellValue, type GridProRenderOptions, isCellDirty } from './grid-cell-decorations';
 
 export function hasSeparateTextValueRow(node: GridNode): boolean {
   return node.hasAttributes && !node.hasChildren && !node.isTableLike && !!node.value;
@@ -95,10 +96,13 @@ export function renderAttributeRows(
   depth: number,
   selection: GridSelectionModel,
   firstRowOffIconKey?: string,
+  gridPro?: GridProRenderOptions,
+  readOnly?: boolean,
 ): JSX.Element[] {
   return node.attributes.map((attr, idx) => {
     const attrId = `${node.nodeId}/@${attr.name}`;
     const isSel = selection.hasRow(attrId);
+    const dirty = isCellDirty(gridPro?.dirtyKeys, node.nodeId, attr.name, true, attrId);
     return (
       <div
         key={attrId}
@@ -114,8 +118,11 @@ export function renderAttributeRows(
           <span class="node-icon attribute-icon">=</span>
           <span class="node-name attr-name">{attr.name}</span>
         </span>
-        <span class="g-cell c-value g-editable" style={{ gridColumn: `${depth + 2} / -1` }}>
-          {attr.value}
+        <span
+          class={`g-cell c-value g-editable${dirty ? ' g-dirty-cell' : ''}`}
+          style={{ gridColumn: `${depth + 2} / -1` }}
+        >
+          <GridCellValue text={attr.value} rowNodeId={attrId} readOnly={readOnly} gridPro={gridPro} />
         </span>
       </div>
     );
@@ -130,9 +137,11 @@ export function renderLeafElement(
   diagnostics?: readonly GridValidationDiagnostic[],
   readOnly?: boolean,
   onOpenSmartFix?: (anchor: SmartFixAnchor) => void,
+  gridPro?: GridProRenderOptions,
 ): JSX.Element {
   const isSel = selection.hasRow(child.nodeId);
   const diag = matchNodeDiagnostics(child, diagnostics);
+  const dirty = isCellDirty(gridPro?.dirtyKeys, child.nodeId, undefined, false, child.nodeId);
   return (
     <div
       key={child.nodeId}
@@ -159,8 +168,11 @@ export function renderLeafElement(
         ) : null}
         <GridDiagBadges match={diag} nodeId={child.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
       </span>
-      <span class="g-cell c-value g-editable" style={{ gridColumn: `${depth + 2} / -1` }}>
-        {child.value}
+      <span
+        class={`g-cell c-value g-editable${dirty ? ' g-dirty-cell' : ''}`}
+        style={{ gridColumn: `${depth + 2} / -1` }}
+      >
+        <GridCellValue text={child.value} rowNodeId={child.nodeId} readOnly={readOnly} gridPro={gridPro} />
       </span>
     </div>
   );

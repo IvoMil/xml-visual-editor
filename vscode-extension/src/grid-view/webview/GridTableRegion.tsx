@@ -1,4 +1,5 @@
 import { JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import { GridNode } from '../model/grid-node';
 import { GridSelectionModel } from '../model/grid-selection';
 import { GridTableRunUnion } from '../grid-view-types';
@@ -32,6 +33,13 @@ import {
 } from '../model/grid-column-filter';
 import { FlippedTableRegion } from './GridTableFlipped';
 import { GridDiagBadges, matchNodeDiagnostics, type NodeDiagnosticMatch, type SmartFixAnchor } from './grid-diagnostics-ui';
+import {
+  GridCellValue,
+  type GridProRenderOptions,
+  XPathCalcFooterRow,
+  XPathCalcHeaderCell,
+  isCellDirty,
+} from './grid-cell-decorations';
 
 export type { GridSortColumnSpec } from './grid-table-shared';
 
@@ -54,6 +62,8 @@ export interface TableRegionProps {
   sortMap?: ReadonlyMap<string, readonly GridSortColumnSpec[]>;
   filterMap?: GridTableFilterMap;
   xpathHighlights?: ReadonlySet<string>;
+  gridPro?: GridProRenderOptions;
+  onClearXPathCalc?: (tableKey: string) => void;
   onToggleColumnSort?: (tableParentId: string, columnId: string, rowTagName: string) => void;
   onOpenColumnFilter?: (
     tableKey: string,
@@ -140,6 +150,8 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     sortMap,
     filterMap,
     xpathHighlights,
+    gridPro,
+    onClearXPathCalc,
     onToggleColumnSort,
     onOpenColumnFilter,
     onClearTableFilters,
@@ -170,21 +182,11 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
   if (flipped) {
     return (
       <FlippedTableRegion
-        nodes={visibleEntries.map((e) => e.node)}
-        allNodes={nodes}
-        cols={effectiveCols}
-        textOnlyValueCol={textOnlyValueCol}
-        depth={depth}
-        parentNodeId={parentNodeId}
-        iconKey={iconKey}
-        readOnly={readOnly}
-        selection={selection}
-        externalGutter={externalGutter}
-        activeSortSpecs={activeSortSpecs}
-        tableFilters={tableFilters}
-        xpathHighlights={xpathHighlights}
-        onToggleColumnSort={onToggleColumnSort}
-        onOpenColumnFilter={onOpenColumnFilter}
+        nodes={visibleEntries.map((e) => e.node)} allNodes={nodes} cols={effectiveCols}
+        textOnlyValueCol={textOnlyValueCol} depth={depth} parentNodeId={parentNodeId}
+        iconKey={iconKey} readOnly={readOnly} selection={selection} externalGutter={externalGutter}
+        activeSortSpecs={activeSortSpecs} tableFilters={tableFilters} xpathHighlights={xpathHighlights}
+        onToggleColumnSort={onToggleColumnSort} onOpenColumnFilter={onOpenColumnFilter}
         renderDrillBox={renderDrillBox}
       />
     );
@@ -194,19 +196,33 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
   // - Standard (repeated group): Track 1 (28px) = ⊟, Track 2 = ⇆ / rowid, Tracks 3.. = data
   // - External gutter (single container toggled ON): ⊟ lives in outer col `depth+1`,
   //   table box starts at `depth+2` so Track 1 = ⇆ / rowid, Tracks 2.. = data.
+  const [calcHovered, setCalcHovered] = useState(false);
   const colOffset = externalGutter ? 0 : 1;
   const rowidCol = `${1 + colOffset} / ${2 + colOffset}`;
   const dataPrefix = externalGutter ? 'max-content' : '38px max-content';
+  const xpathCalc = gridPro?.xpathCalcByTable?.get(tKey);
+  let calcInsertIdx = effectiveCols.length;
+  if (xpathCalc && xpathCalc.placement === 'afterRef' && xpathCalc.insertAfterCol) {
+    const refIdx = effectiveCols.findIndex(
+      (c) => (c.kind === 'attr' ? `@${c.name}` : c.name) === xpathCalc.insertAfterCol,
+    );
+    if (refIdx >= 0) calcInsertIdx = refIdx + 1;
+  }
   const colTrackParts = effectiveCols.map((col, idx) => {
-    const cid =
-      col.kind === 'attr'
-        ? attrColumnId(parentNodeId, col.name)
-        : elemColumnId(parentNodeId, col.name);
+    const cid = col.kind === 'attr' ? attrColumnId(parentNodeId, col.name) : elemColumnId(parentNodeId, col.name);
     const customW = columnWidths?.get(cid);
     if (customW) return `${customW}px`;
     return idx === effectiveCols.length - 1 ? 'minmax(max-content, 1fr)' : 'max-content';
   });
+  if (xpathCalc) colTrackParts.splice(calcInsertIdx, 0, 'max-content');
   const colTracks = `${dataPrefix} ${colTrackParts.join(' ')}`;
+  const trackForCol = (idx: number): string => {
+    const s = 2 + colOffset + (xpathCalc && idx >= calcInsertIdx ? idx + 1 : idx);
+    return `${s} / ${s + 1}`;
+  };
+  const calcTrackStart = 2 + colOffset + calcInsertIdx;
+  const calcColGc = `${calcTrackStart} / ${calcTrackStart + 1}`;
+  const totalTracks = 1 + colOffset + colTrackParts.length;
 
   const diagForNode = (n?: GridNode): NodeDiagnosticMatch => matchNodeDiagnostics(n, diagnostics);
 
@@ -231,72 +247,61 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       <span class="t-cell t-rowid g-flip-corner" style={{ gridColumn: rowidCol }}>
         {iconKey ? <FlipIcon nodeId={iconKey} flipped={false} /> : '#'}
       </span>
-      {effectiveCols.map((col, idx) => {
-        const gc = `${2 + colOffset + idx} / ${3 + colOffset + idx}`;
-        const cid =
-          col.kind === 'attr'
-            ? attrColumnId(parentNodeId, col.name)
-            : elemColumnId(parentNodeId, col.name);
-        const isColSel = selection.hasColumn(cid);
-        const klass = textOnlyValueCol
-          ? 'text-col-header'
-          : col.kind === 'attr'
-            ? 'attr-col-header'
-            : col.kind === 'comment'
-              ? 'comment-col-header'
-              : 'elem-col-header';
-        const label = textOnlyValueCol
-          ? 'Abc'
-          : col.kind === 'comment'
-            ? '<!--'
-            : `${col.kind === 'attr' ? '=' : '<>'} ${col.name}`;
-        return (
-          <span
-            key={cid}
-            class={`t-cell t-th g-col-header ${klass}${isColSel ? ' selected column-selected' : ''}`}
-            data-column-id={cid}
-            style={{ gridColumn: gc }}
-          >
-            <span class="g-col-header-label">{label}</span>
-            {canSortTable && col.kind !== 'comment' ? (
-              <ColumnSortButton
-                tableParentId={parentNodeId}
-                rowTagName={rowTagName}
-                columnId={cid}
-                colName={col.name}
-                activeSpecs={activeSortSpecs}
-                onToggleColumnSort={onToggleColumnSort}
-              />
-            ) : null}
-            {canFilterTable && col.kind !== 'comment' ? (
-              <ColumnFilterButton
-                columnId={cid}
-                colName={col.name}
-                active={isColumnFilterActive(tableFilters?.get(cid))}
-                onOpenFilter={(ev): void => {
-                  const distinct = collectDistinctColumnValues(nodes, col, textOnlyValueCol);
-                  onOpenColumnFilter?.(tKey, cid, col.name, ev.currentTarget as HTMLElement, distinct);
-                }}
-              />
-            ) : null}
-            {onStartResizeColumn ? (
-              <span
-                class="g-col-resizer"
-                title="Drag to resize column; double-click to auto-fit"
-                onMouseDown={(ev) => {
-                  const hdr = (ev.currentTarget).parentElement;
-                  if (hdr) onStartResizeColumn(ev, cid, hdr);
-                }}
-                onDblClick={(ev) => {
-                  ev.stopPropagation();
-                  onResetColumnWidth?.(cid);
-                }}
-                onClick={(ev) => ev.stopPropagation()}
-              />
-            ) : null}
-          </span>
-        );
-      })}
+      {((): JSX.Element[] => {
+        const hdrCells = effectiveCols.map((col, idx) => {
+          const gc = trackForCol(idx);
+          const cid = col.kind === 'attr' ? attrColumnId(parentNodeId, col.name) : elemColumnId(parentNodeId, col.name);
+          const isColSel = selection.hasColumn(cid);
+          const klass = textOnlyValueCol ? 'text-col-header' : col.kind === 'attr' ? 'attr-col-header' : col.kind === 'comment' ? 'comment-col-header' : 'elem-col-header';
+          const label = textOnlyValueCol ? 'Abc' : col.kind === 'comment' ? '<!--' : `${col.kind === 'attr' ? '=' : '<>'} ${col.name}`;
+          return (
+            <span
+              key={cid}
+              class={`t-cell t-th g-col-header ${klass}${idx === 0 ? ' g-frozen-col' : ''}${isColSel ? ' selected column-selected' : ''}`}
+              data-column-id={cid}
+              style={{ gridColumn: gc }}
+            >
+              <span class="g-col-header-label">{label}</span>
+              {canSortTable && col.kind !== 'comment' ? (
+                <ColumnSortButton
+                  tableParentId={parentNodeId} rowTagName={rowTagName} columnId={cid}
+                  colName={col.name} activeSpecs={activeSortSpecs} onToggleColumnSort={onToggleColumnSort}
+                />
+              ) : null}
+              {canFilterTable && col.kind !== 'comment' ? (
+                <ColumnFilterButton
+                  columnId={cid} colName={col.name} active={isColumnFilterActive(tableFilters?.get(cid))}
+                  onOpenFilter={(ev): void => {
+                    const distinct = collectDistinctColumnValues(nodes, col, textOnlyValueCol);
+                    onOpenColumnFilter?.(tKey, cid, col.name, ev.currentTarget as HTMLElement, distinct);
+                  }}
+                />
+              ) : null}
+              {onStartResizeColumn ? (
+                <span
+                  class="g-col-resizer"
+                  title="Drag to resize column; double-click to auto-fit"
+                  onMouseDown={(ev) => { const hdr = ev.currentTarget.parentElement; if (hdr) onStartResizeColumn(ev, cid, hdr); }}
+                  onDblClick={(ev) => { ev.stopPropagation(); onResetColumnWidth?.(cid); }}
+                  onClick={(ev) => ev.stopPropagation()}
+                />
+              ) : null}
+            </span>
+          );
+        });
+        if (xpathCalc) {
+          hdrCells.splice(
+            calcInsertIdx,
+            0,
+            <XPathCalcHeaderCell
+              key={`xhdr-${tKey}`} data={xpathCalc} gridColumn={calcColGc} hovered={calcHovered}
+              onHoverChange={setCalcHovered} onEdit={gridPro?.onEditXPathCalc}
+              onPopulate={gridPro?.onPopulateXPathCalc} onClear={gridPro?.onClearXPathCalc ?? onClearXPathCalc}
+            />,
+          );
+        }
+        return hdrCells;
+      })()}
     </div>,
   );
 
@@ -336,7 +341,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       if (child && child.isExpanded) {
         expandedDrills.push({
           host: child,
-          gc: `${2 + colOffset + cIdx} / ${3 + colOffset + cIdx}`,
+          gc: trackForCol(cIdx),
           cid: elemColumnId(parentNodeId, col.name),
         });
       }
@@ -366,60 +371,79 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
         >
           {i + 1}
         </span>
-        {effectiveCols.map((col, cIdx) => {
-          const gc = `${2 + colOffset + cIdx} / ${3 + colOffset + cIdx}`;
-          const cid =
-            col.kind === 'attr'
-              ? attrColumnId(parentNodeId, col.name)
-              : elemColumnId(parentNodeId, col.name);
-          const selCls = axisClass(node.nodeId, cid, selection);
+        {((): JSX.Element[] => {
+          const rowCells = effectiveCols.map((col, cIdx) => {
+            const gc = trackForCol(cIdx);
+            const cid = col.kind === 'attr' ? attrColumnId(parentNodeId, col.name) : elemColumnId(parentNodeId, col.name);
+            const selCls = axisClass(node.nodeId, cid, selection);
 
-          if (textOnlyValueCol) {
-            const diag = diagForNode(node);
-            return (
-              <span key={`${node.nodeId}-val`} class={`t-cell g-editable${selCls}${diag.cls}`} data-cell-column-id={cid} title={diag.title} style={{ gridColumn: gc }}>
-                {node.value}
-                <GridDiagBadges match={diag} nodeId={node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
-              </span>
-            );
-          }
-
-          const { text, child } = resolveCell(node, col);
-          const cellDiag = diagForNode(child ?? (col.kind === 'attr' ? node : undefined));
-          if (col.kind === 'elem-chevron') {
-            const isHostExpanded = Boolean(child && child.isExpanded);
-            const cellStyle: StyleObj = {
-              gridColumn: gc,
-              ...(hasDrills && !isHostExpanded ? { gridRow: `span ${spanCount}` } : {}),
-            };
-            if (!child) {
-              return <span key={cid} class={`t-cell g-editable${selCls}`} data-cell-column-id={cid} style={cellStyle} />;
-            }
-            const summary = child.siblingCount > 1 ? `(${child.siblingCount})` : '\u2026';
-            return (
-              <span key={cid} class={`t-cell t-cell-hybrid g-editable${selCls}${cellDiag.cls}`} data-cell-column-id={cid} title={cellDiag.title} style={cellStyle}>
-                <span class="expand-toggle cell-toggle" data-node-id={child.nodeId} data-expanded={child.isExpanded ? 'true' : 'false'}>
-                  {child.isExpanded ? '\u25bc' : '\u25b6'}
+            if (textOnlyValueCol) {
+              const diag = diagForNode(node);
+              const dirty = isCellDirty(gridPro?.dirtyKeys, node.nodeId, undefined, false, node.nodeId);
+              return (
+                <span key={`${node.nodeId}-val`} class={`t-cell g-editable${cIdx === 0 ? ' g-frozen-col' : ''}${dirty ? ' g-dirty-cell' : ''}${selCls}${diag.cls}`} data-cell-column-id={cid} title={diag.title} style={{ gridColumn: gc }}>
+                  <GridCellValue text={node.value} rowNodeId={node.nodeId} columnId={cid} readOnly={readOnly} gridPro={gridPro} />
+                  <GridDiagBadges match={diag} nodeId={node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
                 </span>
-                <span class="cell-elem-name">{child.name}</span> <span class="cell-hybrid-summary">{summary}</span>
-                <GridDiagBadges match={cellDiag} nodeId={child.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
+              );
+            }
+
+            const { text, child } = resolveCell(node, col);
+            const cellDiag = diagForNode(child ?? (col.kind === 'attr' ? node : undefined));
+            const freezeCls = cIdx === 0 ? ' g-frozen-col' : '';
+            if (col.kind === 'elem-chevron') {
+              const isHostExpanded = Boolean(child && child.isExpanded);
+              const cellStyle: StyleObj = {
+                gridColumn: gc,
+                ...(hasDrills && !isHostExpanded ? { gridRow: `span ${spanCount}` } : {}),
+              };
+              if (!child) {
+                return <span key={cid} class={`t-cell g-editable${freezeCls}${selCls}`} data-cell-column-id={cid} style={cellStyle} />;
+              }
+              const summary = child.siblingCount > 1 ? `(${child.siblingCount})` : '\u2026';
+              return (
+                <span key={cid} class={`t-cell t-cell-hybrid g-editable${freezeCls}${selCls}${cellDiag.cls}`} data-cell-column-id={cid} title={cellDiag.title} style={cellStyle}>
+                  <span class="expand-toggle cell-toggle" data-node-id={child.nodeId} data-expanded={child.isExpanded ? 'true' : 'false'}>
+                    {child.isExpanded ? '\u25bc' : '\u25b6'}
+                  </span>
+                  <span class="cell-elem-name">{child.name}</span> <span class="cell-hybrid-summary">{summary}</span>
+                  <GridDiagBadges match={cellDiag} nodeId={child.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
+                </span>
+              );
+            }
+
+            const dirty = isCellDirty(gridPro?.dirtyKeys, node.nodeId, col.name, col.kind === 'attr', child?.nodeId);
+            return (
+              <span
+                key={cid}
+                class={`t-cell g-editable${freezeCls}${dirty ? ' g-dirty-cell' : ''}${col.kind === 'comment' ? ' t-cell-comment' : ''}${selCls}${cellDiag.cls}`}
+                data-cell-column-id={cid}
+                title={cellDiag.title}
+                style={{ gridColumn: gc, ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}) }}
+              >
+                <GridCellValue text={text} rowNodeId={node.nodeId} columnId={cid} readOnly={readOnly} gridPro={gridPro} />
+                <GridDiagBadges match={cellDiag} nodeId={child?.nodeId ?? node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
               </span>
             );
+          });
+          if (xpathCalc) {
+            rowCells.splice(
+              calcInsertIdx,
+              0,
+              <span
+                key={`xcell-${node.nodeId}`}
+                class="t-cell g-xpath-calc-cell"
+                data-testid="xpath-calc-cell"
+                style={{ gridColumn: calcColGc, ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}) }}
+                onMouseEnter={() => setCalcHovered(true)}
+                onMouseLeave={() => setCalcHovered(false)}
+              >
+                {xpathCalc.valuesByRowId.get(node.nodeId) ?? ''}
+              </span>,
+            );
           }
-
-          return (
-            <span
-              key={cid}
-              class={`t-cell g-editable${col.kind === 'comment' ? ' t-cell-comment' : ''}${selCls}${cellDiag.cls}`}
-              data-cell-column-id={cid}
-              title={cellDiag.title}
-              style={{ gridColumn: gc, ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}) }}
-            >
-              {text}
-              <GridDiagBadges match={cellDiag} nodeId={child?.nodeId ?? node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
-            </span>
-          );
-        })}
+          return rowCells;
+        })()}
       </div>,
     );
 
@@ -437,6 +461,15 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     }
   }
 
+  if (xpathCalc) {
+    out.push(
+      <XPathCalcFooterRow
+        data={xpathCalc} iconKey={iconKey} externalGutter={externalGutter}
+        colOffset={colOffset} calcTrackStart={calcTrackStart} totalTracks={totalTracks}
+      />,
+    );
+  }
+
   return (
     <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth }}>
       <IndentCells count={depth} />
@@ -452,6 +485,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       <div
         class="g-table-box"
         data-row-tag={rowTagName}
+        data-can-freeze={effectiveCols.length >= 3 ? '1' : '0'}
         style={{
           gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,
           display: 'grid',

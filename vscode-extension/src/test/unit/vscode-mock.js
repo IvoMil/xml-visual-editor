@@ -231,6 +231,8 @@ module.exports = {
     workspaceFolders: [],
     applyEdit: () => Promise.resolve(true),
     onDidChangeTextDocument: () => ({ dispose: () => {} }),
+    onDidSaveTextDocument: () => ({ dispose: () => {} }),
+    onDidChangeConfiguration: () => ({ dispose: () => {} }),
     textDocuments: [],
   },
   env: {

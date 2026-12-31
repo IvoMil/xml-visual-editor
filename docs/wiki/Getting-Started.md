@@ -34,7 +34,7 @@ When an `.xml` file opens, XVE resolves its XSD schema automatically in priority
 
 - **Activity Bar → XML Visual Editor**: Opens the **Elements**, **Attributes**, and **Info** helper panels (auto-revealed when an XML file opens if `xmlVisualEditor.panels.autoReveal` is enabled).
 - **Bottom Panel → XVE XPath**: Interactive XPath 1.0 evaluator (toggleable via `xmlVisualEditor.xpath.enabled`).
-- **Status Bar**: Displays live validation status (`✓ Valid` / `! N issues`) and the active schema filename. Click the validation pill to re-validate immediately or open **Problems**; click the schema pill to open **XSD Diagram View**.
+- **Status Bar**: Displays live validation status (`✓ Valid` / `! N issues`) and the active schema filename. Click the validation pill to re-validate immediately or open **Problems**; click the schema pill to open the **`XVE: Schema Quick Actions...`** menu (Diagram, List, Grid, Text Source, Export HTML Docs, Generate Sample XML, or Load Different Schema).
 
 ---
 Previous: **[← Home](Home.md)** · Next: **[Text View →](Text-View.md)**

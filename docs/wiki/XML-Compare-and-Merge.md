@@ -16,11 +16,17 @@ Compare two XML files structurally — ignoring formatting noise when desired �
 
 > The chosen view mode (**Grid View** or **Text View**) stays locked during an active comparison session.
 
-## Grid View Compare
+## Grid View Compare, Inline Character Diffs & HTML/CSV Reports
 
-Displays real side-by-side **Grid Editor** tables with synchronized scrolling, synchronized expand/collapse, connected difference blocks, inline quick-toggle compare settings, and `Edit mode` merge controls:
+Displays real side-by-side **Grid Editor** tables with synchronized scrolling, synchronized expand/collapse, connected difference blocks, **inline character-level diff highlights** inside modified cells (red deletions on the left, green insertions on the right), inline quick-toggle compare settings, and `Edit mode` merge controls.
 
-![XML Compare and Merge in Grid View mode](../../vscode-extension/resources/screenshots/compare-grid-light.png)
+Click **HTML** or **CSV** on the toolbar to export a standalone offline semantic diff report (with interactive `All / Modified / Added / Removed` filters, live search, and inline character highlights) or an Excel-ready RFC 4180 CSV summary:
+
+![XML Compare and Merge in Grid View showing inline character-level diff highlights and HTML/CSV report export buttons](../../vscode-extension/resources/screenshots/compare-inline-char-diff-light.png)
+
+![Exported standalone offline HTML semantic diff report with interactive filter pills and inline character highlights](../../vscode-extension/resources/screenshots/compare-html-report-light.png)
+
+> Need to compare and synchronize entire folders of XML files? See **[Folder Semantic Compare](Folder-Semantic-Compare.md)**.
 
 ## Text View Compare & Whitespace Normalization
 
@@ -43,4 +49,4 @@ Inline compare controls let you toggle options live without leaving the diff vie
 ![Edit mode active with Copy -> over a manual multi-line selection](../../vscode-extension/resources/screenshots/compare-edit-mode-copy-light.png)
 
 ---
-Previous: **[← XPath Evaluator](XPath-Evaluator.md)** · Next: **[Settings, Commands & Shortcuts →](Settings-and-Shortcuts.md)**
+Previous: **[← XPath Evaluator](XPath-Evaluator.md)** · Next: **[Folder Semantic Compare →](Folder-Semantic-Compare.md)**

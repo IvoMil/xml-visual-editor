@@ -22,6 +22,7 @@ import {
   sideDisplayPath,
   type CompareSide,
 } from './compare-file-picker';
+import { buildCompareCsvReport, buildCompareHtmlReport } from './compare-report-exporter';
 
 interface CompareRpcResult {
   success?: boolean;
@@ -58,9 +59,11 @@ export class CompareViewSession {
     private readonly engineClient: EngineClient,
     private left: CompareSide,
     private right: CompareSide,
+    overrides?: { viewMode?: 'grid' | 'text'; skipSettingsModal?: boolean; settingsPatch?: Partial<XmlCompareSettings> },
   ) {
-    this.settings = loadCompareSettings(context);
-    this.isInitialSetup = this.settings.showSettingsBeforeCompare;
+    this.settings = { ...loadCompareSettings(context), ...(overrides?.settingsPatch ?? {}) };
+    if (overrides?.viewMode) this.settings.viewMode = overrides.viewMode;
+    this.isInitialSetup = overrides?.skipSettingsModal ? false : this.settings.showSettingsBeforeCompare;
 
     this.panel = vscode.window.createWebviewPanel(
       'xve.compareView',
@@ -154,6 +157,40 @@ export class CompareViewSession {
       case 'undoMerge':
         await this.applyUndo();
         break;
+      case 'exportReport':
+        await this.handleExportReport(msg.format);
+        break;
+    }
+  }
+
+  private async handleExportReport(format: 'html' | 'csv'): Promise<void> {
+    const ext = format === 'html' ? 'html' : 'csv';
+    const baseL = path.basename(this.left.label, path.extname(this.left.label));
+    const baseR = path.basename(this.right.label, path.extname(this.right.label));
+    const dir = this.left.uri ? path.dirname(this.left.uri.fsPath) : process.cwd();
+    const filters: Record<string, string[]> = {};
+    filters[format === 'html' ? 'HTML Report' : 'CSV Report'] = [ext];
+    const targetUri = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.file(path.join(dir, `diff-${baseL}-vs-${baseR}.${ext}`)),
+      filters,
+      saveLabel: `Export ${ext.toUpperCase()} Report`,
+    });
+    if (!targetUri) return;
+    const meta = {
+      leftLabel: this.left.label, rightLabel: this.right.label,
+      leftPath: sideDisplayPath(this.left), rightPath: sideDisplayPath(this.right),
+      generatedAtIso: new Date().toISOString(), settings: this.settings,
+    };
+    const isDark = vscode.window.activeColorTheme?.kind === vscode.ColorThemeKind.Dark ||
+      vscode.window.activeColorTheme?.kind === vscode.ColorThemeKind.HighContrast;
+    const content = format === 'html'
+      ? buildCompareHtmlReport(meta, this.lastDiffs, isDark ? 'dark' : 'light')
+      : buildCompareCsvReport(meta, this.lastDiffs);
+    await vscode.workspace.fs.writeFile(targetUri, Buffer.from(content, 'utf8'));
+    const pick = await vscode.window.showInformationMessage(`Diff report exported: ${path.basename(targetUri.fsPath)}`, 'Open Report');
+    if (pick === 'Open Report') {
+      if (format === 'html') void vscode.env.openExternal(targetUri);
+      else void vscode.window.showTextDocument(targetUri);
     }
   }
 

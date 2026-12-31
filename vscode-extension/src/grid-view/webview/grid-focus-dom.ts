@@ -10,8 +10,24 @@ export function syncGridFocusDecorations(
   lastScrollNonceRef: { current: number },
 ): void {
   container
-    .querySelectorAll('.cell-focused, .cell-in-range')
-    .forEach((el) => el.classList.remove('cell-focused', 'cell-in-range'));
+    .querySelectorAll('.cell-focused, .cell-in-range, .g-has-fill-handle')
+    .forEach((el) => el.classList.remove('cell-focused', 'cell-in-range', 'g-has-fill-handle'));
+  container.querySelectorAll('.g-fill-handle').forEach((el) => el.remove());
+
+  const attachFillHandle = (cellEl: HTMLElement | null): void => {
+    if (!cellEl || store.isReadOnly()) return;
+    if (!cellEl.classList.contains('t-cell') || !cellEl.hasAttribute('data-cell-column-id')) return;
+    cellEl.classList.add('g-has-fill-handle');
+    const handle = document.createElement('span');
+    handle.className = 'g-fill-handle';
+    handle.setAttribute('data-fill-handle', '1');
+    handle.setAttribute('aria-hidden', 'true');
+    handle.setAttribute(
+      'title',
+      'Drag down while holding Ctrl to auto-fill series, or double-click to fill remaining rows',
+    );
+    cellEl.appendChild(handle);
+  };
 
   const scrollElementIntoView = (el: HTMLElement): void => {
     const cRect = container.getBoundingClientRect();
@@ -66,15 +82,21 @@ export function syncGridFocusDecorations(
 
   const range = store.cellSelection.range;
   if (range) {
-    for (const rId of range.rowNodeIds) {
+    let bottomRightCell: HTMLElement | null = null;
+    for (let rIdx = 0; rIdx < range.rowNodeIds.length; rIdx++) {
+      const rId = range.rowNodeIds[rIdx];
       const escapedRow = rId.replace(/"/g, '\\"');
-      for (const cId of range.columnIds) {
+      for (let cIdx = 0; cIdx < range.columnIds.length; cIdx++) {
+        const cId = range.columnIds[cIdx];
         const escapedCol = cId.replace(/"/g, '\\"');
         const cell = container.querySelector<HTMLElement>(
           `.g-row[data-node-id="${escapedRow}"] [data-cell-column-id="${escapedCol}"]`,
         );
         if (cell) {
           cell.classList.add('cell-in-range');
+          if (rIdx === range.rowNodeIds.length - 1 && cIdx === range.columnIds.length - 1) {
+            bottomRightCell = cell;
+          }
           if (rId === range.active.rowNodeId && cId === range.active.columnId) {
             cell.classList.add('cell-focused');
             maybeScroll(cell);
@@ -82,6 +104,7 @@ export function syncGridFocusDecorations(
         }
       }
     }
+    attachFillHandle(bottomRightCell);
     return;
   }
 
@@ -95,6 +118,7 @@ export function syncGridFocusDecorations(
     );
     if (cell) {
       cell.classList.add('cell-focused');
+      attachFillHandle(cell);
       maybeScroll(cell);
       return;
     }

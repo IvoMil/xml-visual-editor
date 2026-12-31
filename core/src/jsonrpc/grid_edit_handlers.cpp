@@ -265,16 +265,102 @@ void RegisterGridEditHandlers(JsonRpcServer& server) {
                                         params["caseSensitive"].get<bool>();
             const bool whole_cell = params.contains("wholeCell") && params["wholeCell"].is_boolean() &&
                                     params["wholeCell"].get<bool>();
+            const bool use_regex = params.contains("useRegex") && params["useRegex"].is_boolean() &&
+                                   params["useRegex"].get<bool>();
+            const std::string scope_tag = OptionalString(params, "scopeTag");
+            const std::string scope_attr = OptionalString(params, "scopeAttr");
             const auto res = container.GetGridEditService()->ReplaceValues(
                 RequireString(params, "documentId"),
                 targets,
                 RequireString(params, "findText"),
                 OptionalString(params, "replaceText"),
                 case_sensitive,
-                whole_cell);
+                whole_cell,
+                use_regex,
+                scope_tag,
+                scope_attr);
             nlohmann::json out = {
                 {"success", res.success},
                 {"replacedCount", res.replaced_count},
+                {"content", res.content},
+            };
+            if (!res.error.empty()) out["error"] = res.error;
+            return out;
+        });
+
+    server.RegisterMethod(
+        "gridEdit.lookupReplace", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            std::vector<GridReplaceTarget> targets;
+            if (params.contains("targets") && params["targets"].is_array()) {
+                for (const auto& item : params["targets"]) {
+                    if (!item.is_object()) continue;
+                    GridReplaceTarget t;
+                    t.row_node_id = OptionalString(item, "rowNodeId");
+                    t.column_id = OptionalString(item, "columnId");
+                    if (!t.row_node_id.empty()) targets.push_back(std::move(t));
+                }
+            }
+            std::vector<GridLookupMapping> mappings;
+            if (params.contains("mappings") && params["mappings"].is_array()) {
+                for (const auto& item : params["mappings"]) {
+                    if (!item.is_object()) continue;
+                    GridLookupMapping m{OptionalString(item, "key"), OptionalString(item, "value")};
+                    if (!m.key.empty()) mappings.push_back(std::move(m));
+                }
+            }
+            const bool case_sensitive = params.contains("caseSensitive") && params["caseSensitive"].is_boolean() &&
+                                        params["caseSensitive"].get<bool>();
+            const bool whole_cell = !params.contains("wholeCell") || !params["wholeCell"].is_boolean() ||
+                                    params["wholeCell"].get<bool>();
+            const bool dry_run = params.contains("dryRun") && params["dryRun"].is_boolean() &&
+                                 params["dryRun"].get<bool>();
+            const auto res = container.GetGridEditService()->LookupReplace(
+                RequireString(params, "documentId"),
+                targets,
+                mappings,
+                case_sensitive,
+                whole_cell,
+                OptionalString(params, "scopeTag"),
+                OptionalString(params, "scopeAttr"),
+                dry_run);
+            nlohmann::json out = {
+                {"success", res.success},
+                {"replacedCount", res.replaced_count},
+                {"content", res.content},
+            };
+            if (!res.error.empty()) out["error"] = res.error;
+            return out;
+        });
+
+    server.RegisterMethod(
+        "gridEdit.populateByXPath", [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            const bool dry_run = !params.contains("dryRun") || !params["dryRun"].is_boolean() ||
+                                 params["dryRun"].get<bool>();
+            const auto res = container.GetGridEditService()->PopulateByXPath(
+                RequireString(params, "documentId"),
+                RequireString(params, "tableParentId"),
+                RequireString(params, "rowTagName"),
+                OptionalString(params, "targetColumnSuffix"),
+                RequireString(params, "xpathExpr"),
+                dry_run,
+                OptionalString(params, "insertAfterCol"));
+            nlohmann::json rows_json = nlohmann::json::array();
+            for (const auto& row : res.rows) {
+                rows_json.push_back({
+                    {"rowNodeId", row.row_node_id},
+                    {"currentValue", row.current_value},
+                    {"nextValue", row.next_value},
+                });
+            }
+            nlohmann::json out = {
+                {"success", res.success},
+                {"affectedCount", res.affected_count},
+                {"rows", rows_json},
+                {"numericCount", res.numeric_count},
+                {"sum", res.sum},
+                {"avg", res.avg},
+                {"min", res.min_val},
+                {"max", res.max_val},
                 {"content", res.content},
             };
             if (!res.error.empty()) out["error"] = res.error;

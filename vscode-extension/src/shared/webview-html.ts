@@ -34,7 +34,7 @@ export function buildBundledWebviewHtml(opts: BundledWebviewHtmlOptions): string
   const styleSrc = opts.allowInlineStyles
     ? `${opts.webview.cspSource} 'unsafe-inline'`
     : opts.webview.cspSource;
-  const csp = `default-src 'none'; style-src ${styleSrc}; script-src 'nonce-${nonce}';`;
+  const csp = `default-src 'none'; img-src ${opts.webview.cspSource} data:; style-src ${styleSrc}; script-src 'nonce-${nonce}';`;
   const titleTag = opts.title ? `\n  <title>${escapeHtmlAttr(opts.title)}</title>` : '';
   const extraStyleTag = opts.extraHeadStyle ? `\n  <style>${opts.extraHeadStyle}</style>` : '';
   const innerBody = opts.initialBodyHtml ?? '';

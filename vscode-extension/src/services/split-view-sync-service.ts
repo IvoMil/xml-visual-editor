@@ -1,6 +1,10 @@
 import * as vscode from 'vscode';
 import { GridViewPanel, type GridSelectionContext } from '../grid-view/grid-view-panel';
-import { findXmlNodeIdAtOffset } from '../utils/xml-node-locator';
+import {
+  findXmlExactTokenSpan,
+  findXmlNodeIdAtOffset,
+  resolveGridCellTargetNodeId,
+} from '../utils/xml-node-locator';
 
 /**
  * Pure helper: locates the 0-based line index of an engine nodeId (e.g.
@@ -93,6 +97,7 @@ function isSplitSyncEnabled(): boolean {
 export class SplitViewSyncService implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly highlightDecoration: vscode.TextEditorDecorationType;
+  private readonly tokenHighlightDecoration: vscode.TextEditorDecorationType;
   private textDebounce?: ReturnType<typeof setTimeout>;
   private suppressGridToTextUntil = 0;
   private suppressTextToGridUntil = 0;
@@ -104,13 +109,23 @@ export class SplitViewSyncService implements vscode.Disposable {
       overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.selectionHighlightForeground'),
       overviewRulerLane: vscode.OverviewRulerLane.Center,
     });
+    this.tokenHighlightDecoration = vscode.window.createTextEditorDecorationType({
+      backgroundColor: new vscode.ThemeColor('editor.wordHighlightStrongBackground'),
+      border: '1px solid',
+      borderColor: new vscode.ThemeColor('focusBorder'),
+      borderRadius: '2px',
+    });
 
     this.disposables.push(
       this.highlightDecoration,
+      this.tokenHighlightDecoration,
       vscode.window.onDidChangeTextEditorSelection((ev) => this.handleTextSelection(ev)),
       this.gridViewProvider.onDidChangeGridSelection((ev) => this.handleGridSelection(ev)),
       vscode.window.onDidChangeActiveTextEditor((ed) => {
-        if (ed) ed.setDecorations(this.highlightDecoration, []);
+        if (ed) {
+          ed.setDecorations(this.highlightDecoration, []);
+          ed.setDecorations(this.tokenHighlightDecoration, []);
+        }
       }),
     );
   }
@@ -157,8 +172,9 @@ export class SplitViewSyncService implements vscode.Disposable {
     const uriStr = doc.uri.toString();
     if (!this.gridViewProvider.hasOpenPanel(uriStr)) return;
 
-    // Clear Grid->Text passive line highlight once user actively navigates in Text View
+    // Clear Grid->Text passive highlights once user actively navigates in Text View
     ev.textEditor.setDecorations(this.highlightDecoration, []);
+    ev.textEditor.setDecorations(this.tokenHighlightDecoration, []);
 
     if (this.textDebounce) clearTimeout(this.textDebounce);
     const offset = doc.offsetAt(ev.selections[0].active);
@@ -185,13 +201,29 @@ export class SplitViewSyncService implements vscode.Disposable {
     );
     if (!textEditor || !ev.nodeId) return;
 
-    const line = locateGridNodeLineInXml(textEditor.document.getText(), ev.nodeId);
+    const docText = textEditor.document.getText();
+    const targetNodeId = resolveGridCellTargetNodeId(ev.nodeId, ev.columnId);
+    const tokenSpan = findXmlExactTokenSpan(docText, targetNodeId, ev.elementPath);
+    if (tokenSpan) {
+      this.suppressTextToGridUntil = Date.now() + 300;
+      const startPos = textEditor.document.positionAt(tokenSpan.startOffset);
+      const endPos = textEditor.document.positionAt(tokenSpan.endOffset);
+      const tokenRange = new vscode.Range(startPos, endPos);
+      const lineRange = textEditor.document.lineAt(startPos.line).range;
+      textEditor.setDecorations(this.highlightDecoration, [lineRange]);
+      textEditor.setDecorations(this.tokenHighlightDecoration, [tokenRange]);
+      textEditor.revealRange(tokenRange, vscode.TextEditorRevealType.InCenter);
+      return;
+    }
+
+    const line = locateGridNodeLineInXml(docText, targetNodeId);
     if (line < 0 || line >= textEditor.document.lineCount) return;
 
     this.suppressTextToGridUntil = Date.now() + 300;
     const range = textEditor.document.lineAt(line).range;
     textEditor.setDecorations(this.highlightDecoration, [range]);
-    textEditor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    textEditor.setDecorations(this.tokenHighlightDecoration, []);
+    textEditor.revealRange(range, vscode.TextEditorRevealType.InCenter);
   }
 
   dispose(): void {

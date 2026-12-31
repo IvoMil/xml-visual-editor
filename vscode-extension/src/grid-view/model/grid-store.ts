@@ -13,6 +13,7 @@ import {
   GridShortcutAction,
   GridToHostMessage,
   GridValidationDiagnostic,
+  HostToGridMessage,
 } from '../../shared-protocol/grid-protocol';
 import { resolveGridElementPath } from './grid-cell-path';
 import { CellCoord, GridCellSelectionModel, TableMatrix } from './grid-cell-selection';
@@ -68,6 +69,7 @@ export class GridWebviewStore {
   private readonly listeners = new Set<() => void>();
   private readonly actionListeners = new Set<(action: GridShortcutAction) => void>();
   private readonly smartFixListeners = new Set<(p: { line: number; nodeId: string; fixes: GridQuickFixItem[] }) => void>();
+  private readonly hostMsgListeners = new Set<(msg: HostToGridMessage) => void>();
 
   constructor(private readonly emitToHost?: (msg: GridToHostMessage) => void) {}
 
@@ -461,6 +463,12 @@ export class GridWebviewStore {
   requestSmartFixes(line: number, nodeId: string): void { this.emitToHost?.({ type: 'requestSmartFixes', line, nodeId }); }
   applySmartFix(line: number, nodeId: string, fixId: string): void { this.emitToHost?.({ type: 'applySmartFix', line, nodeId, fixId }); }
   openProblemsPanel(): void { this.emitToHost?.({ type: 'openProblemsPanel' }); }
+  postHostMessage(msg: GridToHostMessage): void { this.emitToHost?.(msg); }
+  onHostMessage(listener: (msg: HostToGridMessage) => void): () => void {
+    this.hostMsgListeners.add(listener);
+    return () => { this.hostMsgListeners.delete(listener); };
+  }
+  dispatchHostMessage(msg: HostToGridMessage): void { for (const l of Array.from(this.hostMsgListeners)) l(msg); }
   private ensureFingerprints(): void {
     if (!this.fingerprintsDirty) return;
     this.latestFingerprints = computeFingerprints(this.model);

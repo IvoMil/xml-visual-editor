@@ -19,8 +19,8 @@ Synchronized Split View opens the same XML document side-by-side in **Text View*
 ![Synchronized Split View showing live selection sync between Text View and Grid Editor](../../vscode-extension/resources/screenshots/split-view-side-by-side-light.png)
 
 - **Text → Grid**: Moving the cursor in Text View expands ancestors in Grid Editor as needed and highlights the matching element or attribute cell without stealing keyboard focus.
-- **Grid → Text**: Selecting a cell, row, or attribute in Grid Editor reveals and highlights the corresponding XML line in Text View without stealing focus.
-- **Live Shared Buffer**: Both panes share the same VS Code document model — unsaved edits made in either pane appear immediately in the other with unified `Ctrl+Z` / `Ctrl+Y` undo history.
+- **Grid → Text (Exact Attribute & Value Highlighting)**: Selecting a cell, attribute, or row in Grid Editor smoothly centers Text View and highlights the exact `attribute="value"` or `<tag>value</tag>` token alongside a subtle line highlight — without stealing focus.
+- **Flicker-Free Live Shared Buffer**: Both panes share the same VS Code document model. Typing in Text View refreshes Grid Editor smoothly after a 220 ms debounce while preserving your Grid scroll position, filters, expanded drill-boxes, and unified `Ctrl+Z` / `Ctrl+Y` undo history.
 
 ## Settings
 
@@ -29,4 +29,4 @@ Synchronized Split View opens the same XML document side-by-side in **Text View*
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Synchronize cursor and selected element/cell highlights live between side-by-side Text View and Grid Editor. |
 
 ---
-Previous: **[← Grid Editor](Grid-Editor.md)** · Next: **[Helper Panels →](Helper-Panels.md)**
+Previous: **[← Grid Pro: Auto-Fill, XPath Columns & Replace](Grid-Pro-Editing.md)** · Next: **[Helper Panels →](Helper-Panels.md)**

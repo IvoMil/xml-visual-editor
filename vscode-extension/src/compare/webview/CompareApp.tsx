@@ -273,6 +273,7 @@ export function CompareApp({ transport }: { transport: CompareTransport }): JSX.
         onNext={goNext}
         onLast={goLast}
         onQuickSettingChange={handleQuickSettingChange}
+        onExportReport={(format) => transport.postMessage({ type: 'exportReport', format })}
         onOpenSettingsModal={() => setSettingsOpen(true)}
         onDone={() => transport.postMessage({ type: 'done' })}
       />

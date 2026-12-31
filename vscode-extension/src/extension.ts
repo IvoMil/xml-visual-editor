@@ -30,6 +30,7 @@ import {
   launchCompareWithFile,
   launchCompareWithGitHead,
 } from './compare/compare-view-panel';
+import { launchFolderSemanticCompare } from './compare/folder-compare-panel';
 import { SplitViewSyncService } from './services/split-view-sync-service';
 import { exportXsdHtmlDocumentation } from './schema-viewer/xsd-html-export-command';
 import { resolveThemeColors } from './shared/panel-utils';
@@ -331,6 +332,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       'xmlVisualEditor.semanticDiffWithFile',
       (argUri?: vscode.Uri, selectedUris?: vscode.Uri[]) =>
         launchCompareWithFile(context, engineClient, argUri, selectedUris),
+    ),
+    vscode.commands.registerCommand(
+      'xmlVisualEditor.compareFolders',
+      (argUri?: vscode.Uri, selectedUris?: vscode.Uri[]) =>
+        launchFolderSemanticCompare(context, engineClient, argUri, selectedUris),
     ),
     vscode.commands.registerCommand('xmlVisualEditor.openSplitView', (argUri?: vscode.Uri) =>
       splitViewSync.openSplitView(argUri),

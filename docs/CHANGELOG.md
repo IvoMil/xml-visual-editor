@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-31
+
+### Added
+- **Grid Editor Pro Ergonomics**: Added independent **Pin Headers** (vertical sticky table headers) and **Freeze ID** (100% opaque pinned `#` + first ID column across Light/Dark themes) toggles, **Compact / Comfortable** row density toggle, persisted per-URI column widths (LRU `workspaceState`), and **Dirty (N)** since-save cell markers that clear automatically on save.
+- **Grid Power Editing**:
+  - **Excel-Style Series Auto-Fill**: Holding `Ctrl` reveals a `+` handle in the bottom-right corner of selected table cells — drag down (with live preview badge) or double-click `+` to extrapolate numeric, decimal, zero-padded ID (`station_01` → `station_02`), and ISO-8601 date sequences, keeping all affected cells selected afterward.
+  - **Inline Color Swatches & Base64 Image Thumbnails**: Clickable inline color pickers for `#HEX`/`rgb()`/`rgba()` values (preserving format) and 250 ms hover thumbnail previews (`160–320 px`) for embedded base64 PNG/JPEG/GIF/WebP images.
+  - **Copy as Markdown Table**: Right-click selected cells, rows, columns, or any table to copy an aligned GitHub-Flavored Markdown table (right-aligned numeric columns, pipe escaping).
+  - **XPath Calculated & Batch-Populated Columns**: Evaluate per-row XPath 1.0 expressions (`rows * columns`, `concat('FEWS_', @id)`) with custom column names, placement right after the last referenced column or at the end of the table, `count/sum/avg/min/max` summary footer, hover **Edit / Populate / Dismiss** actions, and single-undo atomic XML population.
+- **Regex, Scoped & Lookup-Table Replace**: Upgraded Grid Replace (`Ctrl+H` inside Grid View) with ECMAScript **`.*` Regex** (`$1`/`$2` capture groups + live match highlighting & invalid-regex warning), **`Specific Tag / @Attr…`** scope filtering, single-pass non-chaining **Lookup-Table Replace** modal (paste Excel TSV/CSV + dry-run preview), and **`XVE: Batch Lookup-Table Replace in Folder...`**.
+- **Enhanced Synchronized Split View**: Upgraded Grid → Text sync to highlight exact `attr="value"` and `<tag>value</tag>` spans with centered reveal alongside subtle line highlighting, plus `220 ms` debounced flicker-free Grid refreshes preserving scroll position during live Text edits.
+- **XML Compare Pro & Total Commander-Style Folder Semantic Compare**:
+  - Added **inline character-level diff highlights** inside modified Grid Compare cells.
+  - Added standalone offline **HTML & CSV Diff Report** export directly from the Compare View toolbar.
+  - Added **`XVE: Compare Folders Semantically...`** — a compact Total Commander "Synchronize Directories"-style folder comparison view with explicit **Compare** start + red **Stop** abort, bold SVG sync arrows, `Asymmetric`, `Subdirs`, `By content`, `Ignore date`, `Empty dirs`, **Show** filter pills (`→`, `=`, `≠`, `←`, `fmt`), **XML semantic toggles** (`Ignore comments`, `Ignore attr order`, `Compare as text`, `WS`), selectable **Compare mode** (**Grid Compare** vs **Text Compare** on double-click), VS Code-safe shortcuts (`Ctrl+D`, `Ctrl+M`, `Alt+Right`, `Alt+Left`, `Ctrl+W`, `Ctrl+F3`, `F3`/`F4`/`F6`, `Alt+Enter`), full right-click context menu, **Synchronize…**, and **HTML/CSV** folder reports.
+
+### Changed
+- **Cohesive Style A Duotone Blue Icons & Reorganized User Manual**: Added matching Style A Light/Dark SVG icons for `Compare Folders Semantically` and `Batch Lookup-Table Replace` (plus matching toolbar icons across Grid Pro, Compare, and Folder Compare), expanded the Read the Docs User Manual with dedicated **Grid Pro**, **Folder Semantic Compare**, and **Batch & Workspace Operations** pages, and refreshed Light-theme documentation and Marketplace screenshots.
+
 ## [2.1.0] - 2026-12-31
 
 ### Added

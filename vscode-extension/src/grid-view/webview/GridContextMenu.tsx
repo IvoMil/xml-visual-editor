@@ -15,10 +15,12 @@ import {
   InsertAfterIcon,
   InsertBeforeIcon,
   InsertCommentIcon,
+  MarkdownTableIcon,
   MoveArrowIcon,
   PasteIcon,
   SampleXmlIcon,
   SortDirIcon,
+  XPathCalcIcon,
 } from '../../shared-ui/action-icons';
 
 export interface GridContextMenuState {
@@ -37,6 +39,8 @@ interface GridContextMenuProps {
   onCopyXml: () => void;
   onCopyValues: () => void;
   onExportTableCsv?: () => void;
+  onCopyTableMarkdown?: () => void;
+  onOpenXPathColumn?: () => void;
   onPaste: (position?: 'before' | 'after') => void;
   onEditCell: () => void;
   onInsertBefore?: () => void;
@@ -67,6 +71,8 @@ export function GridContextMenu({
   onCopyXml,
   onCopyValues,
   onExportTableCsv,
+  onCopyTableMarkdown,
+  onOpenXPathColumn,
   onPaste,
   onEditCell,
   onInsertBefore,
@@ -153,6 +159,30 @@ export function GridContextMenu({
         >
           <span class="g-context-icon"><ExportCsvIcon size={14} /></span>
           <span>Export Table to CSV…</span>
+        </button>
+      ) : null}
+      {menu.tableParentId && onCopyTableMarkdown ? (
+        <button
+          type="button"
+          class="g-context-item"
+          role="menuitem"
+          data-action="copy-table-markdown"
+          onClick={() => { onCopyTableMarkdown(); onClose(); }}
+        >
+          <span class="g-context-icon"><MarkdownTableIcon size={14} /></span>
+          <span>Copy as Markdown Table</span>
+        </button>
+      ) : null}
+      {!readOnly && menu.tableParentId && onOpenXPathColumn ? (
+        <button
+          type="button"
+          class="g-context-item"
+          role="menuitem"
+          data-action="open-xpath-column"
+          onClick={() => { onOpenXPathColumn(); onClose(); }}
+        >
+          <span class="g-context-icon"><XPathCalcIcon size={14} /></span>
+          <span>XPath Calculated / Populate Column…</span>
         </button>
       ) : null}
       {!readOnly ? (

@@ -124,4 +124,5 @@ export type CompareToHostMessage =
   | { type: 'mergeDiffBatch'; diffIndices: number[]; direction: 'leftToRight' | 'rightToLeft' }
   | { type: 'applyTextContent'; targetSide: 'left' | 'right'; content: string }
   | { type: 'undoMerge' }
+  | { type: 'exportReport'; format: 'html' | 'csv' }
   | { type: 'done' };

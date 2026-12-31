@@ -115,6 +115,9 @@ export class GridViewEditController {
         replaceText: msg.replaceText,
         caseSensitive: msg.caseSensitive,
         wholeCell: msg.wholeCell,
+        useRegex: Boolean(msg.useRegex),
+        scopeTag: msg.scopeTag ?? '',
+        scopeAttr: msg.scopeAttr ?? '',
       })) as (GridEditResponse & { replacedCount?: number }) | null;
       if (!res?.success) {
         if (res?.error) void vscode.window.showWarningMessage(`Grid Editor: ${res.error}`);

@@ -423,3 +423,61 @@ export function DoneCheckIcon(p: ViewIconProps): JSX.Element {
     </IconWrap>
   );
 }
+
+export function FreezeColIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <rect x="1.5" y="2.5" width="13" height="11" stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+      <rect x="2" y="3" width="4" height="10" fill={ACCENT} fill-opacity="0.3" shape-rendering="crispEdges" />
+      <path d="M6.5 2.5V13.5M1.5 6.5H14.5" stroke={ACCENT} stroke-width="1" shape-rendering="crispEdges" />
+    </IconWrap>
+  );
+}
+
+export function DirtyMarkerIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <rect x="2.5" y="2.5" width="11" height="11" stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+      <rect x="3" y="3" width="2.5" height="10" fill={ACCENT} shape-rendering="crispEdges" />
+      <path d="M7.5 6.5H11.5M7.5 9.5H10.5" stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+    </IconWrap>
+  );
+}
+
+export function DensityIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <path d="M2.5 4H13.5M2.5 8H13.5M2.5 12H13.5" stroke={INK} stroke-width="1.15" shape-rendering="crispEdges" />
+      <path d="M11.5 2V5.5M11.5 10.5V14" stroke={ACCENT} stroke-width="1.2" shape-rendering="crispEdges" />
+    </IconWrap>
+  );
+}
+
+export function MarkdownTableIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <rect x="1.5" y="2.5" width="13" height="11" fill={FILL} stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+      <path d="M3.5 11V5.5L6 8.5L8.5 5.5V11" stroke={ACCENT} stroke-width="1.2" stroke-linecap="square" />
+      <path d="M11.5 5.5V11M9.8 9L11.5 11L13.2 9" stroke={INK} stroke-width="1.1" stroke-linecap="square" />
+    </IconWrap>
+  );
+}
+
+export function XPathCalcIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <rect x="1.5" y="2.5" width="13" height="11" stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+      <path d="M4.5 11L7 5M9.5 6.5H12.5M11 5V11" stroke={ACCENT} stroke-width="1.2" stroke-linecap="square" />
+    </IconWrap>
+  );
+}
+
+export function LookupTableIcon(p: ViewIconProps): JSX.Element {
+  return (
+    <IconWrap {...p}>
+      <rect x="1.5" y="2.5" width="5" height="11" stroke={INK} stroke-width="1" shape-rendering="crispEdges" />
+      <rect x="9.5" y="2.5" width="5" height="11" fill={FILL} stroke={ACCENT} stroke-width="1" shape-rendering="crispEdges" />
+      <path d="M6.5 8H9.5M8 6.2L9.8 8L8 9.8" stroke={ACCENT} stroke-width="1.15" stroke-linecap="square" />
+    </IconWrap>
+  );
+}

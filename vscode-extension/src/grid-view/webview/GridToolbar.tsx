@@ -7,7 +7,10 @@ import {
   CopyCsvIcon,
   CopyXmlIcon,
   DeleteIcon,
+  DensityIcon,
+  DirtyMarkerIcon,
   ExpandAllIcon,
+  FreezeColIcon,
   InsertAfterIcon,
   InsertBeforeIcon,
   OptimalWidthsIcon,
@@ -17,6 +20,7 @@ import {
   ShortcutsIcon,
   StatusIssueIcon,
   StatusValidIcon,
+  XPathCalcIcon,
 } from '../../shared-ui/action-icons';
 
 export interface GridToolbarProps {
@@ -31,12 +35,22 @@ export interface GridToolbarProps {
   canAddChild: boolean;
   hasSelection: boolean;
   hasCustomWidths: boolean;
+  stickyHeaders?: boolean;
+  freezeFirstColumn?: boolean;
+  showDirtyMarkers?: boolean;
+  dirtyCount?: number;
+  rowDensity?: 'compact' | 'comfortable';
   errorCount: number;
   warningCount: number;
   onSearchChange: (q: string) => void;
   onSearchStep: (delta: 1 | -1) => void;
   onToggleReplace?: () => void;
   onClearAllFilters?: () => void;
+  onToggleStickyHeaders?: () => void;
+  onToggleFreezeColumn?: () => void;
+  onToggleDirtyMarkers?: () => void;
+  onToggleDensity?: () => void;
+  onOpenXPathColumn?: () => void;
   onInsertBefore: () => void;
   onInsertAfter: () => void;
   onAddChild: () => void;
@@ -70,12 +84,22 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     canAddChild,
     hasSelection,
     hasCustomWidths,
+    stickyHeaders = true,
+    freezeFirstColumn = true,
+    showDirtyMarkers = true,
+    dirtyCount = 0,
+    rowDensity = 'compact',
     errorCount,
     warningCount,
     onSearchChange,
     onSearchStep,
     onToggleReplace,
     onClearAllFilters,
+    onToggleStickyHeaders,
+    onToggleFreezeColumn,
+    onToggleDirtyMarkers,
+    onToggleDensity,
+    onOpenXPathColumn,
     onInsertBefore,
     onInsertAfter,
     onAddChild,
@@ -300,6 +324,75 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
       >
         <OptimalWidthsIcon size={14} /> Optimal Widths
       </button>
+
+      {onToggleStickyHeaders ? (
+        <button
+          type="button"
+          class={`g-tb-btn${stickyHeaders ? ' g-tb-active' : ''}`}
+          data-tb-action="toggle-sticky-headers"
+          aria-pressed={stickyHeaders ? 'true' : 'false'}
+          title="Pin table column headers to top while scrolling vertically"
+          onClick={onToggleStickyHeaders}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="4" fill="var(--xve-icon-accent-fill, rgba(0,102,184,0.16))" stroke="var(--xve-icon-accent, #0066b8)" stroke-width="1" shape-rendering="crispEdges" />
+            <rect x="2" y="6.5" width="12" height="7" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges" />
+            <line x1="6.5" y1="6.5" x2="6.5" y2="13.5" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges" />
+          </svg>
+          {' '}Pin Headers
+        </button>
+      ) : null}
+
+      {onToggleFreezeColumn ? (
+        <button
+          type="button"
+          class={`g-tb-btn${freezeFirstColumn ? ' g-tb-active' : ''}`}
+          data-tb-action="toggle-freeze-col"
+          aria-pressed={freezeFirstColumn ? 'true' : 'false'}
+          title="Freeze row-index (#) and first ID column when scrolling horizontally"
+          onClick={onToggleFreezeColumn}
+        >
+          <FreezeColIcon size={14} /> Freeze ID
+        </button>
+      ) : null}
+
+      {!readOnly && onToggleDirtyMarkers ? (
+        <button
+          type="button"
+          class={`g-tb-btn${showDirtyMarkers ? ' g-tb-active' : ''}`}
+          data-tb-action="toggle-dirty-markers"
+          aria-pressed={showDirtyMarkers ? 'true' : 'false'}
+          title="Highlight cells modified since last save"
+          onClick={onToggleDirtyMarkers}
+        >
+          <DirtyMarkerIcon size={14} /> Dirty{dirtyCount > 0 ? ` (${dirtyCount})` : ''}
+        </button>
+      ) : null}
+
+      {onToggleDensity ? (
+        <button
+          type="button"
+          class={`g-tb-btn${rowDensity === 'comfortable' ? ' g-tb-active' : ''}`}
+          data-tb-action="toggle-density"
+          aria-pressed={rowDensity === 'comfortable' ? 'true' : 'false'}
+          title="Switch between Compact and Comfortable row height"
+          onClick={onToggleDensity}
+        >
+          <DensityIcon size={14} /> {rowDensity === 'comfortable' ? 'Comfortable' : 'Compact'}
+        </button>
+      ) : null}
+
+      {!readOnly && onOpenXPathColumn ? (
+        <button
+          type="button"
+          class="g-tb-btn"
+          data-tb-action="open-xpath-column"
+          title="Calculate preview column or batch-populate cells with XPath 1.0"
+          onClick={onOpenXPathColumn}
+        >
+          <XPathCalcIcon size={14} /> XPath Col
+        </button>
+      ) : null}
 
       <button
         type="button"

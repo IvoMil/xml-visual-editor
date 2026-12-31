@@ -57,6 +57,11 @@ export function mountGridView(
       case 'smartFixOptions':
         store.dispatchSmartFixOptions(message);
         break;
+      case 'gridPreferences':
+      case 'xpathPopulateResult':
+      case 'lookupReplaceResult':
+        store.dispatchHostMessage(message);
+        break;
     }
   });
 

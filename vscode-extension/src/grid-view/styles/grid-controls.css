@@ -181,7 +181,7 @@
   border: 1px solid transparent;
   border-radius: 3px;
   background: transparent;
-  color: var(--vscode-foreground, #cccccc);
+  color: var(--vscode-foreground, var(--vscode-editor-foreground, #cccccc));
   cursor: pointer;
   font: inherit;
   line-height: 16px;

@@ -7,6 +7,7 @@ import { computeGridCols } from '../model/compute-grid-cols';
 import { groupChildSegments } from '../model/group-table-runs';
 import { GridTableRegion, type GridSortColumnSpec } from './GridTableRegion';
 import { GridDiagBadges, matchNodeDiagnostics, type SmartFixAnchor } from './grid-diagnostics-ui';
+import { type GridProRenderOptions } from './grid-cell-decorations';
 import { type GridTableFilterMap } from '../model/grid-column-filter';
 import {
   hasSeparateTextValueRow,
@@ -29,6 +30,8 @@ export interface TreeRenderCtx {
   sortMap?: ReadonlyMap<string, readonly GridSortColumnSpec[]>;
   filterMap?: GridTableFilterMap;
   xpathHighlights?: ReadonlySet<string>;
+  gridPro?: GridProRenderOptions;
+  onClearXPathCalc?: (tableKey: string) => void;
   onToggleColumnSort?: (tableParentId: string, columnId: string, rowTagName: string) => void;
   onOpenColumnFilter?: (
     tableKey: string,
@@ -137,35 +140,23 @@ function renderDrillBox(
       {useSubTable && parentRow ? (
         <GridTableRegion
           key={`dtbl-${parentRow.nodeId}-${host.name}`}
-          nodes={sameNameSiblings}
-          depth={0}
-          parentNodeId={parentRow.nodeId}
-          iconKey={`${host.nodeId}#group`}
-          flipped={ctx.toggleState.isFlipped(`${host.nodeId}#group`)}
-          readOnly={ctx.readOnly}
-          selection={ctx.selection}
-          tableRuns={parentRow.tableRuns}
-          columnWidths={ctx.columnWidths}
-          diagnostics={ctx.diagnostics}
-          sortMap={ctx.sortMap}
-          filterMap={ctx.filterMap}
-          xpathHighlights={ctx.xpathHighlights}
-          onToggleColumnSort={ctx.onToggleColumnSort}
-          onOpenColumnFilter={ctx.onOpenColumnFilter}
-          onClearTableFilters={ctx.onClearTableFilters}
-          onStartResizeColumn={ctx.onStartResizeColumn}
-          onResetColumnWidth={ctx.onResetColumnWidth}
-          onOpenSmartFix={ctx.onOpenSmartFix}
-          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
-            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
-          }
+          nodes={sameNameSiblings} depth={0} parentNodeId={parentRow.nodeId}
+          iconKey={`${host.nodeId}#group`} flipped={ctx.toggleState.isFlipped(`${host.nodeId}#group`)}
+          readOnly={ctx.readOnly} selection={ctx.selection} tableRuns={parentRow.tableRuns}
+          columnWidths={ctx.columnWidths} diagnostics={ctx.diagnostics} sortMap={ctx.sortMap}
+          filterMap={ctx.filterMap} xpathHighlights={ctx.xpathHighlights}
+          gridPro={ctx.gridPro} onClearXPathCalc={ctx.onClearXPathCalc}
+          onToggleColumnSort={ctx.onToggleColumnSort} onOpenColumnFilter={ctx.onOpenColumnFilter}
+          onClearTableFilters={ctx.onClearTableFilters} onStartResizeColumn={ctx.onStartResizeColumn}
+          onResetColumnWidth={ctx.onResetColumnWidth} onOpenSmartFix={ctx.onOpenSmartFix}
+          renderDrillBox={(h, gc, pr, cid, k, pRow) => renderDrillBox(h, gc, pr, cid, ctx, k, pRow)}
           renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
         />
       ) : sameNameSiblings.length > 1 ? (
         sameNameSiblings.flatMap((sib) => renderTreeNode(sib, 0, ctx))
       ) : (
         <>
-          {renderAttributeRows(host, 0, ctx.selection)}
+          {renderAttributeRows(host, 0, ctx.selection, undefined, ctx.gridPro, ctx.readOnly)}
           {renderSegmentedChildren(host, 0, ctx)}
           {hasSeparateTextValueRow(host) ? renderTextValueRow(host, 0, ctx.selection) : null}
         </>
@@ -277,7 +268,7 @@ function renderSegmentedChildren(
       if (child.hasChildren || child.hasAttributes || child.isTableLike) {
         out.push(...renderTreeNode(child, depth, ctx));
       } else {
-        out.push(renderLeafElement(child, depth, ctx.selection, undefined, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix));
+        out.push(renderLeafElement(child, depth, ctx.selection, undefined, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro));
       }
       continue;
     }
@@ -320,28 +311,16 @@ function renderSegmentedChildren(
       out.push(
         <GridTableRegion
           key={`tbl-${groupNodeId}`}
-          nodes={seg.nodes}
-          depth={depth}
-          parentNodeId={parent.nodeId}
-          iconKey={toggleKey}
-          flipped={flipped}
-          readOnly={ctx.readOnly}
-          selection={ctx.selection}
-          tableRuns={parent.tableRuns}
-          columnWidths={ctx.columnWidths}
-          diagnostics={ctx.diagnostics}
-          sortMap={ctx.sortMap}
-          filterMap={ctx.filterMap}
-          xpathHighlights={ctx.xpathHighlights}
-          onToggleColumnSort={ctx.onToggleColumnSort}
-          onOpenColumnFilter={ctx.onOpenColumnFilter}
-          onClearTableFilters={ctx.onClearTableFilters}
-          onStartResizeColumn={ctx.onStartResizeColumn}
-          onResetColumnWidth={ctx.onResetColumnWidth}
-          onOpenSmartFix={ctx.onOpenSmartFix}
-          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
-            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
-          }
+          nodes={seg.nodes} depth={depth} parentNodeId={parent.nodeId}
+          iconKey={toggleKey} flipped={flipped} readOnly={ctx.readOnly}
+          selection={ctx.selection} tableRuns={parent.tableRuns}
+          columnWidths={ctx.columnWidths} diagnostics={ctx.diagnostics}
+          sortMap={ctx.sortMap} filterMap={ctx.filterMap} xpathHighlights={ctx.xpathHighlights}
+          gridPro={ctx.gridPro} onClearXPathCalc={ctx.onClearXPathCalc}
+          onToggleColumnSort={ctx.onToggleColumnSort} onOpenColumnFilter={ctx.onOpenColumnFilter}
+          onClearTableFilters={ctx.onClearTableFilters} onStartResizeColumn={ctx.onStartResizeColumn}
+          onResetColumnWidth={ctx.onResetColumnWidth} onOpenSmartFix={ctx.onOpenSmartFix}
+          renderDrillBox={(h, gc, pr, cid, k, pRow) => renderDrillBox(h, gc, pr, cid, ctx, k, pRow)}
           renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
         />,
       );
@@ -431,13 +410,9 @@ export function renderTreeNode(
   const childDepth = depth + 1;
 
   if (node.isTableLike) {
-    out.push(...renderAttributeRows(node, childDepth, ctx.selection));
+    out.push(...renderAttributeRows(node, childDepth, ctx.selection, undefined, ctx.gridPro, ctx.readOnly));
     out.push(...renderSegmentedChildren(node, childDepth, ctx));
   } else {
-    // Non-table container (e.g. root <modifierDisplay>, <timeSeriesModifiersDisplayConfig>):
-    // defaults to Table Mode OFF (tree view) with an XMLSpy-style ⊞ toggle in the
-    // first body row's gutter; clicking it flips the container into a 1-row table
-    // with ⊟ and ⇆ Flip controls.
     const singleTableOn = ctx.toggleState.isTableModeOn(node.nodeId, false);
     const singleFlipped = ctx.toggleState.isFlipped(node.nodeId);
     const canToggleSingleTable = node.hasChildren || node.hasAttributes;
@@ -446,28 +421,20 @@ export function renderTreeNode(
       out.push(
         <GridTableRegion
           key={`stbl-${node.nodeId}`}
-          nodes={[node]}
-          depth={depth}
-          parentNodeId={node.nodeId}
-          iconKey={node.nodeId}
-          flipped={singleFlipped}
-          selection={ctx.selection}
-          externalGutter={true}
-          columnWidths={ctx.columnWidths}
-          diagnostics={ctx.diagnostics}
-          onStartResizeColumn={ctx.onStartResizeColumn}
-          onResetColumnWidth={ctx.onResetColumnWidth}
+          nodes={[node]} depth={depth} parentNodeId={node.nodeId}
+          iconKey={node.nodeId} flipped={singleFlipped} selection={ctx.selection}
+          externalGutter={true} columnWidths={ctx.columnWidths} diagnostics={ctx.diagnostics}
+          gridPro={ctx.gridPro} onClearXPathCalc={ctx.onClearXPathCalc}
+          onStartResizeColumn={ctx.onStartResizeColumn} onResetColumnWidth={ctx.onResetColumnWidth}
           onOpenSmartFix={ctx.onOpenSmartFix}
-          renderDrillBox={(h, gc, pr, cid, k, pRow) =>
-            renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
-          }
+          renderDrillBox={(h, gc, pr, cid, k, pRow) => renderDrillBox(h, gc, pr, cid, ctx, k, pRow)}
           renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
         />,
       );
     } else {
       let offKeyPending: string | undefined = canToggleSingleTable ? node.nodeId : undefined;
       if (node.attributes.length > 0) {
-        out.push(...renderAttributeRows(node, childDepth, ctx.selection, offKeyPending));
+        out.push(...renderAttributeRows(node, childDepth, ctx.selection, offKeyPending, ctx.gridPro, ctx.readOnly));
         offKeyPending = undefined;
       }
       for (const child of node.children) {
@@ -478,7 +445,7 @@ export function renderTreeNode(
           out.push(...renderTreeNode(child, childDepth, ctx, childOff));
           offKeyPending = undefined;
         } else {
-          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix));
+          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro));
           offKeyPending = undefined;
         }
       }

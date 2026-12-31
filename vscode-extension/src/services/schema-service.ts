@@ -49,7 +49,9 @@ export class SchemaService implements vscode.Disposable {
   }
 
   async loadSchemaForDocument(document: vscode.TextDocument): Promise<SchemaLoadResult> {
-    if (document.languageId !== 'xml' || !this.engineClient.isReady()) {
+    const isXml =
+      document.languageId === 'xml' || document.uri.fsPath.toLowerCase().endsWith('.xml');
+    if (!isXml || !this.engineClient.isReady()) {
       return 'no-reference';
     }
 
@@ -112,6 +114,11 @@ export class SchemaService implements vscode.Disposable {
 
   getSchemaFilePathForId(schemaId: string): string | undefined {
     return this.schemaIdToFilePath.get(schemaId);
+  }
+
+  /** Returns the raw detected schema reference (local path or HTTP URL) for diagnostics. */
+  getDetectedSchemaRef(document: vscode.TextDocument): string | null {
+    return this.detectSchemaRef(document);
   }
 
   async resolveSchemaFilePathForDocument(

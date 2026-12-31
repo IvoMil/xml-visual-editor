@@ -20,6 +20,7 @@ target_sources(xve-core
         src/services/xml_compare_merge.cpp
         src/services/file_service.cpp
         src/services/validation_service.cpp
+        src/services/well_formedness_checker.cpp
         src/services/schema_service.cpp
         src/services/schema_graph_helpers.cpp
         src/services/schema_graph_compositor.cpp
@@ -35,6 +36,7 @@ target_sources(xve-core
         src/services/helper_data_service_insert.cpp
         src/services/helper_data_service_insert_element.cpp
         src/services/helper_data_service_tree.cpp
+        src/services/sequence_reorder_service.cpp
         src/services/service_container.cpp
         src/schema/schema_parser.cpp
         src/schema/schema_parser_compositor.cpp
@@ -110,6 +112,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_xpath_and_replace.cpp
         tests/unit/test_canonicalizer.cpp
         tests/unit/test_xml_compare.cpp
+        tests/unit/test_well_formedness.cpp
         tests/unit/test_jsonrpc_and_hardening.cpp
     )
 

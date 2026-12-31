@@ -61,6 +61,8 @@ export default [
       'src/**/webview/**/*.ts',
       'src/**/webview/**/*.tsx',
       'src/shared-protocol/**/*.tsx',
+      'src/shared-ui/**/*.ts',
+      'src/shared-ui/**/*.tsx',
     ],
     languageOptions: {
       parser: tsParser,

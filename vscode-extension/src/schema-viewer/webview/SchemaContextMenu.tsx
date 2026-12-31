@@ -10,6 +10,7 @@ import {
   ListViewIcon,
   TextViewIcon,
 } from '../../shared-protocol/view-icons';
+import { CopyXPathIcon, OpenSourceIcon, SampleXmlIcon } from '../../shared-ui/action-icons';
 
 export interface SchemaContextMenuState {
   x: number;
@@ -64,7 +65,7 @@ export function SchemaContextMenu({
             onClose();
           }}
         >
-          <span class="sv-context-icon">/</span>
+          <span class="sv-context-icon"><CopyXPathIcon size={14} /></span>
           <span>Copy XPath</span>
         </button>
       ) : null}
@@ -79,7 +80,7 @@ export function SchemaContextMenu({
             onClose();
           }}
         >
-          <span class="sv-context-icon">{'\u2197'}</span>
+          <span class="sv-context-icon"><OpenSourceIcon size={14} /></span>
           <span>
             Open XSD Source ({source.file}:{source.line})
           </span>
@@ -167,7 +168,7 @@ export function SchemaContextMenu({
           onClose();
         }}
       >
-        <span class="sv-context-icon">{'<>'}</span>
+        <span class="sv-context-icon"><SampleXmlIcon size={14} /></span>
         <span>Generate Sample XML File...</span>
       </button>
     </div>

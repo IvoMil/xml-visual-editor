@@ -258,6 +258,31 @@ void RegisterHelperHandlers(JsonRpcServer& server) {
                     {"inserted", inserted_arr},
                     {"total_inserted", result.total_inserted}};
         });
+
+    server.RegisterMethod(
+        "helper.reorderSequenceChildren",
+        [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+            if (!params.contains("doc_id") || !params["doc_id"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: doc_id");
+            }
+            if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: schema_id");
+            }
+            std::vector<std::string> element_path;
+            if (params.contains("element_path") && params["element_path"].is_array()) {
+                for (const auto& seg : params["element_path"]) {
+                    if (seg.is_string()) {
+                        element_path.push_back(seg.get<std::string>());
+                    }
+                }
+            }
+            auto result = container.GetHelperDataService()->ReorderSequenceChildren(
+                params["doc_id"].get<std::string>(), params["schema_id"].get<std::string>(), element_path);
+            return {{"success", result.success},
+                    {"changed", result.changed},
+                    {"reordered_parents", result.reordered_parents},
+                    {"new_content", result.new_content}};
+        });
 }
 
 }  // namespace xve

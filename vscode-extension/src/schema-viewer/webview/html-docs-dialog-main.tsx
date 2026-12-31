@@ -17,6 +17,7 @@ declare global {
     acquireVsCodeApi?: () => VsCodeWebviewApi;
     __htmlDocsDialogHarness?: {
       init: (data: HtmlDocsDialogInitData) => void;
+      deliverMessage: (msg: HostToHtmlDocsDialogMessage) => void;
       getOutgoingMessages: () => HtmlDocsDialogToHostMessage[];
     };
   }
@@ -37,6 +38,9 @@ function mount(): void {
     window.__htmlDocsDialogHarness = {
       init: (data: HtmlDocsDialogInitData): void => {
         pair.deliverFromHost({ type: 'init', data });
+      },
+      deliverMessage: (msg: HostToHtmlDocsDialogMessage): void => {
+        pair.deliverFromHost(msg);
       },
       getOutgoingMessages: (): HtmlDocsDialogToHostMessage[] => pair.sentToHost.slice(),
     };

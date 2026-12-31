@@ -3,6 +3,17 @@ import type {
   CompareWhitespaceMode,
   XmlCompareSettings,
 } from '../../shared-protocol/compare-protocol';
+import {
+  CopyDirectionIcon,
+  DoneCheckIcon,
+  EditCellIcon,
+  FilePickIcon,
+  NavStepIcon,
+  RefreshCompareIcon,
+  SettingsGearIcon,
+  SwapSidesIcon,
+  UndoActionIcon,
+} from '../../shared-ui/action-icons';
 
 interface CompareToolbarProps {
   leftPath: string;
@@ -84,10 +95,11 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             type="button"
             class="cmp-btn cmp-btn-pick"
             data-testid="btn-pick-left"
+            aria-label="Select new left XML file"
             title="Select new left XML file"
             onClick={() => onSelectFile('left')}
           >
-            &gt;&gt;
+            <FilePickIcon size={14} />
           </button>
         </div>
 
@@ -95,10 +107,11 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
           type="button"
           class="cmp-btn cmp-btn-swap"
           data-testid="btn-swap-sides"
+          aria-label="Swap Left and Right files"
           title="Swap Left and Right files"
           onClick={onSwapSides}
         >
-          &lt;&lt;&gt;&gt;
+          <SwapSidesIcon size={14} />
         </button>
 
         <div class="cmp-file-box">
@@ -115,10 +128,11 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             type="button"
             class="cmp-btn cmp-btn-pick"
             data-testid="btn-pick-right"
+            aria-label="Select new right XML file"
             title="Select new right XML file"
             onClick={() => onSelectFile('right')}
           >
-            &gt;&gt;
+            <FilePickIcon size={14} />
           </button>
         </div>
       </div>
@@ -133,7 +147,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             title="Re-run comparison"
             onClick={onRefreshCompare}
           >
-            Compare
+            <RefreshCompareIcon size={14} /> Compare
           </button>
           <button
             type="button"
@@ -143,7 +157,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             title="Next difference block (F7 / Alt+Down)"
             onClick={onNext}
           >
-            Next difference
+            <NavStepIcon kind="next" size={13} /> Next difference
           </button>
           <button
             type="button"
@@ -153,7 +167,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             title="Previous difference block (Shift+F7 / Alt+Up)"
             onClick={onPrev}
           >
-            Previous difference
+            <NavStepIcon kind="prev" size={13} /> Previous difference
           </button>
           <button
             type="button"
@@ -163,7 +177,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             title="First difference block"
             onClick={onFirst}
           >
-            First
+            <NavStepIcon kind="first" size={13} /> First
           </button>
           <button
             type="button"
@@ -173,7 +187,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             title="Last difference block"
             onClick={onLast}
           >
-            Last
+            <NavStepIcon kind="last" size={13} /> Last
           </button>
           <span
             class={`cmp-counter ${totalBlocks === 0 ? 'is-identical' : ''}`}
@@ -257,7 +271,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             data-testid="btn-settings"
             onClick={onOpenSettingsModal}
           >
-            Settings…
+            <SettingsGearIcon size={14} /> Settings…
           </button>
           <button
             type="button"
@@ -265,7 +279,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
             data-testid="btn-done"
             onClick={onDone}
           >
-            Done
+            <DoneCheckIcon size={14} /> Done
           </button>
         </div>
       </div>
@@ -279,7 +293,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
           aria-pressed={editMode}
           onClick={onToggleEditMode}
         >
-          Edit mode
+          <EditCellIcon size={14} /> Edit mode
         </button>
 
         {editMode ? (
@@ -296,7 +310,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
               }
               onClick={onCopyRight}
             >
-              Copy -&gt;
+              <CopyDirectionIcon dir="right" size={14} /> Copy to Right
             </button>
             <button
               type="button"
@@ -310,7 +324,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
               }
               onClick={onCopyLeft}
             >
-              Copy &lt;-
+              <CopyDirectionIcon dir="left" size={14} /> Copy to Left
             </button>
             <button
               type="button"
@@ -320,7 +334,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
               title="Undo last copy/merge action"
               onClick={onUndo}
             >
-              Undo
+              <UndoActionIcon size={14} /> Undo
             </button>
           </div>
         ) : (

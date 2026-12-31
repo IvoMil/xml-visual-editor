@@ -10,16 +10,20 @@ import {
   parseBracketList,
   rankClosestCandidates,
 } from './xml-fix-helpers';
+import { findDuplicateAttributeSpan } from './xml-fix-all-service';
 
 export { levenshteinDistance } from './xml-fix-helpers';
 
 /**
  * Provides XMLSpy-style Smart Fix / Quick Fix code actions for XSD validation
- * diagnostics emitted by the C++ SchemaValidator.
+ * and XML 1.0 well-formedness diagnostics emitted by the C++ engine.
  */
 export class XmlFixProvider implements vscode.CodeActionProvider {
   static readonly metadata: vscode.CodeActionProviderMetadata = {
-    providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    providedCodeActionKinds: [
+      vscode.CodeActionKind.QuickFix,
+      vscode.CodeActionKind.SourceFixAll.append('xmlVisualEditor'),
+    ],
   };
 
   provideCodeActions(
@@ -37,6 +41,8 @@ export class XmlFixProvider implements vscode.CodeActionProvider {
     for (const diagnostic of context.diagnostics) {
       if (diagnostic.source !== 'XML Visual Editor') continue;
 
+      this.addWellFormednessFixes(document, diagnostic, actions);
+      this.addSequenceReorderFix(document, diagnostic, actions);
       this.addMissingElementFix(document, diagnostic, actions);
       this.addMissingChoiceFixes(document, diagnostic, actions);
       this.addMissingAttributeFix(document, diagnostic, actions);
@@ -46,7 +52,110 @@ export class XmlFixProvider implements vscode.CodeActionProvider {
       this.addTooManyOccurrencesFix(document, diagnostic, actions);
     }
 
+    if (context.only?.contains(vscode.CodeActionKind.SourceFixAll)) {
+      const fixAll = new vscode.CodeAction(
+        'XVE: Fix All Safe XML Issues',
+        vscode.CodeActionKind.SourceFixAll.append('xmlVisualEditor'),
+      );
+      fixAll.command = {
+        command: 'xmlVisualEditor.fixAllSafeIssues',
+        title: 'XVE: Fix All Safe XML Issues',
+        arguments: [document.uri],
+      };
+      actions.push(fixAll);
+    }
+
     return actions;
+  }
+
+  private addWellFormednessFixes(
+    document: vscode.TextDocument,
+    diagnostic: vscode.Diagnostic,
+    actions: vscode.CodeAction[],
+  ): void {
+    const dupMatch = diagnostic.message.match(/Duplicate attribute\s+'([^']+)'\s+on element\s+'([^']+)'/);
+    if (dupMatch) {
+      const span = findDuplicateAttributeSpan(document, diagnostic.range.start.line, dupMatch[1]);
+      if (span) {
+        const remove = new vscode.CodeAction(
+          `Remove duplicate attribute '${dupMatch[1]}'`,
+          vscode.CodeActionKind.QuickFix,
+        );
+        remove.diagnostics = [diagnostic];
+        remove.isPreferred = true;
+        remove.edit = new vscode.WorkspaceEdit();
+        remove.edit.delete(
+          document.uri,
+          new vscode.Range(document.positionAt(span.start), document.positionAt(span.end)),
+        );
+        actions.push(remove);
+      }
+      return;
+    }
+
+    if (diagnostic.message.includes("must not contain '--'") || diagnostic.message.includes("must not end with '-'")) {
+      const lineIdx = diagnostic.range.start.line;
+      const lineText = document.lineAt(lineIdx).text;
+      const fixedLine = lineText.replace(/<!--([\s\S]*?)-->/g, (_f, body: string) => {
+        let next = body.replace(/--+/g, (dashes) => dashes.split('').join(' '));
+        if (next.endsWith('-')) next = `${next} `;
+        return `<!--${next}-->`;
+      });
+      if (fixedLine !== lineText) {
+        const fix = new vscode.CodeAction(
+          "Fix invalid '--' inside XML comment",
+          vscode.CodeActionKind.QuickFix,
+        );
+        fix.diagnostics = [diagnostic];
+        fix.isPreferred = true;
+        fix.edit = new vscode.WorkspaceEdit();
+        fix.edit.replace(document.uri, document.lineAt(lineIdx).range, fixedLine);
+        actions.push(fix);
+      }
+      return;
+    }
+
+    if (/Unrecognized|entity|ampersand|&/i.test(diagnostic.message)) {
+      const lineIdx = diagnostic.range.start.line;
+      const lineText = document.lineAt(lineIdx).text;
+      const fixedLine = lineText.replace(/&(?!(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z_][\w.-]*);)/g, '&amp;');
+      if (fixedLine !== lineText) {
+        const fix = new vscode.CodeAction(
+          "Escape bare '&' as '&amp;'",
+          vscode.CodeActionKind.QuickFix,
+        );
+        fix.diagnostics = [diagnostic];
+        fix.isPreferred = true;
+        fix.edit = new vscode.WorkspaceEdit();
+        fix.edit.replace(document.uri, document.lineAt(lineIdx).range, fixedLine);
+        actions.push(fix);
+      }
+    }
+  }
+
+  private addSequenceReorderFix(
+    document: vscode.TextDocument,
+    diagnostic: vscode.Diagnostic,
+    actions: vscode.CodeAction[],
+  ): void {
+    const match = diagnostic.message.match(
+      /Element\s+'([^']+)'\s+is out of sequence order in\s+'([^']+)'/,
+    );
+    if (!match) return;
+
+    const parentName = match[2];
+    const reorder = new vscode.CodeAction(
+      `Reorder children of '<${parentName}>' to match XSD sequence`,
+      vscode.CodeActionKind.QuickFix,
+    );
+    reorder.diagnostics = [diagnostic];
+    reorder.isPreferred = true;
+    reorder.command = {
+      command: 'xmlVisualEditor.reorderSequenceChildren',
+      title: `Reorder children of '<${parentName}>' to match XSD sequence`,
+      arguments: [document.uri],
+    };
+    actions.push(reorder);
   }
 
   private addMissingElementFix(

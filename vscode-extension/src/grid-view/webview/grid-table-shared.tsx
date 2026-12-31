@@ -1,5 +1,6 @@
 import { JSX } from 'preact';
 import { GridSelectionModel } from '../model/grid-selection';
+import { FlipTableSvgIcon, SortCycleIcon, TableModeOnSvgIcon } from '../../shared-ui/action-icons';
 
 export type StyleObj = Record<string, string | number>;
 
@@ -43,7 +44,7 @@ export function TableModeOnIcon({ nodeId }: { nodeId: string }): JSX.Element {
       aria-label={label}
       title={label}
     >
-      {'\u229f'}
+      <TableModeOnSvgIcon size={13} />
     </span>
   );
 }
@@ -71,7 +72,7 @@ export function FlipIcon({
       aria-label={label}
       title={label}
     >
-      {'\u21c6'}
+      <FlipTableSvgIcon size={13} />
     </span>
   );
 }
@@ -133,7 +134,6 @@ export function ColumnSortButton({
   const isSorted = rankIdx >= 0;
   const dir = isSorted ? specs[rankIdx].direction : undefined;
   const showRank = isSorted && specs.length > 1;
-  const icon = isSorted ? (dir === 'asc' ? '\u25b2' : '\u25bc') : '\u21c5';
   const title = !isSorted
     ? `Sort table by ${colName} ascending (click again for descending, then off)`
     : dir === 'asc'
@@ -154,7 +154,9 @@ export function ColumnSortButton({
         onToggleColumnSort?.(tableParentId, columnId, rowTagName);
       }}
     >
-      <span class="g-sort-icon">{icon}</span>
+      <span class="g-sort-icon">
+        <SortCycleIcon dir={dir} size={11} />
+      </span>
       {showRank ? <sup class="g-sort-rank">{rankIdx + 1}</sup> : null}
     </button>
   );

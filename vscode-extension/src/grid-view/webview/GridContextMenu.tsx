@@ -2,6 +2,24 @@ import { JSX } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { GridFocusedCell } from '../../shared-protocol/grid-protocol';
 import { DiagramViewIcon, ListViewIcon, TextViewIcon } from '../../shared-protocol/view-icons';
+import {
+  AddChildIcon,
+  AppendRowIcon,
+  CollapseAllIcon,
+  CopyCsvIcon,
+  CopyXmlIcon,
+  DeleteIcon,
+  EditCellIcon,
+  ExpandAllIcon,
+  ExportCsvIcon,
+  InsertAfterIcon,
+  InsertBeforeIcon,
+  InsertCommentIcon,
+  MoveArrowIcon,
+  PasteIcon,
+  SampleXmlIcon,
+  SortDirIcon,
+} from '../../shared-ui/action-icons';
 
 export interface GridContextMenuState {
   x: number;
@@ -110,7 +128,7 @@ export function GridContextMenu({
         data-action="copy-xml"
         onClick={() => { onCopyXml(); onClose(); }}
       >
-        <span class="g-context-icon">{'<>'}</span>
+        <span class="g-context-icon"><CopyXmlIcon size={14} /></span>
         <span>Copy XML</span>
         <span class="g-context-shortcut">Ctrl+C</span>
       </button>
@@ -121,7 +139,7 @@ export function GridContextMenu({
         data-action="copy-values"
         onClick={() => { onCopyValues(); onClose(); }}
       >
-        <span class="g-context-icon">Abc</span>
+        <span class="g-context-icon"><CopyCsvIcon size={14} /></span>
         <span>Copy Values (CSV)</span>
         <span class="g-context-shortcut">Ctrl+Shift+C</span>
       </button>
@@ -133,7 +151,7 @@ export function GridContextMenu({
           data-action="export-table-csv"
           onClick={() => { onExportTableCsv(); onClose(); }}
         >
-          <span class="g-context-icon">{'\u2913'}</span>
+          <span class="g-context-icon"><ExportCsvIcon size={14} /></span>
           <span>Export Table to CSV…</span>
         </button>
       ) : null}
@@ -146,7 +164,7 @@ export function GridContextMenu({
             data-action="paste-before"
             onClick={() => { onPaste('before'); onClose(); }}
           >
-            <span class="g-context-icon">{'\u2398'}</span>
+            <span class="g-context-icon"><PasteIcon size={14} /></span>
             <span>Paste Before</span>
             <span class="g-context-shortcut">Ctrl+V</span>
           </button>
@@ -157,7 +175,7 @@ export function GridContextMenu({
             data-action="paste-after"
             onClick={() => { onPaste('after'); onClose(); }}
           >
-            <span class="g-context-icon">{'\u2398'}</span>
+            <span class="g-context-icon"><PasteIcon size={14} /></span>
             <span>Paste After</span>
           </button>
           <button
@@ -167,7 +185,7 @@ export function GridContextMenu({
             data-action="edit-cell"
             onClick={() => { onEditCell(); onClose(); }}
           >
-            <span class="g-context-icon">{'\u270e'}</span>
+            <span class="g-context-icon"><EditCellIcon size={14} /></span>
             <span>Edit Cell</span>
             <span class="g-context-shortcut">F2</span>
           </button>
@@ -180,7 +198,7 @@ export function GridContextMenu({
               data-action="append-row-after"
               onClick={() => { onInsertAfter(); onClose(); }}
             >
-              <span class="g-context-icon">+{'\u2193'}</span>
+              <span class="g-context-icon"><InsertAfterIcon size={14} /></span>
               <span>Insert After</span>
               <span class="g-context-shortcut">Ctrl+Enter</span>
             </button>
@@ -193,7 +211,7 @@ export function GridContextMenu({
               data-action="insert-row-before"
               onClick={() => { onInsertBefore(); onClose(); }}
             >
-              <span class="g-context-icon">+{'\u2191'}</span>
+              <span class="g-context-icon"><InsertBeforeIcon size={14} /></span>
               <span>Insert Before</span>
               <span class="g-context-shortcut">Ctrl+Shift+Enter</span>
             </button>
@@ -206,7 +224,7 @@ export function GridContextMenu({
               data-action="append-row"
               onClick={() => { onAppendRow(); onClose(); }}
             >
-              <span class="g-context-icon">+{'\u21e9'}</span>
+              <span class="g-context-icon"><AppendRowIcon size={14} /></span>
               <span>Append</span>
               <span class="g-context-shortcut">Ctrl+Alt+A</span>
             </button>
@@ -219,7 +237,7 @@ export function GridContextMenu({
               data-action="add-child"
               onClick={() => { onAddChild(); onClose(); }}
             >
-              <span class="g-context-icon">{'\u21b3'}</span>
+              <span class="g-context-icon"><AddChildIcon size={14} /></span>
               <span>Add Child</span>
               <span class="g-context-shortcut">Ctrl+Alt+Enter</span>
             </button>
@@ -232,7 +250,7 @@ export function GridContextMenu({
               data-action="insert-comment"
               onClick={() => { onInsertComment(); onClose(); }}
             >
-              <span class="g-context-icon">{'<!--'}</span>
+              <span class="g-context-icon"><InsertCommentIcon size={14} /></span>
               <span>Insert Comment</span>
               <span class="g-context-shortcut">Ctrl+K</span>
             </button>
@@ -248,7 +266,7 @@ export function GridContextMenu({
           data-action="expand-fully"
           onClick={() => { onExpandFully(); onClose(); }}
         >
-          <span class="g-context-icon">{'\u229e'}</span>
+          <span class="g-context-icon"><ExpandAllIcon size={14} /></span>
           <span>Expand Fully</span>
         </button>
       ) : null}
@@ -260,7 +278,7 @@ export function GridContextMenu({
           data-action="collapse-unselected"
           onClick={() => { onCollapseUnselected(); onClose(); }}
         >
-          <span class="g-context-icon">{'\u229f'}</span>
+          <span class="g-context-icon"><CollapseAllIcon size={14} /></span>
           <span>Collapse Unselected</span>
         </button>
       ) : null}
@@ -275,7 +293,7 @@ export function GridContextMenu({
               data-action="move-up"
               onClick={() => { onMoveUp(); onClose(); }}
             >
-              <span class="g-context-icon">{'\u2191'}</span>
+              <span class="g-context-icon"><MoveArrowIcon dir="up" size={14} /></span>
               <span>Move Up</span>
               <span class="g-context-shortcut">Alt+Up</span>
             </button>
@@ -288,7 +306,7 @@ export function GridContextMenu({
               data-action="move-down"
               onClick={() => { onMoveDown(); onClose(); }}
             >
-              <span class="g-context-icon">{'\u2193'}</span>
+              <span class="g-context-icon"><MoveArrowIcon dir="down" size={14} /></span>
               <span>Move Down</span>
               <span class="g-context-shortcut">Alt+Down</span>
             </button>
@@ -302,7 +320,7 @@ export function GridContextMenu({
                 data-action="move-left"
                 onClick={() => { onMoveLeft(); onClose(); }}
               >
-                <span class="g-context-icon">{'\u2190'}</span>
+                <span class="g-context-icon"><MoveArrowIcon dir="left" size={14} /></span>
                 <span>Move Left</span>
                 <span class="g-context-shortcut">Alt+Left</span>
               </button>
@@ -313,7 +331,7 @@ export function GridContextMenu({
                 data-action="move-right"
                 onClick={() => { onMoveRight(); onClose(); }}
               >
-                <span class="g-context-icon">{'\u2192'}</span>
+                <span class="g-context-icon"><MoveArrowIcon dir="right" size={14} /></span>
                 <span>Move Right</span>
                 <span class="g-context-shortcut">Alt+Right</span>
               </button>
@@ -329,7 +347,7 @@ export function GridContextMenu({
                 data-action="sort-asc"
                 onClick={() => { onSortColumn('asc'); onClose(); }}
               >
-                <span class="g-context-icon">{'\u25b2'}</span>
+                <span class="g-context-icon"><SortDirIcon dir="asc" size={14} /></span>
                 <span>Sort Table Ascending</span>
               </button>
               <button
@@ -339,7 +357,7 @@ export function GridContextMenu({
                 data-action="sort-desc"
                 onClick={() => { onSortColumn('desc'); onClose(); }}
               >
-                <span class="g-context-icon">{'\u25bc'}</span>
+                <span class="g-context-icon"><SortDirIcon dir="desc" size={14} /></span>
                 <span>Sort Table Descending</span>
               </button>
               {hasActiveTableSort && onClearTableSort ? (
@@ -350,7 +368,7 @@ export function GridContextMenu({
                   data-action="sort-clear"
                   onClick={() => { onClearTableSort(); onClose(); }}
                 >
-                  <span class="g-context-icon">{'\u2715'}</span>
+                  <span class="g-context-icon"><DeleteIcon size={14} /></span>
                   <span>Clear Table Sort</span>
                 </button>
               ) : null}
@@ -363,7 +381,7 @@ export function GridContextMenu({
             data-action="delete"
             onClick={() => { onDeleteSelection(); onClose(); }}
           >
-            <span class="g-context-icon">{'\u2715'}</span>
+            <span class="g-context-icon"><DeleteIcon size={14} /></span>
             <span>Delete Selection</span>
             <span class="g-context-shortcut">Del</span>
           </button>
@@ -379,7 +397,7 @@ export function GridContextMenu({
             data-action="open-xsd-diagram"
             onClick={() => { onOpenXsdView('diagram', menu.cell); onClose(); }}
           >
-            <span class="g-context-icon"><DiagramViewIcon size={13} /></span>
+            <span class="g-context-icon"><DiagramViewIcon size={14} /></span>
             <span>Open in XSD Diagram View</span>
           </button>
           <button
@@ -389,7 +407,7 @@ export function GridContextMenu({
             data-action="open-xsd-list"
             onClick={() => { onOpenXsdView('list', menu.cell); onClose(); }}
           >
-            <span class="g-context-icon"><ListViewIcon size={13} /></span>
+            <span class="g-context-icon"><ListViewIcon size={14} /></span>
             <span>Open in XSD List View</span>
           </button>
           {onGenerateSampleXml ? (
@@ -400,7 +418,7 @@ export function GridContextMenu({
               data-action="generate-sample-xml"
               onClick={() => { onGenerateSampleXml(); onClose(); }}
             >
-              <span class="g-context-icon">{'<>'}</span>
+              <span class="g-context-icon"><SampleXmlIcon size={14} /></span>
               <span>Generate Sample XML File...</span>
             </button>
           ) : null}
@@ -413,7 +431,7 @@ export function GridContextMenu({
           data-action="open-schema-viewer"
           onClick={() => { onOpenSchemaViewer(menu.cell); onClose(); }}
         >
-          <span class="g-context-icon"><DiagramViewIcon size={13} /></span>
+          <span class="g-context-icon"><DiagramViewIcon size={14} /></span>
           <span>Open &lt;{menu.cell.label}&gt; in XSD Diagram View</span>
         </button>
       )}
@@ -424,7 +442,7 @@ export function GridContextMenu({
         data-action="switch-text-view"
         onClick={() => { onSwitchToTextView(menu.cell); onClose(); }}
       >
-        <span class="g-context-icon"><TextViewIcon size={13} /></span>
+        <span class="g-context-icon"><TextViewIcon size={14} /></span>
         <span>Switch to Text View</span>
       </button>
     </div>

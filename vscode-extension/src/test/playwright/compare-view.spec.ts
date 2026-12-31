@@ -340,4 +340,122 @@ test.describe('XML Compare & Merge View (Real Grid Compare + Total Commander Con
     expect(applyMsg?.content).toContain('<rows>0</rows>');
     expect(errors).toEqual([]);
   });
+
+  test('renders sleek Style A SVG icons in Compare toolbar and highlights pre-root & post-root comment diffs in Grid Compare', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto(getCompareHarnessUrl());
+    await page.waitForFunction(() =>
+      Boolean((window as unknown as { __xveCompareHarness?: unknown }).__xveCompareHarness),
+    );
+
+    const rightWithComments: GridTreeNodeData = {
+      ...makeGridTree('0', 'a', '62'),
+      preRootComments: [
+        {
+          nodeId: '/#comment[1]',
+          name: '#comment',
+          type: 'comment',
+          value: ' Header comment 1 ',
+          line: 2,
+          column: 1,
+          childCount: 0,
+          isTableCandidate: false,
+          siblingIndex: 0,
+          siblingCount: 1,
+          attributes: [],
+          children: [],
+        },
+      ],
+      postRootComments: [
+        {
+          nodeId: '/#comment[1]',
+          name: '#comment',
+          type: 'comment',
+          value: ' Footer comment ',
+          line: 10,
+          column: 1,
+          childCount: 0,
+          isTableCandidate: false,
+          siblingIndex: 0,
+          siblingCount: 1,
+          attributes: [],
+          children: [],
+        },
+      ],
+    };
+
+    const commentState: CompareSessionState = {
+      ...SAMPLE_GRID_STATE,
+      settings: { ...DEFAULT_XML_COMPARE_SETTINGS, viewMode: 'grid', ignoreComments: false },
+      leftGridTree: makeGridTree('0', 'a', '62'),
+      rightGridTree: rightWithComments,
+      diffs: [
+        {
+          diffIndex: 0,
+          kind: 'added',
+          nodeKind: 'comment',
+          path: '/#comment[1]',
+          leftNodeId: '',
+          rightNodeId: '/#comment[1]',
+          leftParentId: '/',
+          rightParentId: '/',
+          attrName: '',
+          leftInsertPos: 0,
+          rightInsertPos: 0,
+          leftValue: '',
+          rightValue: ' Header comment 1 ',
+          leftXml: '',
+          rightXml: '<!-- Header comment 1 -->',
+          leftLine: 0,
+          rightLine: 2,
+          gridRowIndex: 0,
+        },
+        {
+          diffIndex: 1,
+          kind: 'added',
+          nodeKind: 'comment',
+          path: '/#comment[1]',
+          leftNodeId: '',
+          rightNodeId: '/#comment[1]',
+          leftParentId: '/',
+          rightParentId: '/',
+          attrName: '',
+          leftInsertPos: -1,
+          rightInsertPos: -1,
+          leftValue: '',
+          rightValue: ' Footer comment ',
+          leftXml: '',
+          rightXml: '<!-- Footer comment -->',
+          leftLine: 0,
+          rightLine: 10,
+          gridRowIndex: 9,
+        },
+      ],
+    };
+
+    await page.evaluate((st) => {
+      (
+        window as unknown as { __xveCompareHarness: { deliver: (m: unknown) => void } }
+      ).__xveCompareHarness.deliver({ type: 'setState', state: st });
+    }, commentState);
+
+    // Style A SVG icons in file pickers & swap (zero raw >> or <<>> text)
+    await expect(page.getByTestId('btn-pick-left').locator('svg')).toHaveCount(1);
+    await expect(page.getByTestId('btn-swap-sides').locator('svg')).toHaveCount(1);
+    await expect(page.getByTestId('btn-pick-right').locator('svg')).toHaveCount(1);
+    await expect(page.getByTestId('btn-swap-sides')).not.toContainText('<<>>');
+    await expect(page.getByTestId('btn-settings').locator('svg')).toHaveCount(1);
+
+    // Both pre-root AND post-root comments highlighted as .cmp-g-added in right grid pane
+    await expect(page.getByTestId('diff-counter')).toHaveText('Diff 1 / 2');
+    await expect(
+      page.getByTestId('compare-grid-right').locator('.g-row.r-comment.cmp-g-added'),
+    ).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
 });

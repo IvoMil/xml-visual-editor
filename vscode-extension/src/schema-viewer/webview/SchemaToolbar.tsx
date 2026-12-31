@@ -6,6 +6,12 @@ import {
   SchemaViewMode,
 } from '../../shared-protocol/schema-viewer-protocol';
 import { DiagramViewIcon, GridViewIcon, ListViewIcon } from '../../shared-protocol/view-icons';
+import {
+  ExportSvgIcon,
+  HtmlDocsIcon,
+  SampleXmlIcon,
+  ShortcutsIcon,
+} from '../../shared-ui/action-icons';
 import { SchemaSearchHit } from '../model/schema-store';
 import {
   DIAGRAM_THEME_CHOICES,
@@ -37,6 +43,7 @@ interface SchemaToolbarProps {
   diagramTheme?: DiagramThemeId;
   onChangeDiagramTheme?: (theme: DiagramThemeId) => void;
   onGenerateSampleXml: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
@@ -180,13 +187,25 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
         <div class="sv-toolbar-group">
           <button
             type="button"
-            class="sv-btn"
+            class="sv-btn sv-icon-btn"
             data-action="generate-sample-xml"
             title="Generate Sample XML File from Schema"
             onClick={props.onGenerateSampleXml}
           >
-            Sample XML
+            <SampleXmlIcon size={14} /> Sample XML
           </button>
+          {props.onOpenShortcuts ? (
+            <button
+              type="button"
+              class="sv-btn sv-icon-btn"
+              data-sv-action="shortcuts"
+              aria-label="Keyboard Shortcuts"
+              title="Keyboard Shortcuts (?)"
+              onClick={props.onOpenShortcuts}
+            >
+              <ShortcutsIcon size={14} />
+            </button>
+          ) : null}
         </div>
 
         {viewMode === 'diagram' ? (
@@ -242,21 +261,21 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
               </button>
               <button
                 type="button"
-                class="sv-btn"
+                class="sv-btn sv-icon-btn"
                 onClick={props.onExportSvg}
                 title="Export SVG diagram"
               >
-                SVG
+                <ExportSvgIcon size={14} /> SVG
               </button>
               {props.onExportHtmlDocs ? (
                 <button
                   type="button"
-                  class="sv-btn"
+                  class="sv-btn sv-icon-btn"
                   data-sv-action="export-html-docs"
                   onClick={props.onExportHtmlDocs}
                   title="Export standalone offline HTML schema documentation"
                 >
-                  HTML Docs
+                  <HtmlDocsIcon size={14} /> HTML Docs
                 </button>
               ) : null}
               {props.onChangeDiagramTheme ? (

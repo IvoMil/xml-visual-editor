@@ -6,16 +6,17 @@ Text View enhances VS Code's native XML editor with schema-aware completions, ho
 
 ## Editor Tab Header Toolbar & Tools Menu
 
-When editing an `.xml` document in Text View, the tab header groups controls into two sections separated by a divider:
+When editing an `.xml` document in Text View, the tab header groups controls into three consistent sections separated by dividers:
 
 ![Text View tab header toolbar icons](../../vscode-extension/resources/screenshots/text-view-toolbar-light.png)
 
 | Group | Controls (left to right) |
 |---|---|
-| **View Switchers** | **Open Synchronized Split View (Text + Grid)** · **Toggle Grid Editor** · **XSD Diagram View (new tab)** |
-| **Editing & Validation** | **Validation Status** (`✓` green / `!` red — click to re-validate unsaved edits) · **Pretty-Print** · **Insert Required** toggle (lightning bolt) · **XML Visual Editor Tools** dropdown (mirrors the `…` More Actions overflow menu in identical order) |
+| **View Switchers** | **Toggle Grid Editor** · **XSD Diagram View (new tab)** |
+| **Split & Compare** | **Open Synchronized Split View (Text + Grid)** · **Semantic Diff With Another XML File…** |
+| **Validation, Editing & Settings** | **Validation Status** (`✓` green / `!` red — click to re-validate unsaved edits) · **Pretty-Print** · **Insert Required** toggle (lightning bolt) · **XML Visual Editor Tools** dropdown (mirrors the `…` More Actions overflow menu in identical order) · **XVE Settings** (gear icon) |
 
-Click the wrench/screwdriver icon to open the **XML Visual Editor Tools** menu, or use VS Code's `Text Editor ▾` dropdown to switch editor views:
+Click the sliders icon to open the **XML Visual Editor Tools** menu, or use VS Code's `Text Editor ▾` dropdown to switch editor views:
 
 ![XML Visual Editor Tools dropdown menu](../../vscode-extension/resources/screenshots/text-view-tools-menu-light.png)
 

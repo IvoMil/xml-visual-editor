@@ -24,6 +24,36 @@ auto FindElementChildAt(pugi::xml_node parent, int index) -> pugi::xml_node {
     return {};
 }
 
+auto FindDocumentComment(pugi::xml_document& doc,
+                         pugi::xml_node root,
+                         const std::string& node_id,
+                         bool pre_root) -> pugi::xml_node {
+    constexpr std::string_view kPrefix = "/#comment[";
+    if (!node_id.starts_with(kPrefix)) return {};
+    const auto rb = node_id.find(']', kPrefix.size());
+    if (rb == std::string::npos) return {};
+    int target_idx = 0;
+    try {
+        target_idx = std::stoi(node_id.substr(kPrefix.size(), rb - kPrefix.size()));
+    } catch (...) {
+        return {};
+    }
+    if (target_idx < 1) return {};
+    bool seen_root = false;
+    int idx = 0;
+    for (auto ch = doc.first_child(); ch; ch = ch.next_sibling()) {
+        if (ch == root) {
+            seen_root = true;
+            continue;
+        }
+        if (ch.type() != pugi::node_comment) continue;
+        if ((pre_root && !seen_root) || (!pre_root && seen_root)) {
+            if (++idx == target_idx) return ch;
+        }
+    }
+    return {};
+}
+
 }  // namespace
 
 auto DocumentServiceImpl::MergeXmlDiff(std::string_view target_xml,
@@ -78,25 +108,44 @@ auto DocumentServiceImpl::MergeXmlDiff(std::string_view target_xml,
             attr.set_value(source_val.c_str());
         }
     } else if (diff.node_kind == "comment") {
+        const bool is_doc_scope =
+            target_parent_id == "/" || target_node_id.starts_with("/#comment[");
+        const bool pre_root = target_insert_pos == 0;
         if (is_delete) {
-            pugi::xml_node target = grid_edit::ResolveNodeById(root, target_node_id);
+            pugi::xml_node target = is_doc_scope
+                                        ? FindDocumentComment(doc, root, target_node_id, pre_root)
+                                        : grid_edit::ResolveNodeById(root, target_node_id);
+            if (!target && is_doc_scope) {
+                target = FindDocumentComment(doc, root, target_node_id, !pre_root);
+            }
             if (!target) {
                 res.error = "Target comment not found: " + target_node_id;
                 return res;
             }
             target.parent().remove_child(target);
         } else if (is_insert) {
-            pugi::xml_node parent = grid_edit::ResolveNodeById(root, target_parent_id);
-            if (!parent) {
-                res.error = "Target parent not found: " + target_parent_id;
-                return res;
+            if (is_doc_scope) {
+                pugi::xml_node c = pre_root ? doc.insert_child_before(pugi::node_comment, root)
+                                            : doc.append_child(pugi::node_comment);
+                c.set_value(grid_edit::SanitizeXmlCommentText(source_val).c_str());
+            } else {
+                pugi::xml_node parent = grid_edit::ResolveNodeById(root, target_parent_id);
+                if (!parent) {
+                    res.error = "Target parent not found: " + target_parent_id;
+                    return res;
+                }
+                pugi::xml_node ref = FindElementChildAt(parent, target_insert_pos);
+                pugi::xml_node c = ref ? parent.insert_child_before(pugi::node_comment, ref)
+                                       : parent.append_child(pugi::node_comment);
+                c.set_value(grid_edit::SanitizeXmlCommentText(source_val).c_str());
             }
-            pugi::xml_node ref = FindElementChildAt(parent, target_insert_pos);
-            pugi::xml_node c = ref ? parent.insert_child_before(pugi::node_comment, ref)
-                                   : parent.append_child(pugi::node_comment);
-            c.set_value(grid_edit::SanitizeXmlCommentText(source_val).c_str());
         } else {
-            pugi::xml_node target = grid_edit::ResolveNodeById(root, target_node_id);
+            pugi::xml_node target = is_doc_scope
+                                        ? FindDocumentComment(doc, root, target_node_id, pre_root)
+                                        : grid_edit::ResolveNodeById(root, target_node_id);
+            if (!target && is_doc_scope) {
+                target = FindDocumentComment(doc, root, target_node_id, !pre_root);
+            }
             if (!target) {
                 res.error = "Target comment not found: " + target_node_id;
                 return res;

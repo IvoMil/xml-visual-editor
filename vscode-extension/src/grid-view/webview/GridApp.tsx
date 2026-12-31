@@ -25,6 +25,7 @@ import {
 import { GridInlineEditor, InlineEditSession } from './GridInlineEditor';
 import { GridReplaceBar, GridReplaceScope } from './GridReplaceBar';
 import { GridToolbar } from './GridToolbar';
+import { GridDiagnosticsOverlay, type SmartFixAnchor } from './grid-diagnostics-ui';
 import { renderCommentRow, renderTreeNode } from './GridTreeView';
 import { collectDomReplaceTargets, syncGridFocusDecorations } from './grid-focus-dom';
 import {
@@ -60,6 +61,8 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [wholeCell, setWholeCell] = useState(false);
   const [replaceScope, setReplaceScope] = useState<GridReplaceScope>('all');
+  const [smartFixAnchor, setSmartFixAnchor] = useState<SmartFixAnchor | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const editSessionRef = useRef<InlineEditSession | null>(null);
   editSessionRef.current = editSession;
@@ -160,7 +163,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       e.preventDefault();
       store.pasteText(text, getActiveColumnOrder());
     };
-    const onGlobalClick = (): void => setContextMenu(null);
+    const onGlobalClick = (): void => { setContextMenu(null); setSmartFixAnchor(null); };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('paste', onPaste);
     document.addEventListener('click', onGlobalClick);
@@ -285,13 +288,9 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       });
     },
     onResetColumnWidth: (cid: string): void => {
-      setColumnWidths((prev) => {
-        if (!prev.has(cid)) return prev;
-        const next = new Map(prev);
-        next.delete(cid);
-        return next;
-      });
+      setColumnWidths((prev) => { if (!prev.has(cid)) return prev; const next = new Map(prev); next.delete(cid); return next; });
     },
+    onOpenSmartFix: (anchor: SmartFixAnchor): void => setSmartFixAnchor(anchor),
   };
 
   return (
@@ -305,14 +304,12 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
           });
         }
       }}
-      onClick={(e) => {
-        if (suppressNextClickRef.current) {
-          suppressNextClickRef.current = false;
-          return;
-        }
-        setContextMenu(null);
-        if (containerRef.current) handleGridClickEvent(e, containerRef.current, store);
-      }}
+        onClick={(e) => {
+          if (suppressNextClickRef.current) { suppressNextClickRef.current = false; return; }
+          setContextMenu(null);
+          setSmartFixAnchor(null);
+          if (containerRef.current) handleGridClickEvent(e, containerRef.current, store);
+        }}
       onDblClick={(e) => {
         if (!containerRef.current || store.isReadOnly()) return;
         const session = buildDoubleClickEditSession(e, containerRef.current, store);
@@ -358,22 +355,23 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         onInsertAfter={() => runAction('insertAfter')}
         onAddChild={() => runAction('addChild')}
         onDeleteSelection={() => store.deleteSelection()}
-        onCopyXml={() => {
-          const text = store.copySelection('xml');
-          if (text) void navigator.clipboard?.writeText(text).catch(() => {});
-        }}
-        onCopyValues={() => {
-          const text = store.copySelection('values');
-          if (text) void navigator.clipboard?.writeText(text).catch(() => {});
-        }}
+        onCopyXml={() => { const text = store.copySelection('xml'); if (text) void navigator.clipboard?.writeText(text).catch(() => {}); }}
+        onCopyValues={() => { const text = store.copySelection('values'); if (text) void navigator.clipboard?.writeText(text).catch(() => {}); }}
         onPaste={triggerPasteFromClipboard}
         onExpandFully={() => store.expandFully()}
         onCollapseUnselected={() => store.collapseUnselected()}
         onOptimalWidths={() => setColumnWidths(new Map())}
         onValidate={() => store.requestValidate()}
-        onGenerateSampleXml={
-          store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined
-        }
+        onGenerateSampleXml={store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
+      <GridDiagnosticsOverlay
+        store={store}
+        containerRef={containerRef}
+        anchor={smartFixAnchor}
+        onSetAnchor={setSmartFixAnchor}
+        shortcutsOpen={shortcutsOpen}
+        onSetShortcutsOpen={setShortcutsOpen}
       />
       {replaceOpen && !store.isReadOnly() ? (
         <GridReplaceBar

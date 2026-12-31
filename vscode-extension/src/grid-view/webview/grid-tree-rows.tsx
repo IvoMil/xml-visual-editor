@@ -1,7 +1,10 @@
 import { JSX } from 'preact';
 import { GridNode } from '../model/grid-node';
 import { GridSelectionModel } from '../model/grid-selection';
+import type { GridValidationDiagnostic } from '../../shared-protocol/grid-protocol';
+import { GridDiagBadges, matchNodeDiagnostics, type SmartFixAnchor } from './grid-diagnostics-ui';
 import { StyleObj } from './grid-table-shared';
+import { TableModeOffSvgIcon } from '../../shared-ui/action-icons';
 
 export function hasSeparateTextValueRow(node: GridNode): boolean {
   return node.hasAttributes && !node.hasChildren && !node.isTableLike && !!node.value;
@@ -37,7 +40,7 @@ export function IndentCells({
             aria-label="Table-mode OFF (click or F12 to show as table)"
             title="Table-mode OFF (click or F12 to show as table)"
           >
-            {'\u229e'}
+            <TableModeOffSvgIcon size={13} />
           </span>
         ) : null}
       </span>,
@@ -124,19 +127,27 @@ export function renderLeafElement(
   depth: number,
   selection: GridSelectionModel,
   offIconKey?: string,
+  diagnostics?: readonly GridValidationDiagnostic[],
+  readOnly?: boolean,
+  onOpenSmartFix?: (anchor: SmartFixAnchor) => void,
 ): JSX.Element {
   const isSel = selection.hasRow(child.nodeId);
+  const diag = matchNodeDiagnostics(child, diagnostics);
   return (
     <div
       key={child.nodeId}
-      class={`g-row r-elem d-${depth}${isSel ? ' selected' : ''}`}
+      class={`g-row r-elem d-${depth}${isSel ? ' selected' : ''}${diag.cls}`}
       data-node-id={child.nodeId}
       data-node-type="element"
       data-depth={depth}
       style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} offIconKey={offIconKey} />
-      <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>
+      <span
+        class={`g-cell c-name${diag.cls}`}
+        title={diag.title}
+        style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}
+      >
         <span class="expand-spacer" />
         <span class="node-icon element-icon">{'<>'}</span>
         <span class="node-name">{child.name}</span>
@@ -146,6 +157,7 @@ export function renderLeafElement(
             <span class="sibling-index">{`<${child.siblingIndex}>`}</span>
           </>
         ) : null}
+        <GridDiagBadges match={diag} nodeId={child.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
       </span>
       <span class="g-cell c-value g-editable" style={{ gridColumn: `${depth + 2} / -1` }}>
         {child.value}

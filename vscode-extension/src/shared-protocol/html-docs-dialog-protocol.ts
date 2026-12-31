@@ -8,11 +8,20 @@ export interface HtmlDocsPartialContext {
   sourceLine?: number;
 }
 
+export interface HtmlDocsBatchModeInfo {
+  schemaCount: number;
+  sourceFileCount: number;
+  defaultOutputDir: string;
+  schemaNames?: string[];
+  skippedXmlFiles?: Array<{ fileName: string; reason: string }>;
+}
+
 export interface HtmlDocsDialogInitData {
   schemaFileName: string;
   schemaBaseName: string;
   schemaFilePath: string;
   partialContext?: HtmlDocsPartialContext;
+  batchMode?: HtmlDocsBatchModeInfo;
   defaultDiagramTheme: DiagramThemeId;
   activeVsCodeThemeKind: 'light' | 'dark' | 'highContrast' | 'highContrastLight';
   defaultScope: 'full' | 'subtree';
@@ -25,14 +34,18 @@ export interface HtmlDocsDialogSelection {
   includeDiagrams: boolean;
   includeChildDiagrams: boolean;
   diagramTheme: DiagramThemeId;
+  outputDir?: string;
+  generateIndex?: boolean;
 }
 
 export type HostToHtmlDocsDialogMessage =
   | { type: 'init'; data: HtmlDocsDialogInitData }
+  | { type: 'outputDirSelected'; path: string }
   | { type: 'error'; message: string };
 
 export type HtmlDocsDialogToHostMessage =
   | { type: 'ready' }
+  | { type: 'browseOutputDir' }
   | { type: 'submit'; selection: HtmlDocsDialogSelection }
   | { type: 'cancel' };
 

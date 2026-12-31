@@ -37,6 +37,8 @@ import { TagAutoCloseService } from './services/tag-autoclose';
 import { registerElementInsertionCommands } from './commands/element-insertion-commands';
 import { registerXmlCommands } from './commands/xml-commands';
 import { registerViewSwitchCommands } from './commands/view-switch-commands';
+import { registerBatchAndFixCommands } from './commands/batch-and-fix-commands';
+import { registerQolCommands } from './commands/qol-commands';
 import { GridViewPanel } from './grid-view/grid-view-panel';
 import { SchemaViewerPanel } from './schema-viewer/schema-viewer-panel';
 import {
@@ -269,6 +271,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     schemaViewerProvider,
     schemaService,
   });
+  registerBatchAndFixCommands({
+    context,
+    engineClient,
+    schemaService,
+    validationService,
+  });
+  registerQolCommands({
+    context,
+    engineClient,
+    statusBar,
+  });
   context.subscriptions.push(
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequired', toggleInsertRequired),
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequiredActive', toggleInsertRequired),
@@ -289,6 +302,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.commands.executeCommand('xmlVisualEditor.validateDocument'),
     ),
     vscode.commands.registerCommand('xmlVisualEditor.editorTitleSep', () => undefined),
+    vscode.commands.registerCommand('xmlVisualEditor.editorTitleSep2', () => undefined),
     vscode.commands.registerCommand('xmlVisualEditor.newXmlFromSchema', () =>
       openNewXmlFromSchemaWizard(context, engineClient, schemaService),
     ),

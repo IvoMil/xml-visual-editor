@@ -64,6 +64,10 @@ struct CompareContext {
                 d.left_node_id = node_id;
                 d.right_parent_id = parent_id;
                 d.right_insert_pos = insert_pos;
+                if (parent_id == "/") {
+                    d.left_parent_id = parent_id;
+                    d.left_insert_pos = insert_pos;
+                }
                 d.left_value = val;
                 d.left_xml = SerializeNodeXml(node);
                 d.left_line = line;
@@ -71,6 +75,10 @@ struct CompareContext {
                 d.right_node_id = node_id;
                 d.left_parent_id = parent_id;
                 d.left_insert_pos = insert_pos;
+                if (parent_id == "/") {
+                    d.right_parent_id = parent_id;
+                    d.right_insert_pos = insert_pos;
+                }
                 d.right_value = val;
                 d.right_xml = SerializeNodeXml(node);
                 d.right_line = line;
@@ -336,6 +344,75 @@ struct CompareContext {
             ++next_r;
         }
     }
+
+    void CompareDocumentComments(pugi::xml_document& ldoc,
+                                 pugi::xml_node lroot,
+                                 pugi::xml_document& rdoc,
+                                 pugi::xml_node rroot,
+                                 bool pre_root) {
+        if (opts.ignore_comments) return;
+
+        auto collect = [&](pugi::xml_document& doc, pugi::xml_node root) {
+            std::vector<std::pair<pugi::xml_node, std::string>> list;
+            bool seen_root = false;
+            int idx = 0;
+            for (auto ch = doc.first_child(); ch; ch = ch.next_sibling()) {
+                if (ch == root) {
+                    seen_root = true;
+                    continue;
+                }
+                if (ch.type() != pugi::node_comment) continue;
+                if (pre_root && !seen_root) {
+                    ++idx;
+                    list.emplace_back(ch, "/#comment[" + std::to_string(idx) + "]");
+                } else if (!pre_root && seen_root) {
+                    ++idx;
+                    list.emplace_back(ch, "/#comment[" + std::to_string(idx) + "]");
+                }
+            }
+            return list;
+        };
+
+        auto llist = collect(ldoc, lroot);
+        auto rlist = collect(rdoc, rroot);
+        const int insert_pos = pre_root ? 0 : -1;
+        const std::size_t common = std::min(llist.size(), rlist.size());
+
+        for (std::size_t i = 0; i < common; ++i) {
+            const auto& [ln, lid] = llist[i];
+            const auto& [rn, rid] = rlist[i];
+            const bool eq = NormalizeVal(ln.value(), opts) == NormalizeVal(rn.value(), opts);
+            const int ll = OffsetToLine(left_lines, ln.offset_debug());
+            const int rl = OffsetToLine(right_lines, rn.offset_debug());
+            int cdiff = -1;
+            if (!eq) {
+                XmlCompareDiff d;
+                d.kind = "modified";
+                d.node_kind = "comment";
+                d.path = lid;
+                d.left_node_id = lid;
+                d.right_node_id = rid;
+                d.left_parent_id = "/";
+                d.right_parent_id = "/";
+                d.left_insert_pos = insert_pos;
+                d.right_insert_pos = insert_pos;
+                d.left_value = ln.value();
+                d.right_value = rn.value();
+                d.left_line = ll;
+                d.right_line = rl;
+                cdiff = AddDiff(std::move(d));
+            }
+            PushRow({0, 0, "comment", eq ? "equal" : "modified", cdiff,
+                     "#comment", ln.value(), lid, ll,
+                     "#comment", rn.value(), rid, rl});
+        }
+        for (std::size_t i = common; i < llist.size(); ++i) {
+            EmitSubtreeOnly(llist[i].first, llist[i].second, "/", insert_pos, 0, true, true);
+        }
+        for (std::size_t i = common; i < rlist.size(); ++i) {
+            EmitSubtreeOnly(rlist[i].first, rlist[i].second, "/", insert_pos, 0, false, true);
+        }
+    }
 };
 
 }  // namespace
@@ -373,7 +450,9 @@ auto DocumentServiceImpl::CompareXml(std::string_view left_xml,
     const auto llines = BuildLineStarts(left_xml);
     const auto rlines = BuildLineStarts(right_xml);
     CompareContext ctx{options, llines, rlines, {}, {}};
+    ctx.CompareDocumentComments(ldoc, lroot, rdoc, rroot, true);
     ctx.CompareElements(lroot, "/" + std::string(lroot.name()), rroot, "/" + std::string(rroot.name()), 0);
+    ctx.CompareDocumentComments(ldoc, lroot, rdoc, rroot, false);
 
     res.success = true;
     res.grid_rows = std::move(ctx.rows);

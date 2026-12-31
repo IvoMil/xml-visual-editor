@@ -1,6 +1,23 @@
 import { JSX, RefObject } from 'preact';
 import { useState } from 'preact/hooks';
 import { FunnelIcon } from './grid-table-shared';
+import {
+  AddChildIcon,
+  CollapseAllIcon,
+  CopyCsvIcon,
+  CopyXmlIcon,
+  DeleteIcon,
+  ExpandAllIcon,
+  InsertAfterIcon,
+  InsertBeforeIcon,
+  OptimalWidthsIcon,
+  PasteIcon,
+  ReplaceIcon,
+  SampleXmlIcon,
+  ShortcutsIcon,
+  StatusIssueIcon,
+  StatusValidIcon,
+} from '../../shared-ui/action-icons';
 
 export interface GridToolbarProps {
   readOnly?: boolean;
@@ -32,6 +49,7 @@ export interface GridToolbarProps {
   onOptimalWidths: () => void;
   onValidate: () => void;
   onGenerateSampleXml?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 /**
@@ -70,6 +88,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
     onOptimalWidths,
     onValidate,
     onGenerateSampleXml,
+    onOpenShortcuts,
   } = props;
 
   const [justValidated, setJustValidated] = useState(false);
@@ -134,7 +153,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
           title="Find and Replace (Ctrl+H)"
           onClick={onToggleReplace}
         >
-          {'\u21c4'} Replace
+          <ReplaceIcon size={14} /> Replace
         </button>
       ) : null}
 
@@ -164,7 +183,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
               title="Generate Sample XML File from Schema"
               onClick={onGenerateSampleXml}
             >
-              {'<>'} Sample XML
+              <SampleXmlIcon size={14} /> Sample XML
             </button>
           ) : null}
         </>
@@ -180,7 +199,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
             title="Insert Before (Ctrl+Shift+Enter)"
             onClick={onInsertBefore}
           >
-            +{'\u2191'} Before
+            <InsertBeforeIcon size={14} /> Before
           </button>
           <button
             type="button"
@@ -190,7 +209,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
             title="Insert After (Ctrl+Enter)"
             onClick={onInsertAfter}
           >
-            +{'\u2193'} After
+            <InsertAfterIcon size={14} /> After
           </button>
           <button
             type="button"
@@ -200,7 +219,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
             title="Add Child (Ctrl+Alt+Enter)"
             onClick={onAddChild}
           >
-            + Child
+            <AddChildIcon size={14} /> Child
           </button>
           <button
             type="button"
@@ -210,7 +229,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
             title="Delete Selection (Del)"
             onClick={onDeleteSelection}
           >
-            {'\u2715'} Del
+            <DeleteIcon size={14} /> Del
           </button>
         </>
       )}
@@ -225,7 +244,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         title="Copy XML (Ctrl+C)"
         onClick={onCopyXml}
       >
-        {'<>'} Copy
+        <CopyXmlIcon size={14} /> Copy
       </button>
       <button
         type="button"
@@ -235,7 +254,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         title="Copy Values Only as CSV (Ctrl+Shift+C)"
         onClick={onCopyValues}
       >
-        CSV
+        <CopyCsvIcon size={14} /> CSV
       </button>
       {readOnly ? null : (
         <button
@@ -245,7 +264,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
           title="Paste XML or CSV/Excel (Ctrl+V)"
           onClick={onPaste}
         >
-          Paste
+          <PasteIcon size={14} /> Paste
         </button>
       )}
 
@@ -258,7 +277,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         title="Expand selected element (or document) fully"
         onClick={onExpandFully}
       >
-        {'\u229e'} Expand Fully
+        <ExpandAllIcon size={14} /> Expand Fully
       </button>
       <button
         type="button"
@@ -267,7 +286,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         title="Collapse all unselected elements"
         onClick={onCollapseUnselected}
       >
-        {'\u229f'} Collapse Unselected
+        <CollapseAllIcon size={14} /> Collapse Unselected
       </button>
 
       <span class="g-tb-sep" />
@@ -279,7 +298,7 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
         title="Reset all columns to automatic optimal widths"
         onClick={onOptimalWidths}
       >
-        {'\u2194'} Optimal Widths
+        <OptimalWidthsIcon size={14} /> Optimal Widths
       </button>
 
       <button
@@ -297,14 +316,28 @@ export function GridToolbar(props: GridToolbarProps): JSX.Element {
           setTimeout(() => setJustValidated(false), 1400);
         }}
       >
+        {diagTotal > 0 ? <StatusIssueIcon size={14} /> : <StatusValidIcon size={14} />}
         {justValidated
           ? diagTotal > 0
-            ? `\u21bb ${diagTotal} issue(s)`
-            : '\u2713 Validated'
+            ? `${diagTotal} issue(s)`
+            : 'Validated'
           : diagTotal > 0
-            ? `\u26a0 ${diagTotal}`
-            : '\u2713 Valid'}
+            ? `${diagTotal}`
+            : 'Valid'}
       </button>
+
+      {onOpenShortcuts ? (
+        <button
+          type="button"
+          class="g-tb-btn"
+          data-tb-action="shortcuts"
+          aria-label="Keyboard Shortcuts"
+          title="Keyboard Shortcuts (?)"
+          onClick={onOpenShortcuts}
+        >
+          <ShortcutsIcon size={14} />
+        </button>
+      ) : null}
     </div>
   );
 }

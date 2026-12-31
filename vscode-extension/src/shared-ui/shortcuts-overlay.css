@@ -1,0 +1,171 @@
+.xve-sc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 16px;
+}
+
+.xve-sc-modal {
+  width: 560px;
+  max-width: 100%;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--vscode-editorWidget-background, #252526);
+  color: var(--vscode-editorWidget-foreground, #cccccc);
+  border: 1px solid var(--vscode-focusBorder, #007acc);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  font-family: var(--vscode-font-family, 'Segoe UI', sans-serif);
+  font-size: 12.5px;
+}
+
+.xve-sc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--vscode-panel-border, #3c3c3c);
+}
+
+.xve-sc-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.xve-sc-close {
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: 17px;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.xve-sc-close:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}
+
+.xve-sc-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.xve-sc-group-title {
+  margin: 0 0 6px 0;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground, #9d9d9d);
+}
+
+.xve-sc-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xve-sc-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.16));
+}
+
+.xve-sc-keys {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.xve-sc-keys kbd,
+.xve-sc-footer kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: var(--vscode-editor-font-family, Consolas, monospace);
+  font-size: 11px;
+  border-radius: 3px;
+  background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, 0.18));
+  border: 1px solid var(--vscode-keybindingLabel-border, rgba(128, 128, 128, 0.4));
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+}
+
+.xve-sc-desc {
+  margin: 0;
+  text-align: right;
+  color: var(--vscode-editor-foreground, inherit);
+}
+
+.xve-sc-footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--vscode-panel-border, #3c3c3c);
+  font-size: 11.5px;
+  color: var(--vscode-descriptionForeground, #9d9d9d);
+  text-align: right;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: 1px;
+}
+
+/* Style A — VS Code Duotone Blue cohesive SVG icon tokens */
+:root {
+  --xve-ic-ink: currentColor;
+  --xve-ic-accent: #4fc1ff;
+  --xve-ic-fill: rgba(79, 193, 255, 0.18);
+  --xve-ic-valid: #3fb950;
+  --xve-ic-invalid: #f85149;
+}
+
+body.vscode-light,
+:root[data-theme='light'] {
+  --xve-ic-ink: #424242;
+  --xve-ic-accent: #0066b8;
+  --xve-ic-fill: rgba(0, 102, 184, 0.13);
+  --xve-ic-valid: #16825d;
+  --xve-ic-invalid: #d13438;
+}
+
+.sv-btn.active,
+.g-tb-btn.g-tb-active,
+.cmp-btn-primary,
+.cmp-btn-edit-mode.is-active {
+  --xve-ic-ink: currentColor;
+  --xve-ic-accent: currentColor;
+  --xve-ic-fill: rgba(255, 255, 255, 0.22);
+}
+
+.g-tb-btn,
+.sv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.g-context-icon,
+.sv-context-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}

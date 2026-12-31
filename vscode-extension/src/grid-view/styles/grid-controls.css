@@ -499,6 +499,211 @@
   cursor: col-resize;
 }
 
+.g-invalid-error > .node-name,
+.g-invalid-error > .cell-elem-name,
+.g-row.g-invalid-error > .c-name > .node-name {
+  color: var(--vscode-errorForeground, #d13438);
+  font-weight: 600;
+}
+
+.g-diag-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.g-diag-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.g-diag-badge-err {
+  background: #d13438;
+  color: #ffffff;
+}
+
+.g-diag-badge-warn {
+  background: #d9822b;
+  color: #ffffff;
+}
+
+.g-smartfix-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--vscode-widget-border, rgba(140, 140, 140, 0.45));
+  border-radius: 3px;
+  background: var(--vscode-editorWidget-background, #2d2d30);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.g-smartfix-btn:hover {
+  border-color: var(--vscode-focusBorder, #007acc);
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.25));
+}
+
+.g-val-banner {
+  position: sticky;
+  top: 32px;
+  left: 0;
+  z-index: 390;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  margin: -6px -8px 6px -8px;
+  font-size: 11.5px;
+  border-bottom: 1px solid var(--vscode-panel-border, #3c3c3c);
+}
+
+.g-val-banner-err {
+  background: var(--vscode-inputValidation-errorBackground, rgba(209, 52, 56, 0.16));
+  border-bottom-color: var(--vscode-inputValidation-errorBorder, #be1100);
+  color: var(--vscode-editor-foreground, #e4e4e4);
+}
+
+.g-val-banner-warn {
+  background: var(--vscode-inputValidation-warningBackground, rgba(217, 130, 43, 0.16));
+  border-bottom-color: var(--vscode-inputValidation-warningBorder, #b89500);
+  color: var(--vscode-editor-foreground, #e4e4e4);
+}
+
+.g-val-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #d13438;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.g-val-banner-warn .g-val-banner-icon {
+  background: #d9822b;
+}
+
+.g-val-banner-count {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.g-val-banner-msg {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 0;
+}
+
+.g-val-banner-msg:hover {
+  text-decoration: underline;
+}
+
+.g-val-banner-nav {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.g-val-fix-btn {
+  font-weight: 600;
+}
+
+.g-smartfix-popover {
+  position: fixed;
+  z-index: 950;
+  width: 336px;
+  max-width: calc(100vw - 16px);
+  background: var(--vscode-editorWidget-background, #252526);
+  color: var(--vscode-editorWidget-foreground, #cccccc);
+  border: 1px solid var(--vscode-focusBorder, #007acc);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.g-sf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-editorWidget-border, #3c3c3c);
+  font-weight: 600;
+}
+
+.g-sf-diag {
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--vscode-errorForeground, #f48771);
+  border-bottom: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.25));
+  line-height: 1.35;
+}
+
+.g-sf-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  gap: 2px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.g-sf-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.g-sf-item:hover,
+.g-sf-item.preferred {
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.18));
+}
+
+.g-sf-item.preferred {
+  font-weight: 600;
+}
+
+.g-sf-empty {
+  padding: 8px 10px;
+  color: var(--vscode-descriptionForeground, #999);
+  font-style: italic;
+}
+
 .g-col-resizer:hover {
   background: var(--vscode-focusBorder, #007fd4);
   opacity: 0.55;

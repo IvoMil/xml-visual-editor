@@ -73,20 +73,33 @@ test.describe('Grid View — Real Chromium Interactions', () => {
     // Verify unflipped table headers (= code, <> label)
     await expect(page.locator('.g-col-header')).toHaveCount(2);
 
-    // Click flip icon -> transposed headers become 1, 2, 3
+    // Click flip icon -> transposed headers become 1, 2, 3, and Table-mode ON icon must NOT be clipped by flip corner
     await page.locator('.g-icon.g-flip').click();
     await expect(page.locator('.g-row.r-flipped.t-header [data-row-click-id]')).toHaveCount(3);
+    const flippedTmOn = page.locator('.g-icon.g-tm-on[data-parent-node-id="/root[1]/items[1]"]');
+    const flippedCorner = page.locator('.g-row.r-flipped.t-header .g-flip-corner');
+    await expect(flippedTmOn.locator('svg')).toHaveCount(1);
+    await expect(page.locator('.g-icon.g-flip svg')).toHaveCount(1);
+    const tmBox = await flippedTmOn.boundingBox();
+    const cornerBox = await flippedCorner.boundingBox();
+    expect(tmBox).not.toBeNull();
+    expect(cornerBox).not.toBeNull();
+    expect(
+      tmBox!.x + tmBox!.width,
+      'Flipped table-mode ON icon must not overlap or clip behind .g-flip-corner',
+    ).toBeLessThanOrEqual(cornerBox!.x + 1);
 
     // Unflip
     await page.locator('.g-icon.g-flip').click();
     await expect(page.locator('.g-row.r-flipped')).toHaveCount(0);
 
-    // Toggle table-mode OFF on items -> table headers disappear, OFF icon (⊞) appears for items
+    // Toggle table-mode OFF on items -> table headers disappear, OFF icon (SVG) appears for items
     const itemsTmOn = page.locator('.g-icon.g-tm-on[data-parent-node-id="/root[1]/items[1]"]');
     const itemsTmOff = page.locator('.g-icon.g-tm-off[data-parent-node-id="/root[1]/items[1]"]');
     await itemsTmOn.click();
     await expect(page.locator('.g-row.t-header')).toHaveCount(0);
     await expect(itemsTmOff).toBeVisible();
+    await expect(itemsTmOff.locator('svg')).toHaveCount(1);
 
     // Toggle table-mode back ON
     await itemsTmOff.click();
@@ -234,7 +247,7 @@ test.describe('Grid View — Real Chromium Interactions', () => {
     await labelSort.click();
     await expect(labelSort).toHaveAttribute('data-sort-state', 'asc');
     await expect(labelSort).toHaveAttribute('data-sort-rank', '');
-    await expect(labelSort.locator('.g-sort-icon')).toHaveText('\u25b2');
+    await expect(labelSort.locator('.g-sort-icon svg')).toHaveCount(1);
 
     // 2) Click @code -> multi-column sort (label gets ▲1, @code gets ▲2)
     await codeSort.click();
@@ -244,10 +257,10 @@ test.describe('Grid View — Real Chromium Interactions', () => {
     await expect(codeSort).toHaveAttribute('data-sort-rank', '2');
     await expect(codeSort.locator('.g-sort-rank')).toHaveText('2');
 
-    // 3) Click @code again -> ▼2
+    // 3) Click @code again -> desc (#2)
     await codeSort.click();
     await expect(codeSort).toHaveAttribute('data-sort-state', 'desc');
-    await expect(codeSort.locator('.g-sort-icon')).toHaveText('\u25bc');
+    await expect(codeSort.locator('.g-sort-icon svg')).toHaveCount(1);
     await expect(codeSort.locator('.g-sort-rank')).toHaveText('2');
 
     // 4) Click @code third time -> off; label drops back to single active ▲ (no rank)

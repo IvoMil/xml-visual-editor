@@ -37,6 +37,14 @@ export interface GridColumnPastePayload {
   values: string[];
 }
 
+/** Quick Fix / Smart Fix option surfaced inside Grid Editor for an invalid node. */
+export interface GridQuickFixItem {
+  id: string;
+  title: string;
+  isPreferred?: boolean;
+  kind: 'quickfix' | 'fixAll';
+}
+
 /** Inline validation diagnostic mapped to Grid View rows/cells. */
 export interface GridValidationDiagnostic {
   line: number;
@@ -45,6 +53,7 @@ export interface GridValidationDiagnostic {
   severity: 'error' | 'warning';
   lineStartOffset?: number;
   lineEndOffset?: number;
+  hasFix?: boolean;
 }
 
 export type GridShortcutAction =
@@ -100,6 +109,12 @@ export type HostToGridMessage =
   | {
       type: 'xpathHighlights';
       nodeIds: string[];
+    }
+  | {
+      type: 'smartFixOptions';
+      line: number;
+      nodeId: string;
+      fixes: GridQuickFixItem[];
     };
 
 /** Messages sent from the Grid View Webview to the VS Code Extension Host. */
@@ -236,6 +251,20 @@ export type GridToHostMessage =
     }
   | {
       type: 'validateDocument';
+    }
+  | {
+      type: 'requestSmartFixes';
+      line: number;
+      nodeId: string;
+    }
+  | {
+      type: 'applySmartFix';
+      line: number;
+      nodeId: string;
+      fixId: string;
+    }
+  | {
+      type: 'openProblemsPanel';
     }
   | {
       type: 'exportTableCsv';

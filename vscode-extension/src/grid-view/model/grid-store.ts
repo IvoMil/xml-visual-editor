@@ -8,6 +8,7 @@ import { ToggleState, createToggleState } from './toggle-state';
 import {
   GridCellRangeSnapshot,
   GridFocusedCell,
+  GridQuickFixItem,
   GridSelectionSnapshot,
   GridShortcutAction,
   GridToHostMessage,
@@ -66,6 +67,7 @@ export class GridWebviewStore {
   private pendingPasteSelection: PendingPasteSelection | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly actionListeners = new Set<(action: GridShortcutAction) => void>();
+  private readonly smartFixListeners = new Set<(p: { line: number; nodeId: string; fixes: GridQuickFixItem[] }) => void>();
 
   constructor(private readonly emitToHost?: (msg: GridToHostMessage) => void) {}
 
@@ -76,33 +78,14 @@ export class GridWebviewStore {
   isReadOnly(): boolean { return this.readOnly; }
   getFocusedCell(): GridFocusedCell | null { return this.focusedCell; }
   getDiagnostics(): readonly GridValidationDiagnostic[] { return this.diagnostics; }
-  getDiagnosticsForLine(line: number): GridValidationDiagnostic[] {
-    return this.diagnostics.filter((d) => d.line === line);
-  }
-  getCellHints(rowNodeId: string, columnId?: string): string[] | undefined {
-    return this.cellHintsCache.get(`${rowNodeId}\u0000${columnId ?? ''}`);
-  }
-  setCellHints(rowNodeId: string, columnId: string | undefined, enumValues: string[]): void {
-    this.cellHintsCache.set(`${rowNodeId}\u0000${columnId ?? ''}`, enumValues);
-    this.notify();
-  }
-  getRenameHints(rowNodeId: string, columnId?: string): string[] | undefined {
-    return this.renameHintsCache.get(`${rowNodeId}\u0000${columnId ?? ''}`);
-  }
-  setRenameHints(rowNodeId: string, columnId: string | undefined, suggestions: string[]): void {
-    this.renameHintsCache.set(`${rowNodeId}\u0000${columnId ?? ''}`, suggestions);
-    this.notify();
-  }
-  requestRenameHints(rowNodeId: string, columnId: string | undefined, parentPath: string[], isAttr: boolean): void {
-    this.emitToHost?.({ type: 'requestRenameHints', rowNodeId, columnId, parentPath, isAttr });
-  }
-  onAction(listener: (action: GridShortcutAction) => void): () => void {
-    this.actionListeners.add(listener);
-    return () => { this.actionListeners.delete(listener); };
-  }
-  dispatchAction(action: GridShortcutAction): void {
-    for (const l of Array.from(this.actionListeners)) l(action);
-  }
+  getDiagnosticsForLine(line: number): GridValidationDiagnostic[] { return this.diagnostics.filter((d) => d.line === line); }
+  getCellHints(rowNodeId: string, columnId?: string): string[] | undefined { return this.cellHintsCache.get(`${rowNodeId}\u0000${columnId ?? ''}`); }
+  setCellHints(rowNodeId: string, columnId: string | undefined, enumValues: string[]): void { this.cellHintsCache.set(`${rowNodeId}\u0000${columnId ?? ''}`, enumValues); this.notify(); }
+  getRenameHints(rowNodeId: string, columnId?: string): string[] | undefined { return this.renameHintsCache.get(`${rowNodeId}\u0000${columnId ?? ''}`); }
+  setRenameHints(rowNodeId: string, columnId: string | undefined, suggestions: string[]): void { this.renameHintsCache.set(`${rowNodeId}\u0000${columnId ?? ''}`, suggestions); this.notify(); }
+  requestRenameHints(rowNodeId: string, columnId: string | undefined, parentPath: string[], isAttr: boolean): void { this.emitToHost?.({ type: 'requestRenameHints', rowNodeId, columnId, parentPath, isAttr }); }
+  onAction(listener: (action: GridShortcutAction) => void): () => void { this.actionListeners.add(listener); return () => { this.actionListeners.delete(listener); }; }
+  dispatchAction(action: GridShortcutAction): void { for (const l of Array.from(this.actionListeners)) l(action); }
   setDiagnostics(diagnostics: GridValidationDiagnostic[]): void { this.diagnostics = diagnostics; this.notify(); }
   getXPathHighlights(): ReadonlySet<string> { return this.xpathHighlights; }
   setXPathHighlights(nodeIds: readonly string[]): void { this.xpathHighlights = new Set(nodeIds); this.notify(); }
@@ -468,6 +451,16 @@ export class GridWebviewStore {
     return true;
   }
   requestExportTableCsv(tableName: string, csvContent: string): void { this.emitToHost?.({ type: 'exportTableCsv', tableName, csvContent }); }
+  onSmartFixOptions(listener: (p: { line: number; nodeId: string; fixes: GridQuickFixItem[] }) => void): () => void {
+    this.smartFixListeners.add(listener);
+    return () => { this.smartFixListeners.delete(listener); };
+  }
+  dispatchSmartFixOptions(payload: { line: number; nodeId: string; fixes: GridQuickFixItem[] }): void {
+    for (const l of Array.from(this.smartFixListeners)) l(payload);
+  }
+  requestSmartFixes(line: number, nodeId: string): void { this.emitToHost?.({ type: 'requestSmartFixes', line, nodeId }); }
+  applySmartFix(line: number, nodeId: string, fixId: string): void { this.emitToHost?.({ type: 'applySmartFix', line, nodeId, fixId }); }
+  openProblemsPanel(): void { this.emitToHost?.({ type: 'openProblemsPanel' }); }
   private ensureFingerprints(): void {
     if (!this.fingerprintsDirty) return;
     this.latestFingerprints = computeFingerprints(this.model);

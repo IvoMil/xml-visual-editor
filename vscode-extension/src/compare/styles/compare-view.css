@@ -62,8 +62,11 @@ body,
 .cmp-btn-pick,
 .cmp-btn-swap {
   height: 24px;
+  min-width: 28px;
   padding: 0 7px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cmp-ro-pill {
@@ -132,6 +135,10 @@ body,
 .cmp-btn,
 .cmp-btn-secondary,
 .cmp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   padding: 3px 9px;
   font-size: 12px;
   border-radius: 3px;

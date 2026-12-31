@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [2.1.0] - 2026-12-31
+
+### Added
+- **Batch Pretty-Print / Format XML**: Added `XVE: Batch Format XML Files...` (Explorer folder & multi-selected `.xml` context menu, Command Palette, and `XML Visual Editor Tools`) supporting `Pretty-Print`, `Linearize (Single Line)`, and `Strip Whitespace` with cancellable progress, strict pre-format well-formedness protection (broken XML files are safely skipped and logged to `XVE Batch Format` output), byte-identical unchanged skipping, and open-editor `WorkspaceEdit` integration.
+- **Batch XSD HTML Documentation + Searchable `index.html` Portal**: Added `XVE: Batch Export XSD Documentation (HTML)...` (Explorer folder & multi-selected `.xsd`/`.xml` context menu and Command Palette) that resolves and deduplicates unique schemas across selected `.xsd` and `.xml` files, opens a common options dialog locked to Complete Schema with a target output directory browser and clear skipped-XML feedback, and optionally generates a themed, zero-dependency searchable `index.html` landing page linking every exported schema.
+- **Strict XML 1.0 Well-Formedness Audit, XSD Sequence Auto-Reorder & "Fix All Safe Issues"**:
+  - Added strict XML 1.0 checks in the C++23 engine (`well_formedness_checker`) catching duplicate attributes, `--` / trailing `-` inside comments, illegal XML 1.0 control characters, misplaced/duplicate `<?xml?>` declarations, multiple root elements, and undeclared namespace prefixes (warning).
+  - Added strict `<xs:sequence>` child-order validation (including sequences with nested `<xs:choice>` and `<xs:sequence>` branches such as `RegularGridComplexType` and `GridCornersComplexType`) and C++ `helper.reorderSequenceChildren` / `XVE: Reorder Children to Match XSD Sequence` (preserving adjacent comments and whitespace).
+  - Added well-formedness quick fixes and `XVE: Fix All Safe XML Issues` (`source.fixAll.xmlVisualEditor`) to deterministically repair bare `&`, invalid comment hyphens, duplicate attributes, out-of-order sequences, and missing required attributes/elements.
+- **Grid Editor Validation Banner, Inline Badges & Smart Fix (`Ctrl+.`)**: Added a top validation notification strip with Prev/Next navigation, inline red `!` / amber `⚠` badges across Grid tree rows, leaf elements, table cells, and hybrid drill cells, and a clickable Smart Fix trigger (`Ctrl+.`) opening a floating Quick Fix & Fix All popover directly inside Grid Editor.
+- **Cohesive Style A Duotone Blue SVG Icon System (Light & Dark)**: Replaced mixed monochrome Codicons and ASCII symbols with crisp 16×16 pixel-snapped Light & Dark SVG icon pairs (`resources/icons/*-{light,dark}.svg`) and matching Preact `view-icons.tsx` / `action-icons.tsx` components across Editor Tab toolbars, Grid Editor (toolbar, context menu, table/flip/sort buttons), Split View, XSD Schema Viewer, XML Compare toolbar, XPath, Batch tools, Validation, and Quick Fixes.
+- **Everyday QoL Polish**:
+  - **Status Bar Schema Quick-Menu**: Clicking the active schema pill in the VS Code Status Bar opens `XVE: Schema Quick Actions...` (Diagram / List / Grid / Text Source / Export HTML Docs / Generate Sample XML / Load Different Schema).
+  - **In-App Keyboard Shortcuts Overlay (`?`) & ARIA Polish**: Press `?` (or click the `?` toolbar button) in Grid Editor or XSD Schema Viewer to open an accessible `role="dialog" aria-modal="true"` shortcut reference, dismissible with `Escape`, plus `:focus-visible` keyboard focus rings.
+  - **Graceful Engine Auto-Recovery & `XVE: Copy Diagnostics Info`**: Upgraded `EngineClient` with a 60-second sliding crash-recovery window (max 3 restarts), a 30-line stderr ring buffer, non-spammy crash recovery notifications, and `XVE: Copy Diagnostics Info` to copy a privacy-safe Markdown diagnostics block (redacting user home paths and excluding XML contents).
+
+### Changed
+- **Unified Editor Tab Toolbar Order & Settings Gear**: Standardized editor tab header icon ordering across all XML and XSD views (`Text`, `List`, `Grid`, `Diagram` | `Split View`, `Semantic Diff`, `Sample XML` | mode-specific actions + `XVE Settings` gear icon before `…`).
+- **Logical 6-Group VS Code Settings Layout**: Reorganized all 32 `xmlVisualEditor.*` settings (zero key renames) into **General**, **Formatting & Editing** (with `Indentation` first), **Validation**, **Schemas & OASIS Catalogs**, **Compare & Diff**, and **Helper Panels**.
+- **Updated User Manual & Marketplace Visuals**: Refreshed Read the Docs (`docs/wiki/`) and `vscode-extension/README.md` with updated Style A Light-theme screenshots, new Grid Validation/Smart Fix screenshots, and an optimized `xve-overview.gif`.
+- **Architecture Documentation Refresh**: Updated `docs/ARCHITECTURE.md` to reflect the bundled `dist/extension.js` host, 9 Preact webviews, `CompareService`, `CanonicalizerService`, `XPathEvaluator`, Synchronized Split View, OASIS XML Catalogs, OIDC Trusted Publishing, and Read the Docs.
+
+### Fixed
+- **XML Compare Top-Level Document Comments**: `DocumentService::CompareXml` and `MergeXmlDiff` now detect, highlight in Grid Compare, and bidirectionally merge top-level pre-root and post-root XML comments when `Ignore comments` is unchecked.
+- **Flipped Grid Table Toggle Clipping**: Fixed flipped table gutter track width (`GridTableFlipped.tsx`) so the Table-mode ON button aligns cleanly without clipping behind the Flip corner.
+- **Elements Helper Panel Scroll Spill**: Isolated the Elements table inside a dedicated flex scroll viewport below opaque Status Strip and Filter Bar headers so long element lists never bleed above **Schema Structure**.
+
 ## [2.0.0] - 2026-12-29
 
 ### Highlights

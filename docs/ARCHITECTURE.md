@@ -2,167 +2,114 @@
 
 ## Overview
 
-XML Visual Editor is a VS Code XML editing toolkit with XSD schema awareness.
-A shared platform-independent C++23 core engine provides all XML/XSD processing,
-exposed through the VS Code extension (JSON-RPC) and a standalone CLI validator.
+XML Visual Editor is a VS Code XML/XSD editing toolkit backed by a shared,
+platform-independent **C++23 core engine**. All XML parsing, XSD 1.0 schema
+validation, XPath 1.0 evaluation, structural diff/merge, Grid tree/mutation
+operations, and Sample XML generation live in `core/` and are exposed to:
+
+1. **VS Code Extension** (`vscode-extension/`) via JSON-RPC 2.0 over stdin/stdout
+2. **CLI Validator** (`cli/`, `xve-validate`) via direct static C++ linking
 
 ## Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                         Frontends                           │
-│                                                             │
-│  ┌──────────────────────────────┐  ┌─────────────────────┐  │
-│  │  VS Code Extension           │  │  CLI Validator      │  │
-│  │  (TypeScript + Preact)       │  │  (xve-validate)     │  │
-│  │  JSON-RPC Client             │  │  Static Link        │  │
-│  └──────────────┬───────────────┘  └──────────┬──────────┘  │
-│                 │ JSON-RPC                    │ C++ API     │
-│                 │ stdin/stdout                │             │
-│  ┌──────────────┴─────────────────────────────┴──────────┐  │
-│  │                  C++ Core Engine                         │ │
-│  │  ┌─────────────────────────────────────────────────┐    │ │
-│  │  │              Service Layer                       │    │ │
-│  │  │  DocumentService │ SchemaService │ ValidationSvc │    │ │
-│  │  │  FileService     │ HelperDataService             │    │ │
-│  │  │  GridViewService │ GridEditService │ SchemaGraph │    │ │
-│  │  └──────────────┬──────────────────────────────────┘    │ │
-│  │                  │                                       │ │
-│  │  ┌───────────────┴──────────────────────────────────┐   │ │
-│  │  │           Core Processing                         │   │ │
-│  │  │  XML Document Model │ XSD Schema Parser          │   │ │
-│  │  │  Content Model      │ Validation Engine          │   │ │
-│  │  └──────────────────────────────────────────────────┘   │ │
-│  │                                                          │ │
-│  │  Dependencies: pugixml │ nlohmann_json │ <filesystem>   │ │
-│  └──────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                              Frontends                               │
+│                                                                      │
+│  ┌────────────────────────────────────┐  ┌────────────────────────┐  │
+│  │  VS Code Extension                 │  │  CLI Validator         │  │
+│  │  Bundled Host (dist/extension.js)  │  │  (xve-validate)        │  │
+│  │  9 Bundled Preact Webviews         │  │  Static Link           │  │
+│  │  JSON-RPC Client                   │  │                        │  │
+│  └─────────────────┬──────────────────┘  └───────────┬────────────┘  │
+│                    │ JSON-RPC 2.0                    │ C++ API       │
+│                    │ stdin/stdout                    │               │
+│  ┌─────────────────┴─────────────────────────────────┴────────────┐  │
+│  │                      C++23 Core Engine                         │  │
+│  │  ┌──────────────────────────────────────────────────────────┐  │  │
+│  │  │                      Service Layer                       │  │  │
+│  │  │  DocumentService   │ SchemaService    │ ValidationSvc    │  │  │
+│  │  │  FileService       │ HelperDataSvc    │ XPathEvaluator   │  │  │
+│  │  │  GridViewService   │ GridEditService  │ SchemaGraphSvc   │  │  │
+│  │  │  CompareService    │ CanonicalizerSvc │                  │  │  │
+│  │  └──────────────────────────┬───────────────────────────────┘  │  │
+│  │                             │                                  │  │
+│  │  ┌──────────────────────────┴───────────────────────────────┐  │  │
+│  │  │                    Core Processing                       │  │  │
+│  │  │  XML Document Model (pugixml) │ Recursive XSD 1.0 Parser │  │  │
+│  │  │  Content Model & Validator    │ XPath 1.0 & Diff Engine  │  │  │
+│  │  └──────────────────────────────────────────────────────────┘  │  │
+│  │                                                                │  │
+│  │  Dependencies: pugixml │ nlohmann_json │ <filesystem>          │  │
+│  └────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Layers
 
-### 1. C++ Core Engine (`core/`)
+### 1. C++23 Core Engine (`core/`)
 
-Platform-independent shared library providing all XML/XSD processing logic.
+Platform-independent static library (`xve-core`) and JSON-RPC executable (`xve-engine`).
 
 **Public headers** (`core/include/xmlvisualeditor/`):
-- `core/document.h` — XML document model and operations
-- `schema/schema_parser.h`, `schema/schema_types.h`, `schema/schema_doc_view.h`, `schema/schema_validator.h` — XSD 1.0 schema parser, types, shared-ownership parsed-DOM views, and content-model validator
+- `core/document.h` — XML document model with round-trip fidelity
+- `schema/schema_parser.h`, `schema/schema_types.h`, `schema/schema_doc_view.h`, `schema/schema_validator.h` — recursive multi-file XSD 1.0 parser (`xs:include` / `xs:import`, `xs:group`, `xs:attributeGroup`, `xs:union`, wildcards), shared-ownership parsed-DOM views, and content-model validator
 - `services/service_container.h` — Service façade (DI container)
-- `services/document_service.h` — Document lifecycle management
-- `services/schema_service.h` — Schema loading and queries (including `GetLoadedDocViews()`)
+- `services/document_service.h` — Document lifecycle, formatting, canonicalization, and XPath 1.0 evaluation
+- `services/schema_service.h` — Schema loading, cached DOM views, and element/attribute/enum queries
 - `services/validation_service.h` — XML well-formedness & XSD validation
 - `services/file_service.h` — File I/O abstraction
 - `services/helper_data_service.h` — Cursor-context-aware panel data and schema-ordered insertion
-- `services/grid_view_service.h` — Grid view tree/table data computation (direct-to-string JSON)
-- `services/grid_edit_service.h` — Atomic Grid View mutations (cell edits, renames, comments, paste, drag-move, schema hints)
-- `services/schema_graph_service.h` — Interactive XSD schema diagram graph, file-order declaration list, symbol search, and Sample XML generation
+- `services/grid_view_service.h` — Direct-to-string JSON Grid tree/table computation
+- `services/grid_edit_service.h` — Atomic Grid mutations (cell edits, renames, comments, paste, drag-move, multi-column sort, bulk Find/Replace, schema hints)
+- `services/schema_graph_service.h` — Interactive XSD diagram graph, file-order declaration list, symbol search, and Sample XML generation
+- `services/xml_compare_types.h` — XML-aware structural diff & atomic merge types (`CompareService`)
 - `jsonrpc/jsonrpc_server.h` — JSON-RPC 2.0 server (stdin/stdout)
 - `version.h` — Semantic version constant
 
-**Key types** (namespace `xve`):
-- `Document` — parsed XML document handle
-- `Element` — XML element reference with navigation
-- `SchemaInfo` — loaded schema with type/element definitions
-- `ContentModelInfo` — compositor structure (sequence/choice/all) with nested elements
-- `ContentModelState` — allowed children at a position
-- `ElementsPanelData` — content model tree annotated with instance state for UI
-- `AttributesPanelData` — attributes with is_set, current_value, enum_values for UI
-- `NodeDetailsV2` — enriched element info with compositor context + instance state
-- `Diagnostic` — validation error/warning with location
-- `GridTreeNode` — hierarchical grid view node with table mode and flip state
-- `GridTableData` — tabular representation of repeated child elements
+### 2. JSON-RPC 2.0 Server (`core/src/jsonrpc/`)
 
-### 2. JSON-RPC Server (`core/src/jsonrpc/`)
-
-The engine binary (`xve-engine`) runs as a subprocess, communicating via JSON-RPC 2.0
-over stdin/stdout. Methods mirror the Service Layer API.
-
-**Method categories:**
-- **Document**: `document.open`, `document.openFromString`, `document.close`, `document.getContent`, `document.update`, `document.prettyPrint`, `document.linearize`, `document.stripWhitespace`
-- **Schema**: `schema.load`, `schema.loadFromString`, `schema.unload`, `schema.getRootElements`, `schema.getElementInfo`, `schema.getAllowedChildren`, `schema.getAllowedAttributes`, `schema.getEnumerationValues`
+The bundled native `xve-engine` binary runs as a child process communicating via
+newline-delimited JSON-RPC 2.0 over stdin/stdout:
+- **Document & XPath**: `document.open`, `openFromString`, `close`, `getContent`, `update`, `prettyPrint`, `linearize`, `stripWhitespace`, `canonicalize`, `evaluateXPath`
+- **Schema & Graph**: `schema.load`, `loadFromString`, `unload`, `getRootElements`, `getElementInfo`, `getAllowedChildren`, `getAllowedAttributes`, `getEnumerationValues`, `getGraphOverview`, `expandGraphNode`, `searchGraphSymbols`, `getSampleXmlInitData`, `generateSampleXml`
 - **Validation**: `validation.validateWellFormedness`, `validation.validateSchema`
-- **Helper**: `helper.getElementsPanelData`, `helper.getAttributesPanelData`, `helper.getNodeDetails`, `helper.insertElement`, `helper.insertRequiredChildren` — combines schema + document state for panel-ready data, schema-aware insertion, and recursive required subtree generation
-- **Grid View & Grid Edit (`gridView.*`, `gridEdit.*`)**: `gridView.getTreeData`, `gridEdit.setCellValue`, `renameNode`, `insertElement`, `setAttribute`, `insertRow`, `insertComment`, `deleteNodes`, `pasteXml`, `pasteTsv`, `pasteColumns`, `moveNodes`, `moveColumns`, `moveCellBlock`, `sortTableColumn`, `getCellSchemaHints`, `getRenameSchemaHints`
-- **Schema Graph & Sample XML (`schema.*`)**: `schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.getSampleXmlInitData`, `schema.generateSampleXml`
+- **Helper Panels**: `helper.getElementsPanelData`, `getAttributesPanelData`, `getNodeDetails`, `insertElement`, `insertRequiredChildren`
+- **Grid Editor (`gridView.*`, `gridEdit.*`)**: `getTreeData`, `setCellValue`, `renameNode`, `insertElement`, `setAttribute`, `insertRow`, `insertComment`, `deleteNodes`, `pasteXml`, `pasteTsv`, `pasteColumns`, `moveNodes`, `moveColumns`, `moveCellBlock`, `sortTableColumns`, `replaceValues`, `getCellSchemaHints`, `getRenameSchemaHints`
+- **XML Compare & Merge (`xml.*`)**: `xml.compare`, `xml.mergeDiff`
 
 ### 3. VS Code Extension (`vscode-extension/`)
 
-TypeScript extension spawning the engine binary and providing **7 `esbuild`-bundled Preact webviews** (`dist/webviews/*.js` + `*.css`) with per-load cryptographic script nonces (`script-src 'nonce-...'`) and zero `'unsafe-inline'` scripts:
-- **Sidebar Helper Panels** (`Elements`, `Attributes`, `Info`, `XML Actions`) — bundled Preact webviews (`dist/webviews/{elements,attributes,info,xml-actions}-panel.js`) live-synced across XML Text View, XML Grid View, and XSD inspection views, with double-click element insertion and 250 ms delayed hover annotation pop-ups (`DocTooltip.tsx`) when the Documentation column is hidden
-- Panel auto-activation: panels auto-reveal on XML file open/switch via focus+refocus pattern
-- Cursor tracking and context detection (client-side, 9 contexts A–I)
-- Schema auto-detection and loading (local + HTTP download with recursive resolution)
-- Insert Required mode (toggle, recursive children + attributes insertion)
-- Schema-aware completion provider: element completions with choice/sequence headers, attribute name/value completions, text content enum completions, `resolveCompletionItem` with rich documentation popup
-- Activity Bar view container with **XML Actions** webview panel (always-visible toolbar + file, schema, and validation status)
-- Multi-category settings (General, Helper Panels, Validation — including `xmlVisualEditor.xsd.defaultView`, defaulting to `"text"`)
-- Gutter decorations (error/warning icons) with CodeActionProvider fix suggestions
-- **Interactive Grid View** (`vscode-extension/src/grid-view/`) — Custom Editors (`xmlVisualEditor.gridView` for `*.xml`, read-only `xmlVisualEditor.xsdGridView` for `*.xsd`) bundled with Preact + `esbuild` (`dist/webviews/grid-view.js`), per-URI session isolation (`GridSessionRegistry`), typed JSON contracts (`shared-protocol/`), and atomic `WorkspaceEdit` mutations via `IGridEditService`
-- **XSD Multi-View Inspection Suite** (`vscode-extension/src/schema-viewer/`) — Custom Editors (`xmlVisualEditor.schemaDiagramView`, `xmlVisualEditor.schemaListView`, `xmlVisualEditor.xsdGridView` for `*.xsd`; `xmlVisualEditor.schemaViewer` redirect on `*.xml`) rendering `esbuild`-bundled Preact SVG diagrams (`dist/webviews/schema-viewer.js`) with arbitrary-depth nested compositors, XMLSpy-style `<group ref>` pills, file-order declaration List View, 4-way in-place view switching with focus persistence, and read-only Helper Panel inspection
-- **Generate Sample XML File Dialog** (`vscode-extension/src/sample-xml/`) — `esbuild`-bundled Preact webview (`dist/webviews/sample-xml-dialog.js`) invoking C++ `schema.generateSampleXml` and opening the generated document directly in a new `Untitled-*.xml` tab
-- Commands (validate, insert element, format, Copy XPath, Generate Sample XML, view switching)
+Bundled with `esbuild` into a single extension host entry (`dist/extension.js`) and
+**9 Preact webviews** (`dist/webviews/*.js` + `*.css`), each protected by strict
+cryptographic script-nonce CSP (`script-src 'nonce-...'`, zero `'unsafe-inline'`):
 
-**Cursor context classification stays client-side** in TypeScript — it is pure text
-parsing (not schema-dependent) and avoids per-keystroke content transfer to the engine.
+- **Interactive Grid Editor** (`dist/webviews/grid-view.js`) — Custom Editors (`xmlVisualEditor.gridView` for `*.xml`, read-only `xmlVisualEditor.xsdGridView` for `*.xsd`) backed by `GridWebviewStore`, per-URI session isolation (`GridSessionRegistry`), typed JSON contracts (`shared-protocol/`), multi-column sorting, per-column filters, `Ctrl+H` Find & Replace, CSV export, and atomic `WorkspaceEdit` undo/redo.
+- **Synchronized Split View** (`src/services/split-view-sync-service.ts`) — Opens Text View and Grid Editor side-by-side on the same `TextDocument` with live non-focus-stealing bidirectional cursor ↔ cell highlight sync.
+- **XSD Multi-View Schema Viewer & Offline HTML Docs** (`dist/webviews/schema-viewer.js`, `dist/webviews/html-docs-dialog.js`) — 4-way in-place XSD inspection (`Text`, `Diagram`, `List`, `Read-Only Grid`), selectable diagram/HTML color themes, SVG export, and single-file self-contained offline HTML documentation export (complete schema or selected element subtree).
+- **Sample XML Generator & New XML Wizard** (`dist/webviews/sample-xml-dialog.js`) — XMLSpy-style generation dialog opening valid generated XML directly in a new `Untitled-*.xml` tab.
+- **Live Sidebar Helper Panels** (`dist/webviews/{elements,attributes,info}-panel.js`) — Synchronized **Elements**, **Attributes**, and **Info** panels with compact status strip, tree connectors, double-click insertion, and `250 ms` delayed hover annotation pop-ups (`DocTooltip.tsx`).
+- **Schema-Aware Text View Providers** (`src/providers/`) — Hierarchical completions, Schema Hover Docs with `Open in XSD Diagram`, Linked Tag Rename, `F12` Go to Schema Definition, Outline & Breadcrumbs, Formatting, and Smart Quick Fixes (`XmlFixProvider`).
+- **Interactive XPath 1.0 Evaluator** (`dist/webviews/xpath-panel.js`) — Bottom-panel evaluator with history combobox, live match highlighting across Text & Grid, click-to-jump, and Copy XML / CSV.
+- **XML-Aware Compare & Merge** (`dist/webviews/compare-view.js`) — Side-by-side real Grid View & Text View diff against Git HEAD, open tabs, or disk files, with Compare Settings, read-only browsing by default, and **Edit mode** block/multi-selection merging with Undo.
+- **Batch Validation & Offline Catalogs** (`src/services/batch-validation-service.ts`, `xml-catalog-service.ts`) — Workspace/folder batch validation with CSV report export, OASIS XML Catalog v1.1 (`catalog.xml`), and local `schemaMappings`.
 
-#### 3.1 Document Grid View (`vscode-extension/src/grid-view/`)
+### 4. CLI Validator (`cli/`)
 
-A **Custom Editor** (`CustomTextEditorProvider`) that renders XML as a hierarchical
-tree+table grid, toggling with the native text editor. The user switches between
-Text View and Grid View — only one is visible at a time. Both views operate on the
-same `TextDocument`, so edits in either view are immediately available when switching.
+Standalone native binary statically linked against `xve-core`:
+- `xve-validate <file.xml> [--schema <file.xsd>] [--json]` — returns `0` (valid), `1` (validation errors), or `2` (usage/I/O error).
 
-**Key design decisions:**
-- **Custom Editor API** (toggle view) — user switches between Text and Grid View via a
-  command; Custom Editor shares the underlying `TextDocument` for native undo/redo
-- **Bundled Preact + `GridWebviewStore` renderer** — the XMLSpy-style tree+table hybrid is not well-served by off-the-shelf MIT grid libraries (ag-grid Tree Data is Enterprise-only; Tabulator doesn't support dynamic tree↔table toggle); a pure TypeScript `GridWebviewStore` model paired with `esbuild`-bundled Preact components (`GridApp.tsx`, `GridTreeView.tsx`, `GridTableRegion.tsx`, `GridTableFlipped.tsx`) keeps rendering fast, typed, and independently testable in headless Chromium
-- **Grid edits translate to WorkspaceEdit** — all grid edits go through the C++ engine,
-  which returns updated XML; the extension applies `WorkspaceEdit` to the `TextDocument`,
-  reusing native undo/redo and validation triggers
-- **Helper panels reuse same code paths** — grid node selection maps to the same cursor
-  contexts (A-I) that drive Elements/Attributes/Info panels in Text View
+## Build, Packaging, Testing & Documentation
 
-**Capabilities:**
-- Tree view: elements as collapsible nodes, attributes as leaf items
-- Table mode: repeated elements rendered as table rows (auto-detected, user-toggleable)
-- Flip rows/columns: transpose table orientation
-- Cell editing: inline value editing with Enter/Escape
-- Row/column selection and Excel-style copy/paste
-- Expand/collapse with `+`/`-` keyboard shortcuts
-- Focus preservation when switching between Text and Grid views
-- Helper panels (Elements, Attributes, Info) work identically in both views
-- Theme-aware styling using VS Code CSS variables
-- Schema validation highlighting in grid cells
-
-**Data flow:**
-```
-Toggle: Text View ←──→ Grid View (Custom Editor) — same TextDocument
-
-Text Editor ──onDidChangeTextDocument──→ document.update ──→ C++ Engine
-                                                                │
-Grid View  ←──gridView.getTreeData────←────────────────────────┘
-    │
-    └──gridEdit.*──────────────→ C++ Engine ──→ returns XML ──→ WorkspaceEdit ──→ TextDocument
-```
-
-**C++ Services:** `GridViewService` (direct-to-string JSON tree/table data with hybrid table-run detection) and `GridEditService` (`gridEdit.*` atomic mutation engine) in the service layer.
-
-### 4. CLI Tools (`cli/`)
-
-Standalone command-line binary linked against `xve-core`:
-- `xve-validate <file.xml> [--schema <file.xsd>]` — XML well-formedness and XSD schema validation with file:line:column diagnostics (`0` = valid, `1` = validation errors, `2` = usage/I/O error)
-
-## Build System
-
-- **CMake 3.21+** with `CMakePresets.json` (`debug`, `release`, `release-unix`, `ci`, `ci-linux`) and **C++23** (`cxx_std_23`)
-- **vcpkg** manifest mode for dependencies (`pugixml`, `nlohmann-json`, `catch2`)
-- **Targets**: `xve-core` (STATIC), `xve-engine` (EXE), `xve-validate` (EXE), `xve-tests` (EXE), `xve-bench-grid` (EXE)
+- **CMake 3.21+** with `CMakePresets.json` (`debug`, `release`, `release-linux`, `release-macos-arm64`, `release-macos-x64`, `ci`, `ci-linux`, `ci-macos`) and **C++23** (`cxx_std_23`)
+- **vcpkg** manifest mode (`pugixml`, `nlohmann-json`, `catch2`)
+- **Multi-Platform Release CI** (`.github/workflows/release.yml`): Builds, smoke-tests, packages lean 38-file VSIXs (`win32-x64`, `linux-x64`, `darwin-arm64`, `darwin-x64`), attaches them to GitHub Releases, and publishes automatically to VS Code Marketplace via OIDC Trusted Publishing
+- **4-Layer Autonomous Tests** (`scripts/quality_check.ps1` / `.sh`): C++ Catch2 (`183` cases / `2,633` assertions) → Node Mocha unit tests → Playwright headless Chromium real-DOM/contrast/layout invariants (`52` tests) → ESLint 10, `<= 500`-line file ceiling, and annotation gate
+- **User Manual**: Source Markdown in `docs/wiki/` built automatically by Read the Docs (`.readthedocs.yaml` + `mkdocs.yml` + `docs/prepare_rtd.py`) at https://xml-visual-editor.readthedocs.io/
 
 ## Layer Rules
 
-1. Core engine has **no platform-specific code** (no Win32, GTK, Qt, VS Code API)
-2. VS Code extension communicates with engine **only via JSON-RPC**
-3. All data crossing layer boundaries is **JSON-serializable**
-4. Services accessed through **ServiceContainer** (singleton)
-
+1. `core/` has **zero platform-specific code** (no Win32, GTK, Qt, or VS Code APIs).
+2. `vscode-extension/` communicates with `xve-engine` **strictly via JSON-RPC 2.0**.
+3. All cross-layer payloads are **JSON-serializable** and typed in `shared-protocol/`.
+4. Core business logic is accessed through **`ServiceContainer`**.

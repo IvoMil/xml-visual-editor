@@ -98,4 +98,64 @@ TEST_CASE("DocumentService::CompareXml aligns keyed siblings, respects options, 
         REQUIRE(m3.success);
         CHECK(m3.content.find("locationId=\"NewGrid\"") == std::string::npos);
     }
+
+    SECTION("Top-level pre-root and post-root comments are detected when ignore_comments=false and merge cleanly") {
+        constexpr const char* kDocNoComments = R"(<?xml version="1.0" encoding="UTF-8"?>
+<grids>
+    <regular locationId="A"/>
+</grids>
+)";
+        constexpr const char* kDocWithComments = R"(<?xml version="1.0" encoding="UTF-8"?>
+<!-- Header comment 1 -->
+<!-- Header comment 2 -->
+<grids>
+    <regular locationId="A"/>
+</grids>
+<!-- Footer comment -->
+)";
+        xve::XmlCompareOptions ignored_opts;
+        ignored_opts.ignore_comments = true;
+        auto ignored = doc_svc->CompareXml(kDocNoComments, kDocWithComments, ignored_opts);
+        REQUIRE(ignored.success);
+        CHECK(ignored.diffs.empty());
+
+        xve::XmlCompareOptions include_opts;
+        include_opts.ignore_comments = false;
+        auto res = doc_svc->CompareXml(kDocNoComments, kDocWithComments, include_opts);
+        REQUIRE(res.success);
+        REQUIRE(res.diffs.size() == 3);
+        CHECK(res.diffs[0].kind == "added");
+        CHECK(res.diffs[0].node_kind == "comment");
+        CHECK(res.diffs[0].right_node_id == "/#comment[1]");
+        CHECK(res.diffs[0].right_parent_id == "/");
+        CHECK(res.diffs[0].right_insert_pos == 0);
+        CHECK(res.diffs[1].right_node_id == "/#comment[2]");
+        CHECK(res.diffs[1].right_insert_pos == 0);
+        CHECK(res.diffs[2].right_node_id == "/#comment[1]");
+        CHECK(res.diffs[2].right_insert_pos == -1);
+
+        // Merge pre-root comment from right to left (insert before root)
+        auto m_in = doc_svc->MergeXmlDiff(kDocNoComments, res.diffs[0], false);
+        REQUIRE(m_in.success);
+        const auto c_pos = m_in.content.find("Header comment 1");
+        const auto root_pos = m_in.content.find("<grids>");
+        REQUIRE(c_pos != std::string::npos);
+        REQUIRE(root_pos != std::string::npos);
+        CHECK(c_pos < root_pos);
+
+        // Merge pre-root comment from left to right (delete from right)
+        auto m_del = doc_svc->MergeXmlDiff(kDocWithComments, res.diffs[0], true);
+        REQUIRE(m_del.success);
+        CHECK(m_del.content.find("Header comment 1") == std::string::npos);
+        CHECK(m_del.content.find("Header comment 2") != std::string::npos);
+
+        // Merge post-root comment from right to left (append after root)
+        auto m_post = doc_svc->MergeXmlDiff(kDocNoComments, res.diffs[2], false);
+        REQUIRE(m_post.success);
+        const auto post_pos = m_post.content.find("Footer comment");
+        const auto close_pos = m_post.content.find("</grids>");
+        REQUIRE(post_pos != std::string::npos);
+        REQUIRE(close_pos != std::string::npos);
+        CHECK(post_pos > close_pos);
+    }
 }

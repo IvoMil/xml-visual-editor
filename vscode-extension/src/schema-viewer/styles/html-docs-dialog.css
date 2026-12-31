@@ -255,3 +255,52 @@ body {
 .hd-btn-primary:hover:not(:disabled) {
   background: var(--hd-primary-hover);
 }
+
+.hd-dir-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hd-dir-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--hd-border);
+  border-radius: 3px;
+  background: var(--hd-bg);
+  color: var(--hd-text);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+}
+
+.hd-dir-input:focus {
+  outline: 1px solid var(--hd-focus);
+}
+
+.hd-schema-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hd-schema-chip {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--hd-bg);
+  border: 1px solid var(--hd-border);
+  color: var(--hd-text);
+}
+
+.hd-warn {
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: var(--vscode-inputValidation-warningBackground, #352a05);
+  border: 1px solid var(--vscode-inputValidation-warningBorder, #b89500);
+  color: var(--vscode-editorWarning-foreground, #cca700);
+  font-size: 11.5px;
+  line-height: 1.4;
+  word-break: break-word;
+}

@@ -25,17 +25,23 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
   const [includeDiagrams, setIncludeDiagrams] = useState(true);
   const [includeChildDiagrams, setIncludeChildDiagrams] = useState(true);
   const [diagramTheme, setDiagramTheme] = useState<DiagramThemeId>('auto');
+  const [outputDir, setOutputDir] = useState('');
+  const [generateIndex, setGenerateIndex] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = transport.onMessage((msg) => {
       if (msg.type === 'init') {
         setInitData(msg.data);
-        setScope(msg.data.defaultScope);
+        setScope(msg.data.batchMode ? 'full' : msg.data.defaultScope);
         setIncludeDiagrams(msg.data.defaultIncludeDiagrams);
         setIncludeChildDiagrams(msg.data.defaultIncludeChildDiagrams);
         setDiagramTheme(msg.data.defaultDiagramTheme);
+        setOutputDir(msg.data.batchMode?.defaultOutputDir ?? '');
+        setGenerateIndex(true);
         setErrorMsg(null);
+      } else if (msg.type === 'outputDirSelected') {
+        setOutputDir(msg.path);
       } else if (msg.type === 'error') {
         setErrorMsg(msg.message);
       }
@@ -59,9 +65,9 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
     return <div class="hd-loading">Loading HTML documentation export options...</div>;
   }
 
-  const hasSubtree = Boolean(
-    initData.partialContext && initData.partialContext.elementPath.length > 1,
-  );
+  const isBatch = Boolean(initData.batchMode);
+  const hasSubtree =
+    !isBatch && Boolean(initData.partialContext && initData.partialContext.elementPath.length > 1);
   const effectiveScope: 'full' | 'subtree' = hasSubtree ? scope : 'full';
   const effectiveChildDiagrams = includeDiagrams && includeChildDiagrams;
 
@@ -82,6 +88,7 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
       includeDiagrams,
       includeChildDiagrams: effectiveChildDiagrams,
       diagramTheme,
+      ...(isBatch ? { outputDir, generateIndex } : {}),
     };
     transport.postMessage({ type: 'submit', selection });
   };
@@ -89,9 +96,13 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
   return (
     <form class="hd-dialog" onSubmit={handleSubmit}>
       <header class="hd-header">
-        <h1 class="hd-title">Export XSD HTML Documentation</h1>
+        <h1 class="hd-title">
+          {isBatch ? 'Batch Export XSD HTML Documentation' : 'Export XSD HTML Documentation'}
+        </h1>
         <span class="hd-schema-badge" title={initData.schemaFilePath}>
-          {initData.schemaFileName}
+          {isBatch && initData.batchMode
+            ? `${initData.batchMode.schemaCount} schema${initData.batchMode.schemaCount === 1 ? '' : 's'}`
+            : initData.schemaFileName}
         </span>
       </header>
 
@@ -99,6 +110,83 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
         <div class="hd-error" role="alert">
           {errorMsg}
         </div>
+      ) : null}
+
+      {isBatch && initData.batchMode ? (
+        <fieldset class="hd-fieldset" data-testid="batch-output-section">
+          <legend>Batch Scope &amp; Target Directory</legend>
+          <div class="hd-stack">
+            <div class="hd-option-desc">
+              Complete schema documentation for{' '}
+              <strong>{initData.batchMode.schemaCount}</strong> unique schema
+              {initData.batchMode.schemaCount === 1 ? '' : 's'} (resolved from{' '}
+              {initData.batchMode.sourceFileCount} selected file
+              {initData.batchMode.sourceFileCount === 1 ? '' : 's'}).
+            </div>
+            {initData.batchMode.schemaNames && initData.batchMode.schemaNames.length > 0 ? (
+              <div class="hd-schema-chips" data-testid="batch-schema-list">
+                {initData.batchMode.schemaNames.slice(0, 8).map((name) => (
+                  <span key={name} class="hd-schema-chip">
+                    {name}
+                  </span>
+                ))}
+                {initData.batchMode.schemaNames.length > 8 ? (
+                  <span class="hd-schema-chip">
+                    +{initData.batchMode.schemaNames.length - 8} more
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {initData.batchMode.skippedXmlFiles && initData.batchMode.skippedXmlFiles.length > 0 ? (
+              <div class="hd-warn" role="status" data-testid="batch-skipped-warning">
+                <strong>
+                  {initData.batchMode.skippedXmlFiles.length} XML file
+                  {initData.batchMode.skippedXmlFiles.length === 1 ? '' : 's'} skipped
+                </strong>{' '}
+                (schema could not be resolved):{' '}
+                {initData.batchMode.skippedXmlFiles
+                  .slice(0, 3)
+                  .map((s) => `${s.fileName} — ${s.reason}`)
+                  .join('; ')}
+                {initData.batchMode.skippedXmlFiles.length > 3
+                  ? ` (+${initData.batchMode.skippedXmlFiles.length - 3} more)`
+                  : ''}
+              </div>
+            ) : null}
+            <div class="hd-dir-row">
+              <input
+                type="text"
+                class="hd-dir-input"
+                aria-label="Target output directory"
+                data-testid="batch-output-dir"
+                value={outputDir}
+                onInput={(e) => setOutputDir(e.currentTarget.value)}
+              />
+              <button
+                type="button"
+                class="hd-btn"
+                data-action="browse-output-dir"
+                onClick={() => transport.postMessage({ type: 'browseOutputDir' })}
+              >
+                Browse...
+              </button>
+            </div>
+            <label class="hd-check-row">
+              <input
+                type="checkbox"
+                data-option="generateIndex"
+                checked={generateIndex}
+                onChange={(e) => setGenerateIndex(e.currentTarget.checked)}
+              />
+              <span class="hd-option-body">
+                <span class="hd-option-label">Generate searchable index.html landing page</span>
+                <span class="hd-option-desc">
+                  Creates an offline portal linking every exported schema in the target directory
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
       ) : null}
 
       {hasSubtree && initData.partialContext ? (
@@ -216,9 +304,15 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
       </fieldset>
 
       <div class="hd-preview-bar">
-        <span class="hd-preview-label">Suggested file:</span>
+        <span class="hd-preview-label">{isBatch ? 'Output pattern:' : 'Suggested file:'}</span>
         <code class="hd-preview-name" data-testid="suggested-filename">
-          {suggestedName}
+          {isBatch
+            ? `${buildSuggestedHtmlFilename('SCHEMA', {
+                scope: 'full',
+                includeDiagrams,
+                includeChildDiagrams: effectiveChildDiagrams,
+              }).replace(/^SCHEMA/, '<schema>')}${generateIndex ? ' (+ index.html)' : ''}`
+            : suggestedName}
         </code>
       </div>
 

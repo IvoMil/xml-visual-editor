@@ -130,11 +130,10 @@
 .g-icon {
   cursor: pointer;
   user-select: none;
-  display: inline-block;
-  min-width: 1em;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
-  padding: 0 2px;
 }
 
 .g-tm-on,
@@ -155,6 +154,9 @@
 .g-tm-on-gutter .toggle-icon,
 .g-tm-off-gutter .toggle-icon {
   background-color: var(--grid-bg);
+  width: 20px;
+  min-width: 20px;
+  padding: 0;
 }
 
 .ladder-abc {
@@ -170,16 +172,18 @@
 }
 
 .toggle-icon {
+  box-sizing: border-box;
   background: transparent;
   color: var(--grid-fg);
   border: 1px solid var(--grid-border);
   border-radius: 3px;
-  padding: 0 6px;
+  padding: 0 4px;
   cursor: pointer;
   font-size: 11px;
-  line-height: 16px;
+  line-height: 1;
   height: 18px;
-  opacity: 0.75;
+  min-width: 20px;
+  opacity: 0.85;
 }
 
 .toggle-icon:hover {
@@ -191,6 +195,10 @@
   opacity: 1;
   background-color: var(--grid-selection-bg);
   color: var(--grid-selection-fg);
+  border-color: var(--grid-selection-bg);
+  --xve-ic-ink: currentColor;
+  --xve-ic-accent: currentColor;
+  --xve-ic-fill: rgba(255, 255, 255, 0.22);
 }
 
 /* Focused individual cell/element highlight & 2D rectangular cell block selection */

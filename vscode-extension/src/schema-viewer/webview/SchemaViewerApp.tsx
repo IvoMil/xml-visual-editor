@@ -5,6 +5,7 @@ import { SchemaContextMenu, SchemaContextMenuState } from './SchemaContextMenu';
 import { SchemaDiagramSvg } from './SchemaDiagramSvg';
 import { SchemaListView } from './SchemaListView';
 import { SchemaToolbar } from './SchemaToolbar';
+import { SCHEMA_VIEWER_SHORTCUT_GROUPS, ShortcutsOverlay } from '../../shared-ui/ShortcutsOverlay';
 
 interface SchemaViewerAppProps {
   store: SchemaViewerStore;
@@ -13,6 +14,7 @@ interface SchemaViewerAppProps {
 export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
   const [snap, setSnap] = useState(() => store.getSnapshot());
   const [contextMenu, setContextMenu] = useState<SchemaContextMenuState | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -58,6 +60,13 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
         active &&
         (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA')
       ) {
+        return;
+      }
+
+      if (ev.key === '?' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setShortcutsOpen((prev) => !prev);
         return;
       }
 
@@ -251,6 +260,7 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
             snap.rootNode?.id.startsWith('el:/') ? snap.rootNode.name : undefined,
           )
         }
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
       <div class="sv-workspace">
@@ -325,6 +335,13 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           onClose={() => setContextMenu(null)}
         />
       ) : null}
+
+      <ShortcutsOverlay
+        open={shortcutsOpen}
+        title="XSD Schema Viewer Keyboard Shortcuts"
+        groups={SCHEMA_VIEWER_SHORTCUT_GROUPS}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   );
 }

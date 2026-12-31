@@ -5,7 +5,19 @@ import { StringDecoder } from 'string_decoder';
 import { JsonRpcRequest, JsonRpcResponse } from './types';
 
 const MAX_RESTART_ATTEMPTS = 3;
+const CRASH_WINDOW_MS = 60_000;
+const STDERR_RING_LIMIT = 30;
 const READY_SIGNAL = 'Engine server ready';
+
+export interface EngineDiagnosticsSnapshot {
+  ready: boolean;
+  enginePath: string;
+  engineExists: boolean;
+  totalRestarts: number;
+  recentCrashes: number;
+  lastRpcMethod: string;
+  recentStderr: string[];
+}
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -19,7 +31,12 @@ export class EngineClient implements vscode.Disposable {
   private pendingRequests = new Map<number, PendingRequest>();
   private outputChannel: vscode.LogOutputChannel;
   private ready = false;
-  private restartCount = 0;
+  private crashTimestamps: number[] = [];
+  private totalRestarts = 0;
+  private lastRpcMethod = '';
+  private resolvedEnginePath = '';
+  private stderrTail: string[] = [];
+  private crashToastShownAt = 0;
   private disposed = false;
   private lineBuffer = '';
   private stdoutDecoder = new StringDecoder('utf8');
@@ -51,6 +68,7 @@ export class EngineClient implements vscode.Disposable {
 
     const run = async (): Promise<void> => {
       const enginePath = this.resolveEnginePath();
+      this.resolvedEnginePath = enginePath;
       if (process.platform !== 'win32' && fs.existsSync(enginePath)) {
         try {
           fs.chmodSync(enginePath, 0o755);
@@ -111,6 +129,7 @@ export class EngineClient implements vscode.Disposable {
       throw new Error('Engine is not ready');
     }
 
+    this.lastRpcMethod = method;
     const id = this.nextId++;
     const request: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -154,6 +173,27 @@ export class EngineClient implements vscode.Disposable {
 
   isReady(): boolean {
     return this.ready;
+  }
+
+  /** Opens the `XVE Engine` Log Output Channel. */
+  showOutput(): void {
+    this.outputChannel.show(true);
+  }
+
+  /** Returns a privacy-safe snapshot of engine state & recent stderr for bug reports. */
+  getDiagnosticsSnapshot(): EngineDiagnosticsSnapshot {
+    const enginePath = this.resolvedEnginePath || this.resolveEnginePath();
+    const now = Date.now();
+    this.crashTimestamps = this.crashTimestamps.filter((t) => now - t <= CRASH_WINDOW_MS);
+    return {
+      ready: this.ready,
+      enginePath,
+      engineExists: Boolean(enginePath && fs.existsSync(enginePath)),
+      totalRestarts: this.totalRestarts,
+      recentCrashes: this.crashTimestamps.length,
+      lastRpcMethod: this.lastRpcMethod,
+      recentStderr: this.stderrTail.slice(),
+    };
   }
 
   /** Resolves immediately if ready, otherwise waits for `onReady` up to `timeoutMs`. */
@@ -235,10 +275,20 @@ export class EngineClient implements vscode.Disposable {
       this.handleStdoutData(this.stdoutDecoder.write(chunk));
     });
 
-    // Handle stderr: log output and detect ready signal
+    // Handle stderr: log output and record bounded ring buffer for diagnostics
     this.process.stderr?.on('data', (chunk: Buffer) => {
       const text = this.stderrDecoder.write(chunk);
-      this.outputChannel.trace(text.trimEnd());
+      const trimmed = text.trimEnd();
+      if (trimmed) {
+        this.outputChannel.trace(trimmed);
+        for (const line of trimmed.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          this.stderrTail.push(line);
+          if (this.stderrTail.length > STDERR_RING_LIMIT) {
+            this.stderrTail.shift();
+          }
+        }
+      }
     });
 
     this.process.on('error', (err: Error) => {
@@ -248,6 +298,7 @@ export class EngineClient implements vscode.Disposable {
 
     this.process.on('exit', (code: number | null) => {
       this.outputChannel.info(`Engine exited with code ${String(code)}`);
+      const hadPending = this.pendingRequests.size > 0;
       this.ready = false;
       this.process = null;
       this.lineBuffer = '';
@@ -257,7 +308,7 @@ export class EngineClient implements vscode.Disposable {
       this.onExitEmitter.fire(code);
 
       if (!this.disposed && code !== 0) {
-        void this.attemptRestart();
+        void this.attemptRestart(hadPending);
       }
     });
   }
@@ -331,7 +382,6 @@ export class EngineClient implements vscode.Disposable {
         if (text.includes(READY_SIGNAL)) {
           cleanup();
           this.ready = true;
-          this.restartCount = 0;
           this.onReadyEmitter.fire();
           resolve();
         }
@@ -348,24 +398,49 @@ export class EngineClient implements vscode.Disposable {
     });
   }
 
-  private async attemptRestart(): Promise<void> {
-    if (this.restartCount >= MAX_RESTART_ATTEMPTS) {
-      this.outputChannel.error(`Engine failed ${MAX_RESTART_ATTEMPTS} times, not restarting`);
+  private async attemptRestart(hadPendingRequests: boolean): Promise<void> {
+    const now = Date.now();
+    this.crashTimestamps = this.crashTimestamps.filter((t) => now - t <= CRASH_WINDOW_MS);
+    if (this.crashTimestamps.length >= MAX_RESTART_ATTEMPTS) {
+      this.outputChannel.error(
+        `Engine crashed ${MAX_RESTART_ATTEMPTS} times within 60s, pausing automatic restarts`,
+      );
       this.onErrorEmitter.fire(new Error('Engine exceeded maximum restart attempts'));
+      this.notifyCrash('XML Visual Editor engine stopped after repeated crashes.');
       return;
     }
 
-    this.restartCount++;
+    this.crashTimestamps.push(now);
+    this.totalRestarts++;
     this.outputChannel.info(
-      `Restarting engine (attempt ${this.restartCount}/${MAX_RESTART_ATTEMPTS})...`,
+      `Restarting engine (attempt ${this.crashTimestamps.length}/${MAX_RESTART_ATTEMPTS} within 60s)...`,
     );
 
     try {
       await this.start();
+      if (hadPendingRequests) {
+        this.notifyCrash('XML Visual Editor engine restarted after an unexpected exit.');
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.outputChannel.error(`Restart failed: ${message}`);
+      this.notifyCrash(`XML Visual Editor engine restart failed: ${message}`);
     }
+  }
+
+  private notifyCrash(message: string): void {
+    const now = Date.now();
+    if (now - this.crashToastShownAt < 15_000) return;
+    this.crashToastShownAt = now;
+    void vscode.window
+      .showWarningMessage(message, 'Copy Diagnostics', 'Show Engine Output')
+      .then((choice) => {
+        if (choice === 'Copy Diagnostics') {
+          void vscode.commands.executeCommand('xmlVisualEditor.copyDiagnosticsInfo');
+        } else if (choice === 'Show Engine Output') {
+          this.showOutput();
+        }
+      });
   }
 
   private rejectAllPending(reason: string): void {

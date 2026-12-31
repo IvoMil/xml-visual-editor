@@ -36,6 +36,10 @@ public:
                                 const std::string& schema_id,
                                 const std::vector<std::string>& element_path) -> InsertRequiredResult override;
 
+    auto ReorderSequenceChildren(const std::string& doc_id,
+                                 const std::string& schema_id,
+                                 const std::vector<std::string>& element_path) -> ReorderSequenceResult override;
+
 private:
     IDocumentService* document_service_;
     ISchemaService* schema_service_;

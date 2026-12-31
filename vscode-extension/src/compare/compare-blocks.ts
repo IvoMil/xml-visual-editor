@@ -275,12 +275,17 @@ export function buildGridDiffBlocks(diffs: readonly CompareDiffItem[]): GridDiff
       groupKey = `elem:${d.leftNodeId || d.rightNodeId}`;
     } else if (d.kind === 'added' || d.kind === 'removed') {
       // Whole added/removed subtree is its own cohesive block; keep sibling adds under same parent distinct unless same node
-      groupKey = `node:${d.kind}:${d.leftNodeId || d.rightNodeId}`;
+      const isDocComment = d.leftParentId === '/' || d.rightParentId === '/';
+      const posSuffix = isDocComment ? `:${d.kind === 'removed' ? d.leftInsertPos : d.rightInsertPos}` : '';
+      groupKey = `node:${d.kind}:${d.leftNodeId || d.rightNodeId}${posSuffix}`;
     } else {
       // Modified scalar children under the same parent element (e.g. rows + columns in <regular[1]>) group together
       const lp = d.leftParentId || parentPathOf(d.leftNodeId);
       const rp = d.rightParentId || parentPathOf(d.rightNodeId);
-      groupKey = `elem:${lp || rp}`;
+      const isDocComment = lp === '/' || rp === '/';
+      groupKey = isDocComment
+        ? `doc-comment:${d.leftNodeId || d.rightNodeId}:${d.leftInsertPos}`
+        : `elem:${lp || rp}`;
     }
 
     let block = byKey.get(groupKey);

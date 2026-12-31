@@ -4,6 +4,8 @@
 #include "xmlvisualeditor/services/schema_service.h"
 #include "xmlvisualeditor/services/validation_service_impl.h"
 
+#include "well_formedness_checker.h"
+
 namespace xve {
 
 ValidationServiceImpl::ValidationServiceImpl(IDocumentService* document_service, ISchemaService* schema_service)
@@ -11,7 +13,10 @@ ValidationServiceImpl::ValidationServiceImpl(IDocumentService* document_service,
 
 auto ValidationServiceImpl::ValidateWellFormedness(std::string_view xml_content) -> std::vector<Diagnostic> {
     auto [doc, result] = Document::ParseString(xml_content);
-    return std::move(result.diagnostics);
+    if (!result.diagnostics.empty()) {
+        return std::move(result.diagnostics);
+    }
+    return CheckStrictWellFormedness(xml_content);
 }
 
 auto ValidationServiceImpl::ValidateDocument(const std::string& doc_id) -> std::vector<Diagnostic> {
@@ -30,15 +35,26 @@ auto ValidationServiceImpl::ValidateDocument(const std::string& doc_id) -> std::
 auto ValidationServiceImpl::ValidateAgainstSchema(std::string_view xml_content, const std::string& schema_id)
     -> std::vector<Diagnostic> {
     auto well_formedness = ValidateWellFormedness(xml_content);
-    if (!well_formedness.empty()) {
+    bool has_error = false;
+    for (const auto& d : well_formedness) {
+        if (d.severity == "error") {
+            has_error = true;
+            break;
+        }
+    }
+    if (has_error) {
         return well_formedness;
     }
 
     if (!schema_service_ || !schema_service_->IsSchemaLoaded(schema_id)) {
-        return {{0, 0, "Schema not loaded: " + schema_id, "info"}};
+        well_formedness.push_back({0, 0, "Schema not loaded: " + schema_id, "info"});
+        return well_formedness;
     }
 
-    return SchemaValidator::Validate(xml_content, *schema_service_, schema_id);
+    auto schema_diags = SchemaValidator::Validate(xml_content, *schema_service_, schema_id);
+    well_formedness.insert(well_formedness.end(), std::make_move_iterator(schema_diags.begin()),
+                           std::make_move_iterator(schema_diags.end()));
+    return well_formedness;
 }
 
 }  // namespace xve

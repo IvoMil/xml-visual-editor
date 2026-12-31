@@ -7,10 +7,10 @@ import {
   GridSelectionSnapshot,
   GridShortcutAction,
   GridToHostMessage,
-  GridValidationDiagnostic,
   HostToGridMessage,
   createEmptySelectionSnapshot,
 } from '../shared-protocol/grid-protocol';
+import { GridSmartFixBridge, buildGridDiagnosticsPayload } from './grid-smart-fix-bridge';
 import { GridSessionRegistry } from './grid-session';
 import { GridViewEditController } from './grid-view-edit-controller';
 import { ActiveElementTracker } from '../services/active-element-tracker';
@@ -58,6 +58,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
   private readonly requestGenByUri = new Map<string, number>();
   private readonly syncedVersionByUri = new Map<string, number>();
   private readonly editController: GridViewEditController;
+  private readonly smartFixBridge = new GridSmartFixBridge();
   private lastActiveUri: string | undefined;
 
   private getPrimaryEntry(uriKey: string): ActivePanelEntry | undefined {
@@ -198,24 +199,9 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
     if (!entries || entries.size === 0) return;
     const first = entries.values().next().value;
     if (!first) return;
-    const raw = vscode.languages.getDiagnostics(uri);
-    const doc = first.document;
-    const diagnostics: GridValidationDiagnostic[] = raw.map((d) => {
-      const safeLine = Math.min(Math.max(0, d.range.start.line), Math.max(0, doc.lineCount - 1));
-      const lineRange = doc.lineAt(safeLine).range;
-      return {
-        line: safeLine + 1,
-        column: d.range.start.character + 1,
-        message: d.message,
-        severity: d.severity === vscode.DiagnosticSeverity.Warning ? 'warning' : 'error',
-        lineStartOffset: doc.offsetAt(lineRange.start),
-        lineEndOffset: doc.offsetAt(lineRange.end),
-      };
-    });
+    const diagnostics = buildGridDiagnosticsPayload(first.document, vscode.languages.getDiagnostics(uri));
     const payload: HostToGridMessage = { type: 'validationDiagnostics', diagnostics };
-    for (const entry of entries) {
-      void entry.panel.webview.postMessage(payload);
-    }
+    for (const entry of entries) void entry.panel.webview.postMessage(payload);
   }
 
   resolveCustomTextEditor(
@@ -293,6 +279,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       if (!set || set.size === 0) {
         this.panelsByUri.delete(uriKey);
         this.sessions.dispose(uriKey);
+        this.smartFixBridge.clearUri(uriKey);
         if (this.lastActiveUri === uriKey) {
           this.lastActiveUri = undefined;
         }
@@ -312,7 +299,11 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       case 'ready': {
         session.isWebviewReady = true;
         void this.updateWebview(webviewPanel.webview, document);
-        this.pushDiagnosticsForDocument(document.uri);
+        if (!readOnly && this.validationService && vscode.languages.getDiagnostics(document.uri).length === 0) {
+          void this.validationService.validateFull(document).then(() => this.pushDiagnosticsForDocument(document.uri));
+        } else {
+          this.pushDiagnosticsForDocument(document.uri);
+        }
         break;
       }
       case 'selectionChanged': {
@@ -354,6 +345,19 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
           const n = vscode.languages.getDiagnostics(document.uri).length;
           void vscode.window.setStatusBarMessage(n === 0 ? 'XML Visual Editor: Document is valid' : `XML Visual Editor: ${n} validation issue(s)`, 3500);
         });
+        break;
+      case 'requestSmartFixes':
+        if (!readOnly) this.smartFixBridge.requestFixes(webviewPanel.webview, document, msg.line, msg.nodeId);
+        break;
+      case 'applySmartFix':
+        if (!readOnly) {
+          void this.smartFixBridge.applyFix(document, msg.fixId, this.validationService, () =>
+            this.pushDiagnosticsForDocument(document.uri),
+          );
+        }
+        break;
+      case 'openProblemsPanel':
+        void vscode.commands.executeCommand('workbench.actions.view.problems');
         break;
       case 'exportTableCsv': void saveGridTableCsv(document.uri, msg.tableName, msg.csvContent); break;
       case 'copyToClipboard':

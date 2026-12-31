@@ -17,7 +17,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
 - **CLI Tools** — Command-line XML well-formedness & XSD validation (`xve-validate`)
 
-## Current Features (v2.0.0)
+## Current Features (v2.1.0)
 
 ### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity and built-in XPath 1.0 evaluation (`document.evaluateXPath`)
@@ -27,7 +27,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - `ISchemaGraphService` (`schema.getGraphOverview`, `schema.expandGraphNode`, `schema.searchGraphSymbols`, `schema.generateSampleXml`) with arbitrary-depth nested compositors, `<group ref>` pills, file-order declaration list entries, and schema-conformant Sample XML generation
 - XML-aware structural diff & atomic merge (`xml.compare`, `xml.mergeDiff`, `document.canonicalize`)
 - Direct-to-string JSON serialization for fast Grid View tree generation on large XML files (`>20,000` lines)
-- Catch2 unit test suite (**183 test cases, 2,633 assertions**)
+- Catch2 unit test suite (**187 test cases, 2,691 assertions**)
 
 ### VS Code Extension (`vscode-extension/`)
 - **Interactive Grid Editor & Synchronized Split View** (`dist/webviews/grid-view.js` — Preact + `esbuild`):
@@ -51,9 +51,9 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
   - **Real-Time Validation, Smart Quick Fixes, Batch Validation & OASIS Catalogs**: Live re-validation before save, `Ctrl+.` Smart Fixes, folder/workspace batch validation with CSV report, `xmlVisualEditor.xmlCatalogs`, and `xmlVisualEditor.schemaMappings`
 - **Multi-Platform Native VSIXs & Autonomous Test Suite**:
   - Automated GitHub Actions release builds for `win32-x64`, `linux-x64`, `darwin-arm64`, and `darwin-x64`
-  - L1: C++ Catch2 (`183` test cases / `2,633` assertions, Windows + Ubuntu + macOS CI)
-  - L2: Node Mocha BDD + Grid View TDD + Suite tests (`570+` unit tests)
-  - L3: Playwright headless Chromium real-DOM, geometry, interaction, and Dark/Light WCAG contrast invariants (`52` tests across `10` specs)
+  - L1: C++ Catch2 (`187` test cases / `2,691` assertions, Windows + Ubuntu + macOS CI)
+  - L2: Node Mocha BDD + Grid View TDD + Suite tests (`580+` unit tests)
+  - L3: Playwright headless Chromium real-DOM, geometry, interaction, and Dark/Light WCAG contrast invariants (`58` tests across `12` specs)
   - Static gates: ESLint (`0` errors / `0` warnings), strict `<= 500`-line file-size ceiling, and annotation gate
 
 ## Project Status
@@ -69,6 +69,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 | 14 | Interactive XPath 1.0 Evaluator (`XVE XPath`), Grid Per-Column Filters & `Ctrl+H` Find/Replace | ✅ Complete |
 | 15 | Folder Batch Validation, OASIS XML Catalogs & XML-Aware Grid/Text Compare & Merge | ✅ Complete |
 | 16 | Synchronized Split View, Grid CSV Export, Offline XSD HTML Docs Dialog, Large-XML Perf & User Manual (**v2.0.0**) | ✅ Complete |
+| 17 | Batch Format & Batch XSD HTML Docs Portal, Style A SVG Icon System, Strict XML 1.0 Audit & Grid Smart Fix, QoL Polish (**v2.1.0**) | ✅ Complete |
 
 ## Prerequisites
 

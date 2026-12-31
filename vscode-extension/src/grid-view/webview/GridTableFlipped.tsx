@@ -77,7 +77,7 @@ export function FlippedTableRegion({
   const canFilterTable = sourceNodes.length >= 2 && Boolean(onOpenColumnFilter);
   const colOffset = externalGutter ? 0 : 1;
   const labelCol = `${1 + colOffset} / ${2 + colOffset}`;
-  const dataPrefix = externalGutter ? 'max-content' : '28px max-content';
+  const dataPrefix = externalGutter ? 'max-content' : '38px max-content';
   const colTracks =
     nodes.length <= 1
       ? `${dataPrefix} minmax(max-content, 1fr)`

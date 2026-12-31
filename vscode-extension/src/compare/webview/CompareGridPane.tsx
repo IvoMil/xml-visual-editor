@@ -49,6 +49,7 @@ function findMatchingElement(
   container: HTMLElement,
   nodeId: string,
   attrName: string,
+  docCommentInsertPos?: number,
 ): HTMLElement | null {
   if (!nodeId) return null;
   const escapedNode = CSS.escape(nodeId);
@@ -67,6 +68,13 @@ function findMatchingElement(
       return row;
     }
     return null;
+  }
+
+  if (nodeId.startsWith('/#comment[')) {
+    const matches = container.querySelectorAll<HTMLElement>(`.g-row[data-node-id="${escapedNode}"]`);
+    if (matches.length > 0) {
+      return docCommentInsertPos === -1 ? matches[matches.length - 1] : matches[0];
+    }
   }
 
   const exact = container.querySelector<HTMLElement>(`.g-row[data-node-id="${escapedNode}"]`);
@@ -112,7 +120,8 @@ function applyPaneHighlights(
   for (const d of diffs) {
     const nodeId = side === 'left' ? d.leftNodeId : d.rightNodeId;
     if (!nodeId) continue;
-    const el = findMatchingElement(container, nodeId, d.attrName);
+    const insertPos = side === 'left' ? d.leftInsertPos : d.rightInsertPos;
+    const el = findMatchingElement(container, nodeId, d.attrName, insertPos);
     if (!el) continue;
     el.classList.add(`cmp-g-${d.kind}`);
     el.dataset.cmpDiffIndex = String(d.diffIndex);

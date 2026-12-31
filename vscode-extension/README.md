@@ -77,9 +77,11 @@ Compare XML files against Git HEAD, open tabs, or disk files in **Grid View** or
 ## Validation, Smart Fix & Offline Catalogs
 
 - Validates on open, save, or as you type (configurable debounce) — plus instant live re-validation of unsaved edits from the tab header or Status Bar
-- **Smart Fix (`Ctrl+.`)**: Inserts missing required elements/attributes/choices, renames misspelled tags/attributes, fixes invalid enum values, and removes disallowed nodes
-- **Batch Validation**: Validate all XML files in any folder or workspace with Problems integration and CSV summary export
+- **Smart Fix (`Ctrl+.`) & Fix All Safe Issues**: Available in both Text View and Grid Editor (with top validation banner + inline `!` cell badges) — fixes well-formedness issues, reorders out-of-sequence elements (`XVE: Reorder Children to Match XSD Sequence`), inserts missing required elements/attributes/choices, renames misspelled tags, and fixes invalid enum values
+- **Batch Operations**: Validate folders/workspaces with CSV reports, batch format XML files (`Pretty-Print` / `Linearize` / `Strip Whitespace`), and batch export offline XSD HTML documentation with a searchable `index.html` portal
 - **Offline / Air-Gapped Schemas**: Full OASIS XML Catalog v1.1 (`xmlVisualEditor.xmlCatalogs`) and local URI/prefix/glob mappings (`xmlVisualEditor.schemaMappings`)
+
+![Grid Editor Validation Banner and Smart Fix](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-validation-banner-light.png)
 
 ## Feature Comparison
 

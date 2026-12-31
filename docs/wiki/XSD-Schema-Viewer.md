@@ -53,5 +53,11 @@ Click **HTML Docs** in the Schema Viewer toolbar (or right-click any `.xsd` → 
 
 The generated single-file `.html` works 100% offline with zero external dependencies, featuring a sticky left sidebar (**Document Outline** + **Components Overview**), filter box, **Expand All / Collapse All / Expand to Level 2** controls, direct element cross-reference links with highlight-on-jump, and crisp inline SVG diagrams.
 
+### Batch Export XSD HTML Documentation & Portal `index.html`
+
+Right-click a folder or multi-selected `.xsd` / `.xml` files in Explorer → **XVE: Batch Export XSD Documentation (HTML)…** to export complete documentation for every unique schema resolved from your selection into a chosen target directory, optionally generating a themed, searchable offline `index.html` portal linking all exported schemas.
+
+Press `?` (or click `?` in the toolbar) at any time in the Schema Viewer to open the Keyboard Shortcuts overlay.
+
 ---
 Previous: **[← Helper Panels](Helper-Panels.md)** · Next: **[Sample XML Generator →](Sample-XML-Generator.md)**

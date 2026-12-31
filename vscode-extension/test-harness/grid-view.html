@@ -94,6 +94,9 @@
         setDiagnostics(diagnostics) {
           deliver({ type: 'validationDiagnostics', diagnostics });
         },
+        setSmartFixOptions(line, nodeId, fixes) {
+          deliver({ type: 'smartFixOptions', line, nodeId, fixes });
+        },
         setXPathHighlights(nodeIds) {
           deliver({ type: 'xpathHighlights', nodeIds });
         },

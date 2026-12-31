@@ -1,5 +1,6 @@
 #include "xmlvisualeditor/schema/schema_validator.h"
 
+#include "sequence_slots.h"
 #include "xmlvisualeditor/schema/schema_types.h"
 #include "xmlvisualeditor/services/schema_service.h"
 
@@ -363,6 +364,31 @@ void SchemaValidator::ValidateChildren(const Element& element, const std::string
             }
             msg << "]";
             AddDiagnostic(element, msg.str());
+        }
+    }
+
+    // ── Strict sequence ordering validation ───────────────────────────────
+    if (content_model) {
+        const auto slot_index = ComputeSequenceSlots(*content_model);
+        if (!slot_index.empty()) {
+            size_t max_seen_slot = 0;
+            bool has_seen_slot = false;
+            std::string prev_name;
+            for (const auto& child : children) {
+                const auto cname = child.LocalName();
+                auto sit = slot_index.find(cname);
+                if (sit == slot_index.end()) continue;
+                if (has_seen_slot && sit->second < max_seen_slot) {
+                    std::ostringstream msg;
+                    msg << "Element '" << cname << "' is out of sequence order in '" << element_name
+                        << "' (appears after '" << prev_name << "')";
+                    AddDiagnostic(child, msg.str());
+                } else {
+                    max_seen_slot = sit->second;
+                    prev_name = cname;
+                    has_seen_slot = true;
+                }
+            }
         }
     }
 }

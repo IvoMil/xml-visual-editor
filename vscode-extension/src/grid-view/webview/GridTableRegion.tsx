@@ -31,6 +31,7 @@ import {
   rowMatchesTableFilters,
 } from '../model/grid-column-filter';
 import { FlippedTableRegion } from './GridTableFlipped';
+import { GridDiagBadges, matchNodeDiagnostics, type NodeDiagnosticMatch, type SmartFixAnchor } from './grid-diagnostics-ui';
 
 export type { GridSortColumnSpec } from './grid-table-shared';
 
@@ -64,6 +65,7 @@ export interface TableRegionProps {
   onClearTableFilters?: (tableKey: string) => void;
   onStartResizeColumn?: (ev: MouseEvent, columnId: string, headerEl: HTMLElement) => void;
   onResetColumnWidth?: (columnId: string) => void;
+  onOpenSmartFix?: (anchor: SmartFixAnchor) => void;
   renderDrillBox: (
     host: GridNode,
     gridColumn: string,
@@ -143,6 +145,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     onClearTableFilters,
     onStartResizeColumn,
     onResetColumnWidth,
+    onOpenSmartFix,
     renderDrillBox,
   } = props;
   if (nodes.length === 0) return null;
@@ -205,21 +208,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
   });
   const colTracks = `${dataPrefix} ${colTrackParts.join(' ')}`;
 
-  const diagForNode = (n?: GridNode): { cls: string; title?: string } => {
-    if (!n || !diagnostics || diagnostics.length === 0) return { cls: '' };
-    const list = diagnostics.filter((d) => {
-      if (d.lineStartOffset !== undefined && d.lineEndOffset !== undefined) {
-        return n.line >= d.lineStartOffset && n.line <= d.lineEndOffset;
-      }
-      return n.line > 0 && n.line === d.line;
-    });
-    if (list.length === 0) return { cls: '' };
-    const hasErr = list.some((d) => d.severity === 'error');
-    return {
-      cls: hasErr ? ' g-invalid-error' : ' g-invalid-warning',
-      title: list.map((d) => d.message).join('\n'),
-    };
-  };
+  const diagForNode = (n?: GridNode): NodeDiagnosticMatch => matchNodeDiagnostics(n, diagnostics);
 
   const out: JSX.Element[] = [];
 
@@ -388,14 +377,9 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
           if (textOnlyValueCol) {
             const diag = diagForNode(node);
             return (
-              <span
-                key={`${node.nodeId}-val`}
-                class={`t-cell g-editable${selCls}${diag.cls}`}
-                data-cell-column-id={cid}
-                title={diag.title}
-                style={{ gridColumn: gc }}
-              >
+              <span key={`${node.nodeId}-val`} class={`t-cell g-editable${selCls}${diag.cls}`} data-cell-column-id={cid} title={diag.title} style={{ gridColumn: gc }}>
                 {node.value}
+                <GridDiagBadges match={diag} nodeId={node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
               </span>
             );
           }
@@ -409,32 +393,16 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
               ...(hasDrills && !isHostExpanded ? { gridRow: `span ${spanCount}` } : {}),
             };
             if (!child) {
-              return (
-                <span
-                  key={cid}
-                  class={`t-cell g-editable${selCls}`}
-                  data-cell-column-id={cid}
-                  style={cellStyle}
-                />
-              );
+              return <span key={cid} class={`t-cell g-editable${selCls}`} data-cell-column-id={cid} style={cellStyle} />;
             }
             const summary = child.siblingCount > 1 ? `(${child.siblingCount})` : '\u2026';
             return (
-              <span
-                key={cid}
-                class={`t-cell t-cell-hybrid g-editable${selCls}`}
-                data-cell-column-id={cid}
-                style={cellStyle}
-              >
-                <span
-                  class="expand-toggle cell-toggle"
-                  data-node-id={child.nodeId}
-                  data-expanded={child.isExpanded ? 'true' : 'false'}
-                >
+              <span key={cid} class={`t-cell t-cell-hybrid g-editable${selCls}${cellDiag.cls}`} data-cell-column-id={cid} title={cellDiag.title} style={cellStyle}>
+                <span class="expand-toggle cell-toggle" data-node-id={child.nodeId} data-expanded={child.isExpanded ? 'true' : 'false'}>
                   {child.isExpanded ? '\u25bc' : '\u25b6'}
                 </span>
-                <span class="cell-elem-name">{child.name}</span>{' '}
-                <span class="cell-hybrid-summary">{summary}</span>
+                <span class="cell-elem-name">{child.name}</span> <span class="cell-hybrid-summary">{summary}</span>
+                <GridDiagBadges match={cellDiag} nodeId={child.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
               </span>
             );
           }
@@ -445,12 +413,10 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
               class={`t-cell g-editable${col.kind === 'comment' ? ' t-cell-comment' : ''}${selCls}${cellDiag.cls}`}
               data-cell-column-id={cid}
               title={cellDiag.title}
-              style={{
-                gridColumn: gc,
-                ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}),
-              }}
+              style={{ gridColumn: gc, ...(hasDrills ? { gridRow: `span ${spanCount}` } : {}) }}
             >
               {text}
+              <GridDiagBadges match={cellDiag} nodeId={child?.nodeId ?? node.nodeId} readOnly={readOnly} onOpenSmartFix={onOpenSmartFix} />
             </span>
           );
         })}

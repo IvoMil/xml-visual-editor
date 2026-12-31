@@ -142,11 +142,9 @@ export class XmlStatusBarController implements vscode.Disposable {
     if (this.schemaName) {
       this.schemaItem.text = `$(book) ${this.schemaName}`;
       this.schemaItem.tooltip = this.schemaPath
-        ? `XSD Schema: ${this.schemaPath}\nClick to open XSD Diagram View`
-        : `XSD Schema: ${this.schemaName}\nClick to open XSD Diagram View`;
-      this.schemaItem.command = this.activeIsXsd
-        ? 'xmlVisualEditor.openXsdDiagramView'
-        : 'xmlVisualEditor.openSchemaViewer';
+        ? `XSD Schema: ${this.schemaPath}\nClick for Schema Quick Actions...`
+        : `XSD Schema: ${this.schemaName}\nClick for Schema Quick Actions...`;
+      this.schemaItem.command = 'xmlVisualEditor.openSchemaQuickMenu';
     } else {
       this.schemaItem.text = '$(book) No Schema';
       this.schemaItem.tooltip = 'No XSD schema loaded — click to load an XSD schema';

@@ -75,7 +75,7 @@ describe('XmlStatusBarController', () => {
     assert.strictEqual(engineItem.visible, false, 'engine item hides once ready when XML is active');
     assert.strictEqual(schemaItem.visible, true);
     assert.strictEqual(schemaItem.text, '$(book) grids.xsd');
-    assert.strictEqual(schemaItem.command, 'xmlVisualEditor.openSchemaViewer');
+    assert.strictEqual(schemaItem.command, 'xmlVisualEditor.openSchemaQuickMenu');
 
     assert.strictEqual(valItem.visible, true);
     assert.strictEqual(valItem.text, '$(pass) Valid');
@@ -102,7 +102,7 @@ describe('XmlStatusBarController', () => {
 
     assert.strictEqual(schemaItem.visible, true);
     assert.strictEqual(schemaItem.text, '$(book) grids.xsd');
-    assert.strictEqual(schemaItem.command, 'xmlVisualEditor.openXsdDiagramView');
+    assert.strictEqual(schemaItem.command, 'xmlVisualEditor.openSchemaQuickMenu');
     assert.strictEqual(valItem.visible, false);
     ctrl.dispose();
   });

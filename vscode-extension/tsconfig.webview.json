@@ -18,6 +18,8 @@
   "include": [
     "src/shared-protocol/**/*.ts",
     "src/shared-protocol/**/*.tsx",
+    "src/shared-ui/**/*.ts",
+    "src/shared-ui/**/*.tsx",
     "src/grid-view/grid-view-types.ts",
     "src/grid-view/model/**/*.ts",
     "src/grid-view/webview/**/*.ts",

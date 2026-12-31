@@ -59,6 +59,14 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 
 ![Grid Editor Find and Replace bar with active filter popover](../../vscode-extension/resources/screenshots/grid-editor-filter-replace-light.png)
 
+## Inline Validation Banner & Smart Fix (`Ctrl+.`)
+
+When a document has well-formedness or XSD validation errors (such as out-of-sequence elements or invalid values), Grid Editor displays a top validation banner with error count, inline `!` / `⚠` badges directly on affected cells, and a clickable **Smart Fix…** (`Ctrl+.`) menu to apply deterministic fixes or **XVE: Fix All Safe XML Issues** in place:
+
+![Grid Editor top validation banner and inline cell error badge](../../vscode-extension/resources/screenshots/grid-validation-banner-light.png)
+
+![Grid Editor Smart Fix popover with Fix All Safe XML Issues](../../vscode-extension/resources/screenshots/grid-smart-fix-popover-light.png)
+
 ## Keyboard Shortcuts (Grid Editor)
 
 | Shortcut | Action |
@@ -74,6 +82,8 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 | `Alt+Up` / `Alt+Down` / `Alt+Left` / `Alt+Right` | Move selected row(s) or column(s) |
 | `Ctrl+K` / `Delete` | Insert comment / Delete selection |
 | `Ctrl+F` / `Ctrl+H` | Find / Find & Replace |
+| `Ctrl+.` | Open Smart Fix menu for validation issues (inline `!` badge + lightbulb) |
+| `?` | Toggle in-app Keyboard Shortcuts reference overlay |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 
 ---

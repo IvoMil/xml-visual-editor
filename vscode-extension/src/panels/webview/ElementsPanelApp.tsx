@@ -303,8 +303,9 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
           />
         </div>
       )}
-      <table>
-        <thead>
+      <div class="elements-scroll-body">
+        <table>
+          <thead>
           <tr>
             <th class="col-name">
               <div class="col-name-inner">
@@ -463,7 +464,8 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
             );
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
       <DocTooltip state={tip.tooltip} />
     </>
   );

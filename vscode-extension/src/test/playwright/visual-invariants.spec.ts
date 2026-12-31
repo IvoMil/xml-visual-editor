@@ -264,28 +264,52 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
         ),
       );
       await page.evaluate(() => {
-        (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
-          .__xveElementsHarness.deliver({
-            type: 'updateModel',
-            contentModel: [
-              {
-                name: 'veryLongElementNameForNarrowSidebarCheck',
-                node_type: 'element',
-                min_occurs: 0,
-                max_occurs: 'unbounded',
-                current_count: 0,
-                is_satisfied: true,
-                is_exhausted: false,
-                can_insert: true,
-                type_name: 'string',
-                documentation: 'Detailed element annotation that must stay clamped inside 260px viewport.',
-                children: [],
-              },
-            ],
-            readOnly: false,
-          });
-        (window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } })
-          .__xveElementsHarness.deliver({ type: 'toggleDocColumn' });
+        const harness = (
+          window as unknown as { __xveElementsHarness: { deliver: (m: unknown) => void } }
+        ).__xveElementsHarness;
+        harness.deliver({
+          type: 'updateStatus',
+          status: {
+            hasFile: true,
+            isXsd: false,
+            schemaName: 'timeSeriesImportRun.xsd',
+            schemaPath: '/schemas/timeSeriesImportRun.xsd',
+            validationIssueCount: 0,
+          },
+        });
+        harness.deliver({
+          type: 'updateModel',
+          contentModel: [
+            {
+              name: 'veryLongElementNameForNarrowSidebarCheck',
+              node_type: 'element',
+              min_occurs: 0,
+              max_occurs: 'unbounded',
+              current_count: 0,
+              is_satisfied: true,
+              is_exhausted: false,
+              can_insert: true,
+              type_name: 'string',
+              documentation: 'Detailed element annotation that must stay clamped inside 260px viewport.',
+              children: [],
+            },
+            ...Array.from({ length: 30 }, (_, idx) => ({
+              name: `scrollCheckElement_${idx + 1}`,
+              node_type: 'element',
+              min_occurs: 0,
+              max_occurs: '1',
+              current_count: 0,
+              is_satisfied: true,
+              is_exhausted: false,
+              can_insert: true,
+              type_name: 'string',
+              documentation: '',
+              children: [],
+            })),
+          ],
+          readOnly: false,
+        });
+        harness.deliver({ type: 'toggleDocColumn' });
       });
 
       const elRow = page.locator('tr.schema-row').first();
@@ -295,6 +319,24 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
       if (elRowBox) {
         expect(elRowBox.height).toBeLessThanOrEqual(23);
       }
+
+      // Scroll down and verify scrolled rows stay strictly clipped below status-strip & Schema Structure header
+      await page.locator('.elements-scroll-body').evaluate((el) => {
+        el.scrollTop = 180;
+      });
+      const statusBox = await page.locator('.status-strip').boundingBox();
+      const scrollBox = await page.locator('.elements-scroll-body').boundingBox();
+      const thBox = await page.locator('th.col-name').boundingBox();
+      expect(statusBox).not.toBeNull();
+      expect(scrollBox).not.toBeNull();
+      expect(thBox).not.toBeNull();
+      if (statusBox && scrollBox && thBox) {
+        expect(scrollBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height - 0.5);
+        expect(Math.abs(thBox.y - scrollBox.y)).toBeLessThanOrEqual(1.5);
+      }
+      await page.locator('.elements-scroll-body').evaluate((el) => {
+        el.scrollTop = 0;
+      });
       await elRow.hover();
       await page.waitForTimeout(320);
       const tooltipBox = await page.locator('#docTooltip').boundingBox();
@@ -418,6 +460,57 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
         ).__sampleXmlHarness.getOutgoingMessages(),
       );
       expect(msgs.some((m) => m.type === 'cancel')).toBe(true);
+      expect(errors).toEqual([]);
+    });
+
+    test(`Shortcuts Overlay (?) & Colorful SVG Icons (${theme} theme): Grid Editor & Schema Viewer ARIA`, async ({
+      page,
+    }) => {
+      const errors = trackRuntimeErrors(page);
+      await page.setViewportSize({ width: 1200, height: 760 });
+      await page.goto(getHarnessUrl('grid-view.html'));
+      await applyTheme(page, theme);
+      await page.evaluate((t) => window.__harness.loadTree(t), INTERACTION_TREE);
+
+      const gridShortcutsBtn = page.locator('[data-tb-action="shortcuts"]');
+      await expect(gridShortcutsBtn).toBeVisible();
+      await expect(gridShortcutsBtn).toHaveAttribute('aria-label', 'Keyboard Shortcuts');
+      expect(await page.locator('.g-toolbar svg').count()).toBeGreaterThanOrEqual(10);
+      await gridShortcutsBtn.click();
+
+      const gridOverlay = page.locator('[data-testid="shortcuts-overlay"]');
+      await expect(gridOverlay).toBeVisible();
+      await expect(gridOverlay).toHaveAttribute('role', 'dialog');
+      await expect(gridOverlay).toHaveAttribute('aria-modal', 'true');
+      await page.keyboard.press('Escape');
+      await expect(gridOverlay).toHaveCount(0);
+
+      // Schema Viewer: colorful SVG icons + `?` keyboard toggle
+      await page.goto(getHarnessUrl('schema-viewer.html'));
+      await applyTheme(page, theme);
+      await page.waitForFunction(() => Boolean((window as unknown as { __svHarness?: unknown }).__svHarness));
+      await page.evaluate(
+        ({ overview, root }) => {
+          (
+            window as unknown as {
+              __svHarness: { loadSchema: (o: unknown, r: unknown, e?: string[]) => void };
+            }
+          ).__svHarness.loadSchema(overview, root, [root.id]);
+        },
+        { overview: LOCATION_SETS_OVERVIEW, root: createLocationSetsRoot() },
+      );
+
+      const svgCount = await page.locator('.sv-mode-switcher svg').count();
+      expect(svgCount).toBe(3);
+      for (let i = 0; i < svgCount; i++) {
+        const box = await page.locator('.sv-mode-switcher svg').nth(i).boundingBox();
+        expect(box && box.width >= 10 && box.height >= 10).toBe(true);
+      }
+
+      await page.locator('[data-sv-action="shortcuts"]').click();
+      await expect(page.locator('[data-testid="shortcuts-overlay"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-testid="shortcuts-overlay"]')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }

@@ -143,7 +143,19 @@ module.exports = {
   },
   OverviewRulerLane: { Left: 1, Center: 2, Right: 4, Full: 7 },
   StatusBarAlignment: { Left: 1, Right: 2 },
-  CodeActionKind: { QuickFix: { value: 'quickfix' } },
+  CodeActionKind: (() => {
+    const makeKind = (value) => ({
+      value,
+      append: (part) => makeKind(`${value}.${part}`),
+      contains: (other) =>
+        value === other.value || value.startsWith(`${other.value}.`),
+    });
+    return {
+      QuickFix: makeKind('quickfix'),
+      SourceFixAll: makeKind('source.fixAll'),
+    };
+  })(),
+  ProgressLocation: { SourceControl: 1, Window: 10, Notification: 15 },
   CodeAction: class {
     constructor(title, kind) {
       this.title = title;
@@ -210,6 +222,8 @@ module.exports = {
     showErrorMessage: () => Promise.resolve(undefined),
     showInputBox: () => Promise.resolve(undefined),
     showOpenDialog: () => Promise.resolve(undefined),
+    showQuickPick: () => Promise.resolve(undefined),
+    withProgress: (_opts, task) => task({ report: () => {} }, { isCancellationRequested: false }),
   },
   workspace: {
     getConfiguration: () => ({ get: (_k, def) => def, update: () => Promise.resolve() }),

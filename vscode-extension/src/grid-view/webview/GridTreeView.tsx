@@ -6,6 +6,7 @@ import { GridValidationDiagnostic } from '../../shared-protocol/grid-protocol';
 import { computeGridCols } from '../model/compute-grid-cols';
 import { groupChildSegments } from '../model/group-table-runs';
 import { GridTableRegion, type GridSortColumnSpec } from './GridTableRegion';
+import { GridDiagBadges, matchNodeDiagnostics, type SmartFixAnchor } from './grid-diagnostics-ui';
 import { type GridTableFilterMap } from '../model/grid-column-filter';
 import {
   hasSeparateTextValueRow,
@@ -39,6 +40,7 @@ export interface TreeRenderCtx {
   onClearTableFilters?: (tableKey: string) => void;
   onStartResizeColumn?: (ev: MouseEvent, columnId: string, headerEl: HTMLElement) => void;
   onResetColumnWidth?: (columnId: string) => void;
+  onOpenSmartFix?: (anchor: SmartFixAnchor) => void;
 }
 
 function resolveTableMode(
@@ -153,6 +155,7 @@ function renderDrillBox(
           onClearTableFilters={ctx.onClearTableFilters}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
+          onOpenSmartFix={ctx.onOpenSmartFix}
           renderDrillBox={(h, gc, pr, cid, k, pRow) =>
             renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
           }
@@ -274,7 +277,7 @@ function renderSegmentedChildren(
       if (child.hasChildren || child.hasAttributes || child.isTableLike) {
         out.push(...renderTreeNode(child, depth, ctx));
       } else {
-        out.push(renderLeafElement(child, depth, ctx.selection));
+        out.push(renderLeafElement(child, depth, ctx.selection, undefined, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix));
       }
       continue;
     }
@@ -335,6 +338,7 @@ function renderSegmentedChildren(
           onClearTableFilters={ctx.onClearTableFilters}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
+          onOpenSmartFix={ctx.onOpenSmartFix}
           renderDrillBox={(h, gc, pr, cid, k, pRow) =>
             renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
           }
@@ -361,6 +365,7 @@ export function renderTreeNode(
   const isNonLeaf = node.hasChildren || node.isTableLike;
   const isSel = ctx.selection.hasRow(node.nodeId);
   const isXPath = Boolean(ctx.xpathHighlights?.has(node.nodeId));
+  const diag = matchNodeDiagnostics(node, ctx.diagnostics);
 
   let valueNode: JSX.Element | null = null;
   let valueEditable = false;
@@ -376,7 +381,7 @@ export function renderTreeNode(
   out.push(
     <div
       key={node.nodeId}
-      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ''}${isXPath ? ' g-xpath-match' : ''}`}
+      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ''}${isXPath ? ' g-xpath-match' : ''}${diag.cls}`}
       data-node-id={node.nodeId}
       data-node-type="element"
       data-depth={depth}
@@ -387,7 +392,8 @@ export function renderTreeNode(
     >
       <IndentCells depth={depth} offIconKey={offIconKey} />
       <span
-        class="g-cell c-name"
+        class={`g-cell c-name${diag.cls}`}
+        title={diag.title}
         style={{
           gridColumn: isNonLeaf ? `${depth + 1} / -1` : `${depth + 1} / ${depth + 2}`,
         }}
@@ -405,18 +411,9 @@ export function renderTreeNode(
         )}
         <span class="node-icon element-icon">{'<>'}</span>
         <span class="node-name">{node.name}</span>
-        {node.siblingCount > 1 ? (
-          <>
-            {' '}
-            <span class="sibling-index">{`<${node.siblingIndex}>`}</span>
-          </>
-        ) : null}
-        {node.isTableLike ? (
-          <>
-            {' '}
-            <span class="child-count">{`(${node.childCount})`}</span>
-          </>
-        ) : null}
+        {node.siblingCount > 1 ? <> <span class="sibling-index">{`<${node.siblingIndex}>`}</span></> : null}
+        {node.isTableLike ? <> <span class="child-count">{`(${node.childCount})`}</span></> : null}
+        <GridDiagBadges match={diag} nodeId={node.nodeId} readOnly={ctx.readOnly} onOpenSmartFix={ctx.onOpenSmartFix} />
       </span>
       {isNonLeaf ? null : (
         <span
@@ -460,6 +457,7 @@ export function renderTreeNode(
           diagnostics={ctx.diagnostics}
           onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth}
+          onOpenSmartFix={ctx.onOpenSmartFix}
           renderDrillBox={(h, gc, pr, cid, k, pRow) =>
             renderDrillBox(h, gc, pr, cid, ctx, k, pRow)
           }
@@ -480,7 +478,7 @@ export function renderTreeNode(
           out.push(...renderTreeNode(child, childDepth, ctx, childOff));
           offKeyPending = undefined;
         } else {
-          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff));
+          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix));
           offKeyPending = undefined;
         }
       }

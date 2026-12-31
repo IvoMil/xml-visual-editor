@@ -120,6 +120,14 @@ struct InsertRequiredResult {
     int total_inserted = 0;
 };
 
+/// Result of ReorderSequenceChildren.
+struct ReorderSequenceResult {
+    bool success = false;
+    bool changed = false;
+    int reordered_parents = 0;
+    std::string new_content;
+};
+
 class IDocumentService;
 class ISchemaService;
 
@@ -151,6 +159,10 @@ public:
     virtual auto InsertRequiredChildren(const std::string& doc_id,
                                         const std::string& schema_id,
                                         const std::vector<std::string>& element_path) -> InsertRequiredResult = 0;
+
+    virtual auto ReorderSequenceChildren(const std::string& doc_id,
+                                         const std::string& schema_id,
+                                         const std::vector<std::string>& element_path) -> ReorderSequenceResult = 0;
 };
 
 }  // namespace xve

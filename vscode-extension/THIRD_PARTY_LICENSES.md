@@ -97,3 +97,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+## Bundled JavaScript Runtime Dependencies
+
+In addition to the C++ and UI libraries above, `dist/extension.js` bundles the following permissively licensed npm packages:
+
+| Package | Website | License |
+|---|---|---|
+| **fontoxpath** | https://github.com/FontoXML/fontoxpath | MIT |
+| **slimdom** | https://github.com/bwrrp/slimdom.js | MIT |
+| **saxes** | https://github.com/lddubeau/saxes | ISC |
+| **yaml** | https://eemeli.org/yaml/ | ISC |
+
+Full license texts for each npm package are distributed in their respective upstream repositories and `package.json` metadata.

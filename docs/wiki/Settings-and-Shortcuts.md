@@ -109,4 +109,4 @@
 | **Editing, Formatting & Diagnostics** | `XVE: Pretty-Print` · `XVE: Linearize` · `XVE: Strip Whitespace` · `XVE: Batch Format XML Files...` · `XVE: Batch Lookup-Table Replace in Folder...` · `XVE: Insert Comment` · `XVE: Copy XML Path` · `XVE: Copy XML Path with Predicates` · `XVE: Select Current Element` · `XVE: Go to Matching Tag` · `XVE: Expand Self-Closing Tag` · `XVE: Open Settings` · `XVE: Copy Diagnostics Info` |
 
 ---
-Previous: **[← Batch & Workspace Operations](Batch-Operations.md)** · Next: **[CLI Validator →](CLI-Validator.md)**
+Previous: **[← XML ↔ JSON / YAML Conversion](Conversions.md)** · Next: **[CLI Validator →](CLI-Validator.md)**

@@ -6,8 +6,8 @@ Compare entire directory trees of XML (and non-XML) files semantically in a comp
 
 ## Launching Folder Semantic Compare
 
-- **Explorer Context Menu**: Select **1 or 2 folders** in VS Code Explorer → right-click → **XVE: Compare Folders Semantically...**
-- **Tools Menu / Command Palette**: Open **XML Visual Editor Tools** → **Compare Folders Semantically...**, or run **`XVE: Compare Folders Semantically...`** from the Command Palette.
+- **Explorer Context Menu**: Select **1 or 2 folders** in VS Code Explorer → right-click → **XML Visual Editor → Compare Folders Semantically...**
+- **Tools Menu / Command Palette**: Open **XML Visual Editor Tools → Compare & Views → Compare Folders Semantically...**, or run **`XVE: Compare Folders Semantically...`** from the Command Palette.
 
 > **Manual Start & Safe Abort**: Opening Folder Semantic Compare populates the left and right folder paths without scanning automatically. Review your file mask and options first, then click **Compare**. Long directory scans can be stopped at any time with the red **Stop** button while keeping all results scanned so far.
 

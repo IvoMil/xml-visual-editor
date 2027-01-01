@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.3.1] - 2027-01-01
+
+### Changed
+- **Refreshed Extension Icon & Marketplace Listing**: Replaced the main extension icon (`resources/icons/icon.png`) with a crisp `256×256` vector-rendered Blueprint Document icon (also used as the Read the Docs logo/favicon), streamlined the VS Code Marketplace README (`vscode-extension/README.md`) and card tagline (`package.json`), and documented bundled JS runtime licenses (`fontoxpath`, `slimdom`, `saxes`, `yaml`) in `THIRD_PARTY_LICENSES.md`.
+- **Documentation & Architecture Consistency Refresh**: Updated `README.md`, `docs/ARCHITECTURE.md`, `docs/CODING_STANDARDS.md`, and the Read the Docs User Manual (`docs/wiki/*.md`) to reflect `v2.3.0` features, accurate `xve-validate` CLI flags, aligned feature-comparison matrices, grouped menu paths, and current webview/test counts (`10` Preact webviews, `192` Catch2 cases / `2,778` assertions, `579` Mocha unit tests, `66` Playwright tests across `15` specs).
+
 ## [2.3.0] - 2027-01-01
 
 ### Added

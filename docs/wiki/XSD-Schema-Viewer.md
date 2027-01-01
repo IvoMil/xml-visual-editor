@@ -10,7 +10,7 @@ Inspect any `.xsd` file — or jump directly to the schema referenced by an open
 
 ## XSD Diagram View
 
-Interactive XMLSpy-style SVG diagram supporting multi-file `xs:include` and `xs:import` schemas, arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, attribute drawers, and inline documentation.
+Interactive XMLSpy-style SVG diagram supporting multi-file `xs:include`, `xs:import`, and XSD 1.1 `xs:override` schemas, arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, attribute drawers, and inline documentation.
 
 ### Delft-FEWS / XMLSpy Classic Theme (with Inline Docs & Attributes)
 
@@ -40,7 +40,7 @@ Displays the raw `.xsd` file in structured Grid layout with all mutations safely
 
 ## Standalone Offline HTML Documentation Export
 
-Click **HTML Docs** in the Schema Viewer toolbar (or right-click any `.xsd` → **XVE: Export XSD Documentation (HTML)…**) to open the export options dialog:
+Click **HTML Docs** in the Schema Viewer toolbar (or right-click any `.xsd` → **XML Visual Editor → Export XSD Documentation (HTML)…**) to open the export options dialog:
 
 ![Export XSD HTML Documentation pop-up dialog](../../vscode-extension/resources/screenshots/html-docs-dialog-light.png)
 

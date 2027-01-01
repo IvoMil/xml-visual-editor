@@ -1,8 +1,8 @@
 {
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
-  "description": "XMLSpy-style XML & XSD toolkit: Grid Editor Pro, Split View, XSD Viewer & HTML Docs, XPath 3.1, ISO Schematron, XSD 1.1/XInclude, XML↔JSON/YAML, Folder Compare, Smart Fix & OASIS Catalogs",
-  "version": "2.3.0",
+  "description": "Full-featured XML & XSD Editor and Viewer: Visual Grid, Split View, XSD Diagrams, XPath, Compare & Validation",
+  "version": "2.3.1",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",

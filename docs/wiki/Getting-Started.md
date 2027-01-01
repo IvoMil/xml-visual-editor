@@ -30,10 +30,12 @@ When an `.xml` file opens, XVE resolves its XSD schema automatically in priority
 4. Cached or downloaded HTTP/HTTPS schemas (including recursive `xs:include` and `xs:import` files)
 5. Manual override via **XVE: Load XSD Schema**
 
+> ISO Schematron business rules (`<?xml-model?>` or `xmlVisualEditor.schematron.mappings`) and local XInclude 1.0 directives (`xmlVisualEditor.validation.resolveXInclude`) are also resolved automatically during validation.
+
 ## Status Bar & Activity Bar
 
 - **Activity Bar → XML Visual Editor**: Opens the **Elements**, **Attributes**, and **Info** helper panels (auto-revealed when an XML file opens if `xmlVisualEditor.panels.autoReveal` is enabled).
-- **Bottom Panel → XVE XPath**: Interactive XPath 1.0 evaluator (toggleable via `xmlVisualEditor.xpath.enabled`).
+- **Bottom Panel → XVE XPath**: Interactive XPath 1.0 & 2.0/3.1 evaluator for the active file, open tabs, or folders + Saved Query Library (toggleable via `xmlVisualEditor.xpath.enabled`).
 - **Status Bar**: Displays live validation status (`✓ Valid` / `! N issues`) and the active schema filename. Click the validation pill to re-validate immediately or open **Problems**; click the schema pill to open the **`XVE: Schema Quick Actions...`** menu (Diagram, List, Grid, Text Source, Export HTML Docs, Generate Sample XML, or Load Different Schema).
 
 ---

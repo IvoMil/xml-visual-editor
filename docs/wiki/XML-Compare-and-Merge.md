@@ -6,7 +6,7 @@ Compare two XML files structurally — ignoring formatting noise when desired �
 
 ## Starting a Comparison
 
-- **Against Another XML File**: Run **XVE: Semantic Diff With Another XML File…** (from Explorer — supports selecting 2 XML files at once — Grid Editor tab header, **XML Visual Editor Tools**, or Command Palette) to choose an open XML window, browse disk, compare against **Git HEAD**, or pick from recent compare files:
+- **Against Another XML File**: Run **XVE: Semantic Diff With Another XML File…** (from Explorer → **XML Visual Editor** — supports selecting 2 XML files at once — Grid Editor tab header, **XML Visual Editor Tools → Compare & Views**, or Command Palette) to choose an open XML window, browse disk, compare against **Git HEAD**, or pick from recent compare files:
 
 ![Compare file picker showing open XML windows, disk browse, Git HEAD, and recent files](../../vscode-extension/resources/screenshots/compare-file-picker-light.png)
 

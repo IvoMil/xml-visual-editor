@@ -2,7 +2,7 @@
 
 # Validation & OASIS Catalogs
 
-XVE validates XML documents for both well-formedness and W3C XSD 1.0 compliance using the bundled C++ engine.
+XVE validates XML documents for strict XML 1.0 well-formedness, W3C XSD 1.0 & targeted XSD 1.1 compliance, ISO Schematron (`.sch`) business rules, and XInclude 1.0 expansion using the bundled C++ engine and `fontoxpath`.
 
 ## Real-Time & On-Demand Validation
 
@@ -46,7 +46,7 @@ Validate naming conventions, cross-element invariants, and domain-specific rules
     }
   }
   ```
-- **On Demand**: Right-click an `.xml` or `.sch` file → **`XVE: Validate Against Schematron (.sch)...`**.
+- **On Demand**: Run **`XVE: Validate Against Schematron (.sch)...`** from **XML Visual Editor Tools → Validation & Standards** or Explorer right-click → **XML Visual Editor → Standards & Convert**.
 - **Severity Mapping**: `role="fatal"|"error"` → Error, `role="warn"|"warning"` → Warning, `role="info"|"advice"` → Information. Diagnostics appear directly in **Problems**, **Text View**, **Grid Editor** (top banner + inline badges), and **Batch Validation** CSV reports:
 
 ![Grid Editor displaying ISO Schematron errors and advisory warnings from fews_rules.sch](../../vscode-extension/resources/screenshots/schematron-grid-diagnostics-light.png)

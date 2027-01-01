@@ -41,7 +41,7 @@
 - **Strict mode**: `strict: true` in `tsconfig.json` and `tsconfig.webview.json`
 - **ESLint**: `@typescript-eslint/recommended`, `@typescript-eslint/recommended-requiring-type-checking`, and `prettier` (`0` errors, `0` warnings)
 - **Prettier**: 2-space indent, single quotes, trailing commas (`vscode-extension/.prettierrc`)
-- **Webview architecture**: All webviews (Grid View, Schema Viewer, Sample XML Dialog, and all 4 Helper Panels) are `esbuild`-bundled Preact TypeScript applications with per-load cryptographic CSP script nonces (`script-src 'nonce-...'`) and zero `'unsafe-inline'` scripts
+- **Webview architecture**: All webviews (all 10 Preact webviews: Grid View, Schema Viewer, Sample XML Dialog, HTML Docs Dialog, Elements/Attributes/Info Helper Panels, XPath Panel, Compare View, and Folder Compare) are `esbuild`-bundled Preact TypeScript applications with per-load cryptographic CSP script nonces (`script-src 'nonce-...'`) and zero `'unsafe-inline'` scripts
 - **VS Code API patterns**: Always push disposables into `context.subscriptions`, guard async responses with generation counters, and validate command arguments before casting
 
 ## Formatting & Static Analysis Tools
@@ -70,7 +70,7 @@
 
 All code merged to `main` must pass:
 
-1. **C++ Build & Catch2 Unit Tests** (Windows `ci` + Linux `ci-linux`)
+1. **C++ Build & Catch2 Unit Tests** (Windows `ci` + Linux `ci-linux` + macOS `ci-macos`)
 2. **TypeScript Compile + Webview Typecheck + `esbuild` Bundle** (`npm run compile`)
 3. **ESLint** (`npm run lint` — `0` errors, `0` warnings)
 4. **Node Mocha Unit & Suite Tests** (`npm run test:unit`)

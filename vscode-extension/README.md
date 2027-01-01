@@ -1,95 +1,77 @@
 # XML Visual Editor
 
-**XMLSpy-style XML & XSD productivity — natively inside Visual Studio Code.**
+**A full-featured XML & XSD Editor and Viewer for Visual Studio Code — combining the clarity of a lightweight formatter with the visual depth of commercial desktop XML suites.**
 
-Edit XML visually in an interactive **Grid Editor**, inspect schemas across **Diagram, List, and Grid** views, run **XPath 1.0** queries, compare & merge XML structurally, and validate in real time with **Smart Quick Fixes** — powered by a fast, bundled native C++ engine with zero external dependencies.
+Powered by a fast, bundled native C++ engine with zero external runtime dependencies, XML Visual Editor brings visual Grid editing, XSD schema visualization, real-time validation, XPath querying, and semantic comparison directly into VS Code — completely free and open-source (MIT).
 
 ![XML Visual Editor overview](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xve-overview.gif)
 
-> Full User Manual & Screenshots: **[XML Visual Editor Documentation (Read the Docs)](https://xml-visual-editor.readthedocs.io/)**
-
-## Highlights
-
-- **Interactive XML Grid Editor Pro** — Auto-detected hybrid tables, **Pin Headers & Freeze ID**, **Compact/Comfortable** density, persisted widths & **Dirty** markers, Excel-style **`Ctrl` + `+` Series Auto-Fill**, inline **color swatches & base64 image previews**, **XPath calculated & batch-populated columns**, **`Ctrl+H` Regex / Tag-Scoped / Lookup-Table Replace**, and one-click **CSV / Markdown Table** export
-- **Synchronized Split View (Text + Grid)** — View and edit raw XML and visual Grid side-by-side with exact `attr="value"` / `<tag>value</tag>` span highlighting, flicker-free live refresh, and unified Undo/Redo
-- **XSD Multi-View Schema Viewer & Offline HTML Docs** — Switch in-place between **Text**, **Diagram** (VS Code Light / Delft-FEWS Classic / Dark / High Contrast), **List**, and **Read-Only Grid** views, export SVG, or generate standalone offline HTML documentation
-- **Sample XML Generator** — Create schema-valid `Untitled-*.xml` files from any `.xsd` via a full XMLSpy-style options dialog or New XML Wizard
-- **Schema-Aware Text View Superpowers** — Nested compositor IntelliSense, **Insert Required** mode, hover documentation with `Open in XSD Diagram`, linked tag rename, `F12` Go to Schema Definition, Breadcrumbs/Outline, and formatting
-- **Live Helper Panels** — Synchronized **Elements**, **Attributes**, and **Info** panels with double-click insertion and `250 ms` hover annotation tooltips
-- **Interactive XPath 1.0 & 2.0/3.1 Evaluator (`XVE XPath`)** — Dual `Auto / 1.0 / 3.1` engines (`matches()`, `distinct-values()`, `avg()`, `if/then/else`), **File / Open Tabs / Folder** scopes, **Saved Query Library** (`.vscode/xve-queries.json`), live highlights, and **Copy XML / CSV / JSON**
-- **XML-Aware Compare, Merge & Folder Semantic Compare** — Side-by-side Grid & Text comparison with **inline character-level diffs**, standalone offline **HTML / CSV diff reports**, safe read-only browsing, **Edit mode** block/multi-selection merge, and a Total Commander-style **Folder Semantic Compare & Synchronize** workspace
-- **Real-Time Validation, Schematron, XSD 1.1, XInclude & XML ↔ JSON/YAML** — Live re-validation, Smart Fix, **ISO Schematron (`.sch`)**, **targeted XSD 1.1** (`xs:assert`, `xs:openContent`, `xs:override`, unbounded `xs:all`, `xs:alternative`), **XInclude 1.0** (`xi:include` + preview), **schema-aware XML ↔ JSON/YAML conversion**, OASIS `catalog.xml`, and offline `schemaMappings`
+> Full Illustrated User Manual: **[xml-visual-editor.readthedocs.io](https://xml-visual-editor.readthedocs.io/)**
 
 ---
 
-## Interactive XML Grid Editor
+## Simple When You Want It — Powerful When You Need It
 
-Edit any XML document as an expandable tree and spreadsheet-like tables — switching seamlessly with Text View while preserving unsaved edits and cursor focus.
+- **Just need quick XML editing?** Open any file to format (pretty-print, linearize, or strip whitespace), check well-formedness, browse Outline/Breadcrumbs, or copy XPath paths immediately.
+- **Working with complex schemas or large configs?** Unlock visual Grid tables, synchronized Split View, interactive XSD diagrams, offline HTML documentation, Sample XML generation, XPath 2.0/3.1 folder queries, ISO Schematron, and semantic file/folder comparison.
+- **Prefer a minimal interface?** Every optional surface — helper panels, hover docs, linked tag rename, inline decorations, XPath bottom panel, and Grid visual overlays — can be toggled off anytime in Settings so the editor never feels overwhelming.
 
-- Toggle Table / Tree mode (`F12`), transpose rows & columns (`⇆`), drill down into nested elements inline, and keep context visible with independent **Pin Headers**, opaque **Freeze ID**, **Compact / Comfortable** density, persisted column widths, and **Dirty** cell markers
-- Double-click cells for direct editing or XSD enum pickers, hold **`Ctrl`** to drag/double-click the **`+` Series Auto-Fill** handle, pick colors via inline swatches, hover base64 `IMG` badges for thumbnail previews, or add **XPath Calculated & Batch-Populated Columns** with live `count/sum/avg/min/max` summaries
-- Copy XML (`Ctrl+C`), copy CSV (`Ctrl+Shift+C`), **Copy as Markdown Table**, export CSV, paste from Excel (`Ctrl+V`), drag-and-drop rows/columns/blocks, insert comments (`Ctrl+K`), sort across multiple columns, filter per column, and run **`Ctrl+H` Regex (`.*`)**, **`Specific Tag / @Attr`**, or **Single-Pass Lookup-Table Replace** (single file or batch folder)
+---
 
-![XML Grid Editor Pro with Pin Headers, Freeze ID, Dirty markers, and inline XPath Calculated Column](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-pro-ergonomics-xpath-light.png)
+## Core Capabilities
 
-![Grid Editor Inline Color Swatches, Base64 Image Preview, and Series Auto-Fill](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-pro-swatches-autofill-light.png)
+### Schema-Aware Text View & Everyday Editing
+Fast pretty-print, linearize, and whitespace cleanup paired with hierarchical XSD completions, hover documentation, linked tag rename, Go to Schema Definition, Breadcrumbs/Outline, and cleanly grouped Tools, Editor, and Explorer menus.
 
-![Grid Editor Regex, Tag-Scoped, and Lookup-Table Replace](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-pro-regex-lookup-light.png)
+![Schema-Aware Completions in Text View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/text-view-completions-light.png)
 
-## Synchronized Split View (Text + Grid)
+### Visual Grid Editor & Synchronized Split View
+Edit XML documents as expandable trees and auto-detected spreadsheet tables — switching seamlessly with Text View while preserving unsaved edits and cursor focus. Includes inline editing and enum pickers, Excel copy/paste, complete section selection, frozen headers and ID columns, row density toggles, series auto-fill, XPath calculated columns, regex and lookup-table replace, and side-by-side **Synchronized Split View** with exact token highlighting.
 
-Open Text View and Grid Editor side-by-side from the editor tab header or **XML Visual Editor Tools** — cursor and cell selections stay highlighted in sync across both panes without stealing focus.
+![XML Grid Editor with pinned headers, frozen ID column, dirty markers, and an inline XPath calculated column](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-pro-ergonomics-xpath-light.png)
 
 ![Synchronized Split View (Text + Grid)](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/split-view-side-by-side-light.png)
 
-## XSD Schema Viewer & Standalone HTML Documentation
-
-Inspect `.xsd` files — or jump straight from any XML element to its schema definition — across **Text**, **XSD Diagram**, **XSD List**, and **Read-Only XSD Grid** views. Export crisp SVG diagrams or single-file offline HTML documentation (full schema or selected element subtree) with selectable color themes.
+### XSD Schema Viewer, Offline HTML Docs & Sample XML
+Inspect any `.xsd` schema across **Text**, **Diagram**, **List**, and **Read-Only Grid** views with selectable themes (`VS Code`, `Delft-FEWS / XMLSpy Classic`, `Light`, `Dark`, `High Contrast`). Export crisp SVG diagrams, generate self-contained offline HTML documentation (single schema, subtree, or batch portal with search), and create schema-valid Sample XML directly into a new editor tab.
 
 ![Interactive XSD Diagram View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/schema-diagram-docs-attrs-classic.png)
 
 ![Standalone Offline HTML Schema Documentation](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/html-docs-output-classic.png)
 
-## Sample XML Generator
-
-Generate schema-conformant XML directly into a new `Untitled-*.xml` tab with full control over choice branches, repeat counts, optional elements/attributes, sample data generation, `xsi:type` substitution, and schema path binding.
-
 ![Generate Sample XML File Dialog](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/sample-xml-dialog-live-light.png)
 
-## Schema-Aware Text View & Helper Panels
+### Real-Time Validation, Smart Fix & Standards Support
+Validates strict XML 1.0 well-formedness alongside **W3C XSD 1.0**, **targeted XSD 1.1** (`xs:assert`, `xs:openContent`, `xs:override`, unbounded `xs:all`, `xs:alternative`), **ISO Schematron (`.sch`)** business rules, and **XInclude 1.0** expansion with side-by-side preview. Includes deterministic **Smart Fixes** (`Fix All Safe XML Issues`, XSD sequence auto-reorder), **OASIS XML Catalogs**, and offline `schemaMappings` for air-gapped environments.
 
-Text View combines hierarchical schema completions, hover documentation popups, linked tag rename, `F12` Go to Definition, Breadcrumbs/Outline, and formatting with three live sidebar panels (**Elements**, **Attributes**, and **Info**).
+![Grid Editor Validation Banner and Inline Error Badges](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-validation-banner-light.png)
 
-![Schema-Aware Completions in Text View](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/text-view-completions-light.png)
+### Interactive XPath 1.0 & 2.0/3.1 Evaluator
+Evaluate XPath 1.0 (native C++) or XPath 2.0/3.1 (`matches()`, `distinct-values()`, `avg()`, `string-join()`, `if/then/else`) across the active file, open tabs, or an entire folder. Save reusable team queries in `.vscode/xve-queries.json`, highlight matches live, jump straight to results, and export as XML, CSV, or JSON.
+
+![XVE XPath Evaluator with engine selector, folder scope, and Saved Query Library](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xpath-v230-engine-folder-library-light.png)
+
+### XML-Aware Compare, Merge & Folder Semantic Compare
+Compare XML files against Git HEAD, open tabs, or disk files in **Grid View** or **Text View**, ignoring formatting or comment noise with inline character-level diff highlights, safe read-only browsing, Edit-mode merging, and offline HTML/CSV diff reports. Compare and synchronize entire directories in a Total Commander-style **Folder Semantic Compare** workspace.
+
+![XML Compare and Merge in Grid View with inline character-level diffs](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/compare-inline-char-diff-light.png)
+
+![Folder Semantic Compare and Synchronize](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/folder-semantic-compare-light.png)
+
+### Batch Operations & XML ↔ JSON / YAML Conversion
+- **Batch Operations**: Validate folders/workspaces with CSV reports, batch format XML files safely (skipping malformed files), run folder-wide lookup-table replacements, and batch export searchable offline XSD HTML documentation portals.
+- **Schema-Aware XML ↔ JSON / YAML**: Convert XML to JSON or YAML (and back) while preserving repeatable XSD arrays even for single occurrences and casting booleans/numbers accurately without stripping leading-zero IDs.
+
+### Live Sidebar Helper Panels
+Stay oriented with synchronized **Elements**, **Attributes**, and **Info** panels that update live as you move through Text View, Grid Editor, or XSD Schema Viewer — complete with double-click insertion and delayed hover documentation tooltips.
 
 ![Elements Helper Panel](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/elements-panel-compact-light.png)
 
-## Interactive XPath 1.0 & 2.0/3.1 Evaluator (`XVE XPath`)
-
-Run XPath 1.0 or XPath 2.0/3.1 expressions (`matches()`, `distinct-values()`, `avg()`, `string-join()`, `if/then/else`) against the active XML file, open tabs, or an entire folder — with query history, a shared **Saved Query Library** (`.vscode/xve-queries.json`), live highlights in Text & Grid, click-to-jump navigation, and **Copy XML / CSV / JSON**.
-
-![XVE XPath 3.1 running across Grids.xml and Grids2.xml with Saved Queries drawer](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xpath-v230-engine-folder-library-light.png)
-
-## XML-Aware Compare, Merge & Folder Semantic Compare
-
-Compare XML files against Git HEAD, open tabs, or disk files in **Grid View** or **Text View** with XMLSpy-style compare rules (whitespace normalization, attribute/child order, comments, prefixes), **inline character-level cell diffs**, and standalone offline **HTML / CSV diff report** export. Browse safely read-only, then enable **Edit mode** to copy whole difference blocks or custom multi-line / multi-cell selections with Undo — or run **`XVE: Compare Folders Semantically...`** for Total Commander-style directory comparison and synchronization.
-
-![XML Compare and Merge in Grid View with inline character-level diffs and HTML/CSV export](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/compare-inline-char-diff-light.png)
-
-![Total Commander-style Folder Semantic Compare and Synchronize](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/folder-semantic-compare-light.png)
-
-## Validation, Smart Fix & Offline Catalogs
-
-- Validates on open, save, or as you type (configurable debounce) — plus instant live re-validation of unsaved edits from the tab header or Status Bar
-- **Smart Fix (`Ctrl+.`) & Fix All Safe Issues**: Available in both Text View and Grid Editor (with top validation banner + inline `!` cell badges) — fixes well-formedness issues, reorders out-of-sequence elements (`XVE: Reorder Children to Match XSD Sequence`), inserts missing required elements/attributes/choices, renames misspelled tags, and fixes invalid enum values
-- **Batch Operations**: Validate folders/workspaces with CSV reports, batch format XML files (`Pretty-Print` / `Linearize` / `Strip Whitespace`), and batch export offline XSD HTML documentation with a searchable `index.html` portal
-- **Offline / Air-Gapped Schemas**: Full OASIS XML Catalog v1.1 (`xmlVisualEditor.xmlCatalogs`) and local URI/prefix/glob mappings (`xmlVisualEditor.schemaMappings`)
-
-![Grid Editor Validation Banner and Smart Fix](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/grid-validation-banner-light.png)
+---
 
 ## Feature Comparison
 
-XML Visual Editor brings the everyday visual XML, Grid, XSD inspection, XPath, and Compare workflows of desktop XML IDEs natively into VS Code — alongside strong text-based language servers like Red Hat XML.
+XML Visual Editor brings commercial desktop XML workflows natively into VS Code alongside focused text-based language servers like Red Hat XML.
 
 | Capability | XML Visual Editor | Red Hat XML *(VS Code)* | XML Tools *(VS Code)* | Altova XMLSpy *(Desktop)* | Oxygen XML *(Desktop)* |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -108,7 +90,9 @@ XML Visual Editor brings the everyday visual XML, Grid, XSD inspection, XPath, a
 | **Schema-Aware XML ↔ JSON / YAML** | ✓ | — | — | ✓ | ✓ |
 | **Visual XSD Editing & XSLT/XQuery Debugging** | — *(read-only XSD)* | — | XQuery *(basic)* | ✓ | ✓ |
 
-See **[Feature Comparison & Tool Selection Notes](https://xml-visual-editor.readthedocs.io/en/latest/Feature-Comparison/)** for guidance on choosing the right tool for DTD/RelaxNG, visual XSD authoring, or XSLT debugging workflows.
+See **[Feature Comparison](https://xml-visual-editor.readthedocs.io/en/latest/Feature-Comparison/)** for guidance on choosing the right tool for DTD/RelaxNG, visual XSD authoring, or XSLT debugging workflows.
+
+---
 
 ## Requirements
 
@@ -124,19 +108,24 @@ See **[Feature Comparison & Tool Selection Notes](https://xml-visual-editor.read
 | `xmlVisualEditor.schemaViewer.diagramTheme` | `"auto"` | Diagram & HTML doc theme (`auto`, `delftFewsClassic`, `visualStudioLight`, `visualStudioDark`, `highContrast`) |
 | `xmlVisualEditor.validateOnOpen` / `validateOnSave` / `validateOnType` | `true` / `true` / `false` | Automatic XSD validation triggers |
 | `xmlVisualEditor.validation.showFixSuggestions` | `true` | Enable Smart Quick Fix suggestions |
+| `xmlVisualEditor.validation.resolveXInclude` | `true` | Expand local W3C XInclude 1.0 (`<xi:include>`) directives before validating |
+| `xmlVisualEditor.schematron.enabled` / `mappings` | `true` / `{}` | Enable ISO Schematron (`.sch`) validation and map globs to `.sch` rule files |
 | `xmlVisualEditor.xmlCatalogs` / `schemaMappings` | `[]` / `{}` | Offline OASIS `catalog.xml` and local schema path overrides |
 | `xmlVisualEditor.editor.enableHoverDocs` / `enableLinkedTagRename` / `enableGoToDefinition` / `enableOutlineAndBreadcrumbs` | `true` | Toggle individual Text View IDE features |
-| `xmlVisualEditor.xpath.enabled` | `true` | Show the **XVE XPath** bottom panel |
+| `xmlVisualEditor.panels.autoReveal` | `true` | Automatically reveal Helper Panels sidebar when an XML file opens |
+| `xmlVisualEditor.xpath.enabled` / `engine` / `queriesFile` | `true` / `"auto"` / `".vscode/xve-queries.json"` | Toggle **XVE XPath**, default engine (`auto`, `1.0`, `3.1`), and Saved Query Library file |
 | `xmlVisualEditor.grid.stickyHeaders` / `freezeFirstColumn` / `rowDensity` | `true` / `true` / `"compact"` | Grid Editor Pin Headers, Freeze ID column, and row density |
 | `xmlVisualEditor.grid.showDirtyMarkers` / `showColorSwatches` / `showBase64Previews` | `true` | Grid Editor since-save markers, color pickers, and base64 image hover previews |
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Live bidirectional Text ↔ Grid selection sync |
 | `xmlVisualEditor.compare.defaultView` / `showSettingsBeforeCompare` | `"grid"` / `true` | XML Compare default mode & launch settings dialog |
+| `xmlVisualEditor.conversion.attributePrefix` / `textKey` / `typedPrimitives` | `"@"` / `"#text"` / `true` | Configure XML ↔ JSON/YAML attribute prefix, mixed-text key, and XSD primitive typing |
 
 See the full **[Settings, Commands & Shortcuts Reference](https://xml-visual-editor.readthedocs.io/en/latest/Settings-and-Shortcuts/)** for every option and keybinding.
 
-## Documentation & License
+## Documentation, References & License
 
 - **User Manual (Read the Docs)**: [xml-visual-editor.readthedocs.io](https://xml-visual-editor.readthedocs.io/)
+- **Source Repository**: [github.com/IvoMil/xml-visual-editor](https://github.com/IvoMil/xml-visual-editor)
 - **Changelog**: [CHANGELOG.md](https://github.com/IvoMil/xml-visual-editor/blob/main/docs/CHANGELOG.md)
 - **Issues & Feature Requests**: [GitHub Issues](https://github.com/IvoMil/xml-visual-editor/issues)
 - **License**: [MIT License](https://github.com/IvoMil/xml-visual-editor/blob/main/LICENSE) · [Third-Party Licenses](https://github.com/IvoMil/xml-visual-editor/blob/main/vscode-extension/THIRD_PARTY_LICENSES.md)

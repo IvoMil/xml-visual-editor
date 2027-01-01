@@ -1,6 +1,6 @@
 # XML Visual Editor — User Manual
 
-**XML Visual Editor (XVE)** is a Visual Studio Code extension for XSD schema-aware XML editing, visual table editing, XSD schema inspection, XPath 1.0 querying, XML-aware comparison, and validation — powered by a bundled C++ engine.
+**XML Visual Editor (XVE)** is a Visual Studio Code extension for XSD schema-aware XML editing, visual table editing, XSD schema inspection, XPath 1.0 & 2.0/3.1 querying, ISO Schematron & targeted XSD 1.1/XInclude validation, schema-aware XML ↔ JSON/YAML conversion, and XML & folder semantic comparison — powered by a bundled C++ engine.
 
 ![XML Visual Editor overview](../../vscode-extension/resources/screenshots/xve-overview.gif)
 

@@ -7,7 +7,7 @@ Generate schema-conformant sample XML documents directly from any `.xsd` schema 
 ## Launching the Generator
 
 - **From an open `.xsd` file**: Click **Sample XML** in the Schema Viewer toolbar, the editor tab header icon, or right-click → **XVE: Generate Sample XML File…**.
-- **From Explorer / Workspace**: Right-click any `.xsd` file → **XVE: Generate Sample XML File…**, or right-click any folder → **XVE: New XML File from XSD Schema…** to pick from recent schemas, workspace `.xsd` files, or browse disk.
+- **From Explorer / Workspace**: Right-click any `.xsd` file → **XML Visual Editor → Generate Sample XML File…**, or right-click any folder → **XML Visual Editor → Batch Operations → New XML File from XSD Schema…** to pick from recent schemas, workspace `.xsd` files, or browse disk.
 
 ![Generate Sample XML File dialog](../../vscode-extension/resources/screenshots/sample-xml-dialog-live-light.png)
 

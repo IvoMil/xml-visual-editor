@@ -67,4 +67,4 @@ Press **`Ctrl+H`** inside Grid Editor (or click **Replace** in the toolbar) to o
 | **Regex / Scoped / Lookup Replace** | `Ctrl+H` inside Grid Editor → `.*`, Scope dropdown, **Lookup Table…** |
 
 ---
-Previous: **[← Grid Editor](Grid-Editor.md)** · Next: **[Synchronized Split View →](Split-View.md)**
+Previous: **[← Grid Editor](Grid-Editor.md)** · Next: **[Helper Panels →](Helper-Panels.md)**

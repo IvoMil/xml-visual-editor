@@ -60,4 +60,4 @@ Need to export documentation for multiple `.xsd` or `.xml` files at once with a 
 Press `?` (or click `?` in the toolbar) at any time in the Schema Viewer to open the Keyboard Shortcuts overlay.
 
 ---
-Previous: **[← Helper Panels](Helper-Panels.md)** · Next: **[Sample XML Generator →](Sample-XML-Generator.md)**
+Previous: **[← Helper Panels](Helper-Panels.md)** · Next: **[XML Compare & Merge →](XML-Compare-and-Merge.md)**

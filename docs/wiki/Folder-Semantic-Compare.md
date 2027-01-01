@@ -70,4 +70,4 @@ Select single or multiple rows with `Click`, `Ctrl+Click`, `Shift+Click`, `Ctrl+
 | `Ctrl+A` | Select all visible file rows |
 
 ---
-Previous: **[← XML Compare & Merge](XML-Compare-and-Merge.md)** · Next: **[Batch & Workspace Operations →](Batch-Operations.md)**
+Previous: **[← XML Compare & Merge](XML-Compare-and-Merge.md)** · Next: **[Synchronized Split View →](Split-View.md)**

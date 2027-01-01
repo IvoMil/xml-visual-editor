@@ -33,4 +33,4 @@ Press **OK** (or `Enter`) to open the generated document directly in a new `Unti
 ![Generated sample XML opened in a new Untitled-1.xml tab](../../vscode-extension/resources/screenshots/sample-xml-untitled-output-light.png)
 
 ---
-Previous: **[← XSD Schema Viewer](XSD-Schema-Viewer.md)** · Next: **[Validation & OASIS Catalogs →](Validation-and-Catalogs.md)**
+Previous: **[← Synchronized Split View](Split-View.md)** · Next: **[Validation & OASIS Catalogs →](Validation-and-Catalogs.md)**

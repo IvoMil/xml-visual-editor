@@ -59,4 +59,4 @@ Shows read-only schema reference details for the focused element: **Documentatio
 | `xmlVisualEditor.panels.fontSize` / `fontFamily` | `0` / `""` | Custom font size (`0` = inherit editor) and font family for all helper panels. |
 
 ---
-Previous: **[← Synchronized Split View](Split-View.md)** · Next: **[XSD Schema Viewer →](XSD-Schema-Viewer.md)**
+Previous: **[← Grid Pro: Auto-Fill, XPath & Replace](Grid-Pro-Editing.md)** · Next: **[XSD Schema Viewer →](XSD-Schema-Viewer.md)**

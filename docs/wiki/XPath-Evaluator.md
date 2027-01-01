@@ -71,4 +71,4 @@ Use the scope dropdown next to the input bar:
 | `xmlVisualEditor.xpath.queriesFile` | `".vscode/xve-queries.json"` | Workspace-relative path for shared Saved XPath Queries. |
 
 ---
-Previous: **[← Validation & OASIS Catalogs](Validation-and-Catalogs.md)** · Next: **[XML Compare & Merge →](XML-Compare-and-Merge.md)**
+Previous: **[← Validation & OASIS Catalogs](Validation-and-Catalogs.md)** · Next: **[Batch & Workspace Operations →](Batch-Operations.md)**

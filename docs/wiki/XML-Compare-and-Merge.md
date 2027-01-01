@@ -49,4 +49,4 @@ Inline compare controls let you toggle options live without leaving the diff vie
 ![Edit mode active with Copy -> over a manual multi-line selection](../../vscode-extension/resources/screenshots/compare-edit-mode-copy-light.png)
 
 ---
-Previous: **[← XPath Evaluator](XPath-Evaluator.md)** · Next: **[Folder Semantic Compare →](Folder-Semantic-Compare.md)**
+Previous: **[← XSD Schema Viewer](XSD-Schema-Viewer.md)** · Next: **[Folder Semantic Compare →](Folder-Semantic-Compare.md)**

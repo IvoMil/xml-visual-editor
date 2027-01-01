@@ -57,4 +57,4 @@ Run **`XVE: Batch Lookup-Table Replace in Folder...`** from Explorer (**XML Visu
 See **[Grid Pro → Regex, Tag-Scoped & Lookup-Table Replace](Grid-Pro-Editing.md#regex-tag-scoped--lookup-table-replace-ctrlh)** for single-file interactive lookup replacement.
 
 ---
-Previous: **[← Folder Semantic Compare](Folder-Semantic-Compare.md)** · Next: **[XML ↔ JSON / YAML Conversion →](Conversions.md)**
+Previous: **[← XPath Evaluator](XPath-Evaluator.md)** · Next: **[XML ↔ JSON / YAML Conversion →](Conversions.md)**

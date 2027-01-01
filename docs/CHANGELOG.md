@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **User Manual & Read the Docs Navigation**: Reordered the User Manual (`mkdocs.yml`, `docs/wiki/Home.md`, `_Sidebar.md`, and sequential `Previous`/`Next` page footers) to flow logically from core views through comparison, Split View, validation/XPath/batch/conversions, and reference, and added a concise *"Simple When You Want It — Powerful When You Need It"* section on the Home page highlighting toggleable settings.
+
 ## [2.3.1] - 2027-01-01
 
 ### Changed

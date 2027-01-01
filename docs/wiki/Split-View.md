@@ -29,4 +29,4 @@ Synchronized Split View opens the same XML document side-by-side in **Text View*
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Synchronize cursor and selected element/cell highlights live between side-by-side Text View and Grid Editor. |
 
 ---
-Previous: **[← Grid Pro: Auto-Fill, XPath Columns & Replace](Grid-Pro-Editing.md)** · Next: **[Helper Panels →](Helper-Panels.md)**
+Previous: **[← Folder Semantic Compare](Folder-Semantic-Compare.md)** · Next: **[Sample XML Generator →](Sample-XML-Generator.md)**

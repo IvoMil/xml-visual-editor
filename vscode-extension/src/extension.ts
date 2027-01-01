@@ -21,6 +21,7 @@ import {
 import { openNewXmlFromSchemaWizard, recordRecentSchema } from './sample-xml/new-xml-wizard';
 import { XPathHighlightService } from './xpath/xpath-highlight-service';
 import { XPathPanelProvider } from './xpath/xpath-panel-provider';
+import { SchematronService } from './schematron/schematron-service';
 import { runBatchXmlValidation } from './services/batch-validation-service';
 import {
   CANONICAL_DIFF_SCHEME,
@@ -40,6 +41,12 @@ import { registerXmlCommands } from './commands/xml-commands';
 import { registerViewSwitchCommands } from './commands/view-switch-commands';
 import { registerBatchAndFixCommands } from './commands/batch-and-fix-commands';
 import { registerQolCommands } from './commands/qol-commands';
+import { registerConversionCommands } from './commands/conversion-commands';
+import {
+  previewResolvedXInclude,
+  XINCLUDE_PREVIEW_SCHEME,
+  XIncludePreviewProvider,
+} from './services/xinclude-preview-provider';
 import { GridViewPanel } from './grid-view/grid-view-panel';
 import { SchemaViewerPanel } from './schema-viewer/schema-viewer-panel';
 import {
@@ -65,6 +72,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const validationService = new ValidationService(engineClient, (docUri) =>
     schemaService.getSchemaIdForDocument(docUri),
   );
+  const schematronService = new SchematronService();
+  validationService.setSchematronService(schematronService);
   const cursorTrackingService = new CursorTrackingService(schemaService);
   const autoCloseService = new TagAutoCloseService();
   const editorOps = new EditorOperations(
@@ -120,6 +129,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     gridViewProvider,
   );
   const canonicalDiffProvider = new CanonicalXmlContentProvider();
+  const xincludePreviewProvider = new XIncludePreviewProvider();
   const splitViewSync = new SplitViewSyncService(gridViewProvider);
 
   const docHandlerDeps: DocumentHandlerDeps = {
@@ -189,6 +199,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerWebviewViewProvider('xmlvisualeditor.infoPanel', infoPanelProvider, retain),
     vscode.window.registerWebviewViewProvider(XPathPanelProvider.viewType, xpathPanelProvider, retain),
     vscode.workspace.registerTextDocumentContentProvider(CANONICAL_DIFF_SCHEME, canonicalDiffProvider),
+    vscode.workspace.registerTextDocumentContentProvider(XINCLUDE_PREVIEW_SCHEME, xincludePreviewProvider),
     vscode.languages.registerCompletionItemProvider(
       xmlDocSelector,
       new XmlCompletionProvider(engineClient, schemaService, (uri) => uri, () => state.insertRequiredMode),
@@ -283,6 +294,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     engineClient,
     statusBar,
   });
+  registerConversionCommands(context, engineClient, schemaService);
   context.subscriptions.push(
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequired', toggleInsertRequired),
     vscode.commands.registerCommand('xmlVisualEditor.toggleInsertRequiredActive', toggleInsertRequired),
@@ -320,6 +332,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       await vscode.commands.executeCommand('xmlvisualeditor.xpathPanel.focus');
       xpathPanelProvider.syncActiveDocument();
     }),
+    vscode.commands.registerCommand('xmlVisualEditor.queryXPathFolder', (folderUri?: vscode.Uri) =>
+      xpathPanelProvider.openWithFolder(folderUri),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.saveXPathQuery', () =>
+      xpathPanelProvider.promptSaveCurrentQuery(),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.validateSchematron', (argUri?: vscode.Uri) =>
+      schematronService.runValidateWithPicker(argUri, (doc, extra) =>
+        validationService.appendDiagnostics(doc, extra),
+      ),
+    ),
+    vscode.commands.registerCommand('xmlVisualEditor.previewXInclude', (argUri?: vscode.Uri) =>
+      previewResolvedXInclude(engineClient, xincludePreviewProvider, argUri),
+    ),
     vscode.commands.registerCommand(
       'xmlVisualEditor.validateWorkspaceFolder',
       (folderUri?: vscode.Uri) => runBatchXmlValidation(schemaService, validationService, folderUri),
@@ -373,6 +399,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     xpathPanelProvider,
     canonicalDiffProvider,
+    xincludePreviewProvider,
     splitViewSync,
   );
 

@@ -64,6 +64,16 @@ public:
     auto GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> override;
     auto GetGlobalSimpleTypes(const std::string& schema_id) -> std::vector<std::string> override;
 
+    auto IsXsd11(const std::string& schema_id) const -> bool override;
+    auto GetDefaultOpenContentMode(const std::string& schema_id) const -> std::string override;
+    auto GetAllTypeAssertions(const std::string& schema_id) const
+        -> std::vector<std::pair<std::string, std::vector<SchemaAssertion>>> override;
+    auto GetAllElementAlternatives(const std::string& schema_id) const
+        -> std::vector<std::pair<std::string, std::vector<TypeAlternative>>> override;
+    auto GetElementsUsingType(const std::string& schema_id, const std::string& type_name) const
+        -> std::vector<std::string> override;
+    auto GetConversionHints(const std::string& schema_id) const -> ConversionHints override;
+
 private:
     auto FindSchema(const std::string& schema_id) -> SchemaParser*;
     auto FindSchema(const std::string& schema_id) const -> const SchemaParser*;

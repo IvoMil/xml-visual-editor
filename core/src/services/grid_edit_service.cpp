@@ -121,6 +121,7 @@ auto GridEditServiceImpl::RenameNode(const std::string& doc_id,
         return SerializeAndSync(doc_id);
     }
 
+    const bool is_group = grid_edit::IsGroupNodeId(row_node_id);
     auto [clean_row, direct_attr] = grid_edit::SplitAttrNodeId(row_node_id);
     pugi::xml_node node = grid_edit::ResolveNodeById(root, clean_row);
     if (!node) return {false, {}, "Target node not found: " + row_node_id};
@@ -133,7 +134,14 @@ auto GridEditServiceImpl::RenameNode(const std::string& doc_id,
     }
 
     (void)old_name;
-    node.set_name(new_name.c_str());
+    if (is_group) {
+        const auto run = grid_edit::CollectContiguousGroupRun(node);
+        for (pugi::xml_node member : run) {
+            member.set_name(new_name.c_str());
+        }
+    } else {
+        node.set_name(new_name.c_str());
+    }
     return SerializeAndSync(doc_id);
 }
 
@@ -194,6 +202,10 @@ auto GridEditServiceImpl::InsertElement(const std::string& doc_id,
         pugi::xml_node owner = anchor.parent();
         if (!owner || owner.type() != pugi::node_element) {
             return {false, {}, "Cannot insert sibling around document root"};
+        }
+        if (position == "after" && is_group) {
+            const auto run = grid_edit::CollectContiguousGroupRun(anchor);
+            if (!run.empty()) anchor = run.back();
         }
         created = position == "before" ? owner.insert_child_before(element_name.c_str(), anchor)
                                        : owner.insert_child_after(element_name.c_str(), anchor);
@@ -292,7 +304,7 @@ auto GridEditServiceImpl::InsertRow(const std::string& doc_id,
         return {false, {}, "Cannot insert sibling row for document root"};
     }
     pugi::xml_node anchor = ref;
-    if (position == "append") {
+    if (position == "append" || (position == "after" && grid_edit::IsGroupNodeId(reference_row_node_id))) {
         const auto run = grid_edit::CollectContiguousGroupRun(ref);
         if (!run.empty()) anchor = run.back();
     }

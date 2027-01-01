@@ -238,4 +238,39 @@ auto SchemaServiceImpl::GetGlobalSimpleTypes(const std::string& schema_id) -> st
     return parser->GetGlobalSimpleTypes();
 }
 
+auto SchemaServiceImpl::IsXsd11(const std::string& schema_id) const -> bool {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->IsXsd11() : false;
+}
+
+auto SchemaServiceImpl::GetDefaultOpenContentMode(const std::string& schema_id) const -> std::string {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->GetDefaultOpenContentMode() : std::string{};
+}
+
+auto SchemaServiceImpl::GetAllTypeAssertions(const std::string& schema_id) const
+    -> std::vector<std::pair<std::string, std::vector<SchemaAssertion>>> {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->GetAllTypeAssertions()
+                  : std::vector<std::pair<std::string, std::vector<SchemaAssertion>>>{};
+}
+
+auto SchemaServiceImpl::GetAllElementAlternatives(const std::string& schema_id) const
+    -> std::vector<std::pair<std::string, std::vector<TypeAlternative>>> {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->GetAllElementAlternatives()
+                  : std::vector<std::pair<std::string, std::vector<TypeAlternative>>>{};
+}
+
+auto SchemaServiceImpl::GetElementsUsingType(const std::string& schema_id, const std::string& type_name) const
+    -> std::vector<std::string> {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->GetElementsUsingType(type_name) : std::vector<std::string>{};
+}
+
+auto SchemaServiceImpl::GetConversionHints(const std::string& schema_id) const -> ConversionHints {
+    const auto* parser = FindSchema(schema_id);
+    return parser ? parser->GetConversionHints() : ConversionHints{};
+}
+
 }  // namespace xve

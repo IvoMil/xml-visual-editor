@@ -1,11 +1,15 @@
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
 import { Diagnostic as EngineDiagnostic, ValidationResult } from '../engine/types';
+import type { SchematronService } from '../schematron/schematron-service';
+import { containsXInclude, resolveXIncludeViaEngine } from './xinclude-preview-provider';
+import { validateXsd11ForDocument } from './xsd11-assertion-service';
 
 export class ValidationService implements vscode.Disposable {
   private readonly diagnosticCollection: vscode.DiagnosticCollection;
   private readonly debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly disposables: vscode.Disposable[] = [];
+  private schematronService: SchematronService | undefined;
 
   constructor(
     private readonly engineClient: EngineClient,
@@ -13,6 +17,26 @@ export class ValidationService implements vscode.Disposable {
   ) {
     this.diagnosticCollection = vscode.languages.createDiagnosticCollection('xml-visual-editor');
     this.disposables.push(this.diagnosticCollection);
+  }
+
+  /** Attaches optional ISO Schematron auto-validation merged into Problems diagnostics. */
+  setSchematronService(service: SchematronService): void {
+    this.schematronService = service;
+  }
+
+  /** Returns active Schematron filenames applied to the last validation of a document. */
+  getAppliedSchematronNames(document: vscode.TextDocument): string[] {
+    if (!this.schematronService) return [];
+    return this.schematronService.validateDocumentAuto(document).schemaNames;
+  }
+
+  /** Appends explicit Schematron diagnostics onto existing diagnostics for a document. */
+  appendDiagnostics(document: vscode.TextDocument, extra: EngineDiagnostic[]): void {
+    const existing = [...(this.diagnosticCollection.get(document.uri) ?? [])].filter(
+      (d) => !d.message.startsWith('[Schematron'),
+    );
+    const mapped = extra.map((d) => this.mapDiagnostic(d, document));
+    this.diagnosticCollection.set(document.uri, [...existing, ...mapped]);
   }
 
   /** Validate well-formedness only. */
@@ -28,7 +52,15 @@ export class ValidationService implements vscode.Disposable {
     }
 
     try {
-      const content = document.getText();
+      const config = vscode.workspace.getConfiguration('xmlVisualEditor', document.uri);
+      const rawContent = document.getText();
+      let content = rawContent;
+      let xiDiags: EngineDiagnostic[] = [];
+      if (config.get<boolean>('validation.resolveXInclude', true) && containsXInclude(rawContent)) {
+        const xiRes = await resolveXIncludeViaEngine(this.engineClient, rawContent, document.uri.fsPath);
+        xiDiags = xiRes.diagnostics;
+        if (xiRes.had_includes && xiRes.resolved_xml) content = xiRes.resolved_xml;
+      }
 
       // Engine validation methods take content directly
       const result = (await this.engineClient.sendRequest(
@@ -39,7 +71,7 @@ export class ValidationService implements vscode.Disposable {
         60000,
       )) as ValidationResult;
 
-      this.updateDiagnostics(document, result.diagnostics);
+      this.updateDiagnostics(document, [...xiDiags, ...result.diagnostics]);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Validation failed for ${document.uri.fsPath}: ${message}`);
@@ -59,7 +91,15 @@ export class ValidationService implements vscode.Disposable {
     }
 
     try {
-      const content = document.getText();
+      const config = vscode.workspace.getConfiguration('xmlVisualEditor', document.uri);
+      const rawContent = document.getText();
+      let content = rawContent;
+      let xiDiags: EngineDiagnostic[] = [];
+      if (config.get<boolean>('validation.resolveXInclude', true) && containsXInclude(rawContent)) {
+        const xiRes = await resolveXIncludeViaEngine(this.engineClient, rawContent, document.uri.fsPath);
+        xiDiags = xiRes.diagnostics;
+        if (xiRes.had_includes && xiRes.resolved_xml) content = xiRes.resolved_xml;
+      }
 
       const result = (await this.engineClient.sendRequest(
         'validation.validateSchema',
@@ -70,7 +110,8 @@ export class ValidationService implements vscode.Disposable {
         60000,
       )) as ValidationResult;
 
-      this.updateDiagnostics(document, result.diagnostics);
+      const xsd11Diags = await validateXsd11ForDocument(this.engineClient, schemaId, content);
+      this.updateDiagnostics(document, [...xiDiags, ...result.diagnostics, ...xsd11Diags]);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Schema validation failed for ${document.uri.fsPath}: ${message}`);
@@ -154,7 +195,11 @@ export class ValidationService implements vscode.Disposable {
     document: vscode.TextDocument,
     engineDiagnostics: EngineDiagnostic[],
   ): void {
-    const diagnostics = engineDiagnostics.map((d) => this.mapDiagnostic(d, document));
+    const schDiags = this.schematronService
+      ? this.schematronService.validateDocumentAuto(document).diagnostics
+      : [];
+    const combined = schDiags.length > 0 ? [...engineDiagnostics, ...schDiags] : engineDiagnostics;
+    const diagnostics = combined.map((d) => this.mapDiagnostic(d, document));
     this.diagnosticCollection.set(document.uri, diagnostics);
 
     // Show validation result feedback in status bar

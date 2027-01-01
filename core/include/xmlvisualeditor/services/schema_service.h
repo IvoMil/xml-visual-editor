@@ -71,6 +71,36 @@ public:
     }
     virtual auto GetGlobalComplexTypes(const std::string& schema_id) -> std::vector<std::string> = 0;
     virtual auto GetGlobalSimpleTypes(const std::string& schema_id) -> std::vector<std::string> = 0;
+
+    // XSD 1.1 metadata & conversion hints (default implementations preserve mocks/subclasses)
+    virtual auto IsXsd11(const std::string& schema_id) const -> bool {
+        (void)schema_id;
+        return false;
+    }
+    virtual auto GetDefaultOpenContentMode(const std::string& schema_id) const -> std::string {
+        (void)schema_id;
+        return {};
+    }
+    virtual auto GetAllTypeAssertions(const std::string& schema_id) const
+        -> std::vector<std::pair<std::string, std::vector<SchemaAssertion>>> {
+        (void)schema_id;
+        return {};
+    }
+    virtual auto GetAllElementAlternatives(const std::string& schema_id) const
+        -> std::vector<std::pair<std::string, std::vector<TypeAlternative>>> {
+        (void)schema_id;
+        return {};
+    }
+    virtual auto GetElementsUsingType(const std::string& schema_id, const std::string& type_name) const
+        -> std::vector<std::string> {
+        (void)schema_id;
+        (void)type_name;
+        return {};
+    }
+    virtual auto GetConversionHints(const std::string& schema_id) const -> ConversionHints {
+        (void)schema_id;
+        return {};
+    }
 };
 
 }  // namespace xve

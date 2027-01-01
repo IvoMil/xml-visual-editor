@@ -210,3 +210,65 @@
   outline: 2px solid var(--vscode-focusBorder, #007fd4);
   outline-offset: -2px;
 }
+
+/* Complete-section selection (Altova XMLSpy style) with opaque Light/Dark surfaces */
+.grid-root {
+  --grid-section-sel-cell-bg: color-mix(in srgb, var(--grid-selection-bg) 18%, var(--grid-bg));
+  --grid-section-sel-hdr-bg: color-mix(in srgb, var(--grid-selection-bg) 32%, var(--grid-header-bg));
+  --grid-section-sel-rail-bg: color-mix(in srgb, var(--grid-selection-bg) 32%, var(--grid-bg));
+}
+
+.g-row.section-selected-head > .c-name {
+  box-shadow: inset 2px 2px 0 var(--grid-selection-bg), inset -2px 0 0 var(--grid-selection-bg);
+}
+
+.g-row.section-selected > .c-name {
+  background-color: var(--grid-section-sel-hdr-bg) !important;
+  box-shadow: inset 2px 0 0 var(--grid-selection-bg);
+}
+
+.g-row.section-selected > .c-value,
+.g-row.section-selected > .c-value.g-editable,
+.g-row.section-selected > .c-comment {
+  background-color: var(--grid-section-sel-cell-bg) !important;
+}
+
+.g-table-box.section-selected,
+.g-tree-ladder.section-selected {
+  box-shadow:
+    inset 2px 0 0 var(--grid-selection-bg),
+    inset -2px 0 0 var(--grid-selection-bg),
+    inset 0 -2px 0 var(--grid-selection-bg);
+}
+
+.g-table-box.section-selected > .g-row > .g-tm-on-gutter,
+.g-table-box.section-selected > .g-row > .g-indent,
+.g-tree-ladder.section-selected > .g-row > .g-indent,
+.g-row.r-tbox-wrap.section-selected > .g-tm-external {
+  background-color: var(--grid-section-sel-rail-bg) !important;
+}
+
+.g-table-box.section-selected > .t-header > .t-th,
+.g-table-box.section-selected > .t-header > .g-flip-corner,
+.g-table-box.section-selected > .g-row > .t-rowid {
+  background-color: var(--grid-section-sel-hdr-bg) !important;
+}
+
+.g-table-box.section-selected > .g-row > .t-cell,
+.g-table-box.section-selected > .g-row > .t-cell.g-editable,
+.g-table-box.section-selected > .g-row > .g-frozen-col,
+.g-table-box.section-selected .g-drill-box,
+.g-table-box.section-selected .g-drill-box .g-cell,
+.g-table-box.section-selected .g-drill-box .t-cell {
+  background-color: var(--grid-section-sel-cell-bg) !important;
+}
+
+#grid-container[data-freeze-first="1"] .g-table-box.section-selected[data-can-freeze="1"] > .g-row > .g-frozen-col {
+  background-color: var(--grid-section-sel-cell-bg) !important;
+}
+
+#grid-container[data-freeze-first="1"] .g-table-box.section-selected[data-can-freeze="1"] > .t-header > .t-rowid,
+#grid-container[data-freeze-first="1"] .g-table-box.section-selected[data-can-freeze="1"] > .t-header > .g-frozen-col,
+#grid-container[data-freeze-first="1"] .g-table-box.section-selected[data-can-freeze="1"] > .g-row > .t-rowid {
+  background-color: var(--grid-section-sel-hdr-bg) !important;
+}

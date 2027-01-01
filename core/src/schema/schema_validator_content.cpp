@@ -103,9 +103,26 @@ void SchemaValidator::ValidateChildren(const Element& element, const std::string
     auto children = element.Children();
 
     // Count occurrences of each child element name
+    auto content_model = CachedGetContentModel(lookup_key, resolved_via_type);
+    const bool open_interleave = content_model && content_model->allows_open_content &&
+                                 content_model->open_content_mode == "interleave";
+    const bool open_suffix = content_model && content_model->allows_open_content &&
+                             content_model->open_content_mode == "suffix";
+    size_t last_declared_idx = 0;
+    bool saw_declared = false;
+    if (open_suffix) {
+        for (size_t i = 0; i < children.size(); ++i) {
+            if (std::find(allowed_names.begin(), allowed_names.end(), children[i].LocalName()) != allowed_names.end()) {
+                last_declared_idx = i;
+                saw_declared = true;
+            }
+        }
+    }
+
     std::unordered_map<std::string, int> child_counts;
 
-    for (const auto& child : children) {
+    for (size_t ci_idx = 0; ci_idx < children.size(); ++ci_idx) {
+        const auto& child = children[ci_idx];
         std::string child_name = child.LocalName();
         child_counts[child_name]++;
 
@@ -113,9 +130,11 @@ void SchemaValidator::ValidateChildren(const Element& element, const std::string
         if (!allowed_names.empty()) {
             auto it = std::find(allowed_names.begin(), allowed_names.end(), child_name);
             if (it == allowed_names.end()) {
-                // Check for xs:any wildcard ("*")
-                if (std::find(allowed_names.begin(), allowed_names.end(), "*") != allowed_names.end()) {
-                    // Allowed by wildcard
+                // Check for xs:any wildcard ("*") or XSD 1.1 xs:openContent
+                if (std::find(allowed_names.begin(), allowed_names.end(), "*") != allowed_names.end() ||
+                    open_interleave || (open_suffix && (!saw_declared || ci_idx > last_declared_idx))) {
+                    // Allowed by wildcard or XSD 1.1 openContent
+                    continue;
                 } else if (child.Name().find(':') != std::string::npos) {
                     // Namespace-prefixed element — skip validation for extension elements
                 } else {
@@ -142,7 +161,6 @@ void SchemaValidator::ValidateChildren(const Element& element, const std::string
     // Also build a map from element name → choice group index for maxOccurs lookup.
     std::unordered_set<std::string> choice_members;
     std::unordered_map<std::string, size_t> choice_member_group_index;
-    auto content_model = CachedGetContentModel(lookup_key, resolved_via_type);
     if (content_model) {
         for (size_t gi = 0; gi < content_model->choice_groups.size(); ++gi) {
             for (const auto& member : content_model->choice_groups[gi]) {
@@ -367,8 +385,8 @@ void SchemaValidator::ValidateChildren(const Element& element, const std::string
         }
     }
 
-    // ── Strict sequence ordering validation ───────────────────────────────
-    if (content_model) {
+    // ── Strict sequence ordering validation (skip for unordered xs:all) ───
+    if (content_model && content_model->model_type != "all") {
         const auto slot_index = ComputeSequenceSlots(*content_model);
         if (!slot_index.empty()) {
             size_t max_seen_slot = 0;

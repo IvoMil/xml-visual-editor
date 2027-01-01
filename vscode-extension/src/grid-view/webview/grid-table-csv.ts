@@ -7,16 +7,31 @@ function escapeCsvField(value: string): string {
   return value;
 }
 
+function findTargetTableBox(
+  container: HTMLElement,
+  tableParentId: string,
+  rowTagName?: string,
+): HTMLElement | null {
+  const escaped = tableParentId.replace(/"/g, '\\"');
+  if (rowTagName) {
+    const escapedTag = rowTagName.replace(/"/g, '\\"');
+    const tagged = container.querySelector<HTMLElement>(
+      `.g-table-box[data-row-tag="${escapedTag}"] > .g-row.t-header > [data-column-id^="${escaped}#col/"]`,
+    );
+    if (tagged) return tagged.closest<HTMLElement>('.g-table-box');
+  }
+  const headerCell = container.querySelector<HTMLElement>(
+    `.g-table-box > .g-row.t-header > [data-column-id^="${escaped}#col/"]`,
+  );
+  return headerCell?.closest<HTMLElement>('.g-table-box') ?? null;
+}
+
 function extractTableMatrixFromDom(
   container: HTMLElement,
   tableParentId: string,
   rowTagName?: string,
 ): { tableName: string; headers: string[]; rows: string[][] } | null {
-  const escaped = tableParentId.replace(/"/g, '\\"');
-  const headerCell = container.querySelector<HTMLElement>(
-    `.g-table-box > .g-row.t-header > [data-column-id^="${escaped}#col/"]`,
-  );
-  const tableBox = headerCell?.closest<HTMLElement>('.g-table-box');
+  const tableBox = findTargetTableBox(container, tableParentId, rowTagName);
   if (!tableBox) return null;
 
   const headerEls = Array.from(
@@ -79,11 +94,7 @@ export function extractTableMarkdownFromDom(
   rowTagName?: string,
   selection?: TableMarkdownSelectionScope,
 ): { tableName: string; markdown: string } | null {
-  const escaped = tableParentId.replace(/"/g, '\\"');
-  const headerCell = container.querySelector<HTMLElement>(
-    `.g-table-box > .g-row.t-header > [data-column-id^="${escaped}#col/"]`,
-  );
-  const tableBox = headerCell?.closest<HTMLElement>('.g-table-box');
+  const tableBox = findTargetTableBox(container, tableParentId, rowTagName);
   if (!tableBox) return null;
 
   let headerEls = Array.from(

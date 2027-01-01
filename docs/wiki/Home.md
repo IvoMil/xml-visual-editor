@@ -16,11 +16,12 @@
 | **[Helper Panels](Helper-Panels.md)** | Live **Elements**, **Attributes**, and **Info** sidebar panels with double-click insert and hover tooltips |
 | **[XSD Schema Viewer](XSD-Schema-Viewer.md)** | 4-way XSD inspection (`Text`, `Diagram`, `List`, `Grid`), color themes, multi-file includes, SVG export, and standalone offline HTML docs |
 | **[Sample XML Generator](Sample-XML-Generator.md)** | Generate schema-valid `Untitled-*.xml` files from any `.xsd` via options dialog or New XML Wizard |
-| **[Validation & OASIS Catalogs](Validation-and-Catalogs.md)** | Real-time validation, strict XML 1.0 audit, Smart Fix & Fix All Safe Issues, OASIS `catalog.xml`, and offline schema mappings |
-| **[XPath Evaluator](XPath-Evaluator.md)** | Interactive **XVE XPath** bottom panel with history dropdown, live Text/Grid highlights, jump-to-match, and XML/CSV export |
+| **[Validation & OASIS Catalogs](Validation-and-Catalogs.md)** | Real-time validation, strict XML 1.0 audit, Smart Fix, **ISO Schematron (`.sch`)**, **targeted XSD 1.1**, **XInclude 1.0**, OASIS `catalog.xml`, and offline schema mappings |
+| **[XPath Evaluator](XPath-Evaluator.md)** | Interactive **XVE XPath** bottom panel with **XPath 1.0 & 2.0/3.1**, **Folder** & Open-Tabs scopes, **Saved Query Library** (`.vscode/xve-queries.json`), live highlights, and XML/CSV/JSON export |
 | **[XML Compare & Merge](XML-Compare-and-Merge.md)** | Side-by-side Grid and Text file comparison with inline character diffs, offline HTML/CSV diff reports, and Edit mode merging |
 | **[Folder Semantic Compare](Folder-Semantic-Compare.md)** | Total Commander-style directory comparison with bold sync arrows, Compare mode selector, XML semantic toggles, Synchronize modal, and HTML/CSV reports |
 | **[Batch & Workspace Operations](Batch-Operations.md)** | Folder and multi-file Batch Validation, Batch Format XML, Batch XSD HTML Docs Portal (`index.html`), and Batch Lookup-Table Replace |
+| **[XML ↔ JSON / YAML Conversion](Conversions.md)** | Schema-aware XML ↔ JSON and XML ↔ YAML conversion preserving repeatable arrays and XSD primitive types |
 | **[Settings, Commands & Shortcuts](Settings-and-Shortcuts.md)** | Complete reference of all `xmlVisualEditor.*` settings, `XVE:` commands, and keyboard shortcuts |
 | **[CLI Validator (`xve-validate`)](CLI-Validator.md)** | Standalone command-line XML/XSD validator for scripts and CI pipelines |
 | **[Feature Comparison](Feature-Comparison.md)** | Objective capability matrix comparing XVE with Red Hat XML, XML Tools, Altova XMLSpy, and Oxygen XML |

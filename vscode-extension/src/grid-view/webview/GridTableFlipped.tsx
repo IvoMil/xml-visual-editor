@@ -29,6 +29,7 @@ export interface FlippedTableProps {
   parentNodeId: string;
   iconKey: string;
   readOnly?: boolean;
+  sectionSelected?: boolean;
   selection: GridSelectionModel;
   externalGutter?: boolean;
   activeSortSpecs?: readonly GridSortColumnSpec[];
@@ -61,6 +62,7 @@ export function FlippedTableRegion({
   parentNodeId,
   iconKey,
   readOnly = false,
+  sectionSelected = false,
   selection,
   externalGutter = false,
   activeSortSpecs,
@@ -270,7 +272,7 @@ export function FlippedTableRegion({
   }
 
   return (
-    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth }}>
+    <div class={`g-row r-tbox-wrap d-${depth}${sectionSelected ? ' section-selected' : ''}`} style={{ '--depth': depth }}>
       <IndentCells count={depth} />
       {externalGutter ? (
         <span
@@ -282,7 +284,7 @@ export function FlippedTableRegion({
         </span>
       ) : null}
       <div
-        class="g-table-box"
+        class={`g-table-box${sectionSelected ? ' section-selected' : ''}`}
         data-row-tag={rowTagName}
         style={{
           gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,

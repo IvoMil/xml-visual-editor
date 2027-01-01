@@ -162,13 +162,13 @@ describe('ValidationService', () => {
       const svc = new ValidationService(engine, () => undefined);
       const doc = mockDocument();
       await svc.validateWithSchema(doc, 'schema_abc');
-      assert.strictEqual(engine.calls.length, 1);
+      assert.strictEqual(engine.calls.length, 2);
       assert.strictEqual(engine.calls[0].method, 'validation.validateSchema');
-       
       assert.strictEqual(
         (engine.calls[0].params as Record<string, unknown>).schema_id,
         'schema_abc',
       );
+      assert.strictEqual(engine.calls[1].method, 'schema.getXsd11Metadata');
       svc.dispose();
     });
   });

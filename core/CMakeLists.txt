@@ -21,6 +21,7 @@ target_sources(xve-core
         src/services/file_service.cpp
         src/services/validation_service.cpp
         src/services/well_formedness_checker.cpp
+        src/services/xinclude_resolver.cpp
         src/services/schema_service.cpp
         src/services/schema_graph_helpers.cpp
         src/services/schema_graph_compositor.cpp
@@ -44,6 +45,7 @@ target_sources(xve-core
         src/schema/schema_parser_compositor.cpp
         src/schema/schema_parser_types.cpp
         src/schema/schema_parser_queries.cpp
+        src/schema/schema_xsd11.cpp
         src/schema/schema_validator.cpp
         src/schema/schema_validator_content.cpp
         src/schema/schema_validator_value.cpp
@@ -116,6 +118,7 @@ if(XVE_BUILD_TESTS)
         tests/unit/test_canonicalizer.cpp
         tests/unit/test_xml_compare.cpp
         tests/unit/test_well_formedness.cpp
+        tests/unit/test_xsd11_and_xinclude.cpp
         tests/unit/test_jsonrpc_and_hardening.cpp
     )
 

@@ -2,6 +2,8 @@
 
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace xve {
@@ -13,6 +15,28 @@ namespace xve {
 /// Sentinel value representing unbounded occurrences (xs:maxOccurs="unbounded").
 /// Used in place of -1 wherever max_occurs appears.
 inline constexpr int kUnbounded = -1;
+
+// ============================================================================
+// XSD 1.1 Structures (Assertions & Conditional Type Assignment)
+// ============================================================================
+
+struct SchemaAssertion {
+    std::string test;
+    std::string xpath_default_namespace;
+    std::string documentation;
+    std::string source_file;
+    int source_line = 0;
+
+    bool operator==(const SchemaAssertion&) const = default;
+};
+
+struct TypeAlternative {
+    std::string test;  // empty = default fallback alternative
+    std::string type_name;
+    std::string xpath_default_namespace;
+
+    bool operator==(const TypeAlternative&) const = default;
+};
 
 // ============================================================================
 // ElementInfo — describes an XSD element declaration
@@ -37,6 +61,7 @@ struct ElementInfo {
     std::string choice_path;         // Groups elements in choice branches (empty = not in choice)
     std::string source_file;         // XSD source file path (empty when parsed from string)
     int source_line = 0;             // 1-indexed line in source_file (0 if unknown)
+    std::vector<TypeAlternative> alternatives;  // XSD 1.1 xs:alternative entries
 
     bool operator==(const ElementInfo&) const = default;
 };
@@ -73,6 +98,7 @@ struct TypeInfo {
     bool is_complex = false;
     std::vector<std::string> enumerations;  // for simple types with enumeration facets
     std::vector<std::string> member_types;  // resolved union member type names
+    std::vector<SchemaAssertion> assertions;  // XSD 1.1 xs:assert / xs:assertion entries
     std::string documentation;
     std::string appinfo;
     std::string source_file;
@@ -121,8 +147,16 @@ struct ContentModelInfo {
     std::vector<std::pair<int, int>> choice_groups_occurrences;  // {min_occurs, max_occurs} per group
     std::vector<std::string> choice_groups_documentation;        // documentation text per choice group
     std::vector<SequenceGroupInfo> sequence_groups;       // sequences nested in choices
+    std::string open_content_mode;                        // XSD 1.1: "", "interleave", "suffix", "none"
+    bool allows_open_content = false;                     // true when mode is interleave or suffix
 
     bool operator==(const ContentModelInfo&) const = default;
+};
+
+struct ConversionHints {
+    std::vector<std::pair<std::string, std::string>> repeatable_elements;  // {parent_or_type, child}
+    std::unordered_map<std::string, std::string> element_types;
+    std::unordered_map<std::string, std::string> attribute_types;
 };
 
 }  // namespace xve

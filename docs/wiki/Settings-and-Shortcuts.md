@@ -13,6 +13,9 @@
 | `xmlVisualEditor.schemaViewer.diagramTheme` | `"auto"` | Diagram & HTML doc color theme: `auto`, `delftFewsClassic`, `visualStudioLight`, `visualStudioDark`, `highContrast`. |
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Live bidirectional cursor/selection sync in Split View. |
 | `xmlVisualEditor.xpath.enabled` | `true` | Enable **XVE XPath** bottom panel and live highlighting. |
+| `xmlVisualEditor.xpath.engine` | `"auto"` | Default XPath engine: `auto` (C++ 1.0 with 3.1 fallback), `1.0`, or `3.1`. |
+| `xmlVisualEditor.xpath.maxFolderFiles` | `2000` | Maximum XML files scanned during cross-file Folder XPath queries. |
+| `xmlVisualEditor.xpath.queriesFile` | `".vscode/xve-queries.json"` | Workspace-relative path for the Saved XPath Query Library. |
 
 ### Formatting & Editing
 
@@ -30,6 +33,9 @@
 | `xmlVisualEditor.grid.rowDensity` | `"compact"` | Grid Editor vertical row density: `compact` or `comfortable`. |
 | `xmlVisualEditor.grid.showDirtyMarkers` | `true` | Show left accent markers on cells modified since the last save. |
 | `xmlVisualEditor.grid.showColorSwatches` / `showBase64Previews` | `true` / `true` | Show inline color pickers for `#HEX`/`rgb()` values and 250 ms hover previews for base64 images. |
+| `xmlVisualEditor.conversion.attributePrefix` | `"@"` | Key prefix for XML attributes during XML ↔ JSON/YAML conversion. |
+| `xmlVisualEditor.conversion.textKey` | `"#text"` | Key name for text content on elements with attributes or children during conversion. |
+| `xmlVisualEditor.conversion.typedPrimitives` | `true` | Convert XSD booleans and numbers to native JSON/YAML types when a schema is loaded. |
 
 ### Validation
 
@@ -43,6 +49,10 @@
 | `xmlVisualEditor.validation.showGutterWarnings` | `true` | Show error/warning icons in the editor gutter. |
 | `xmlVisualEditor.validation.showFixSuggestions` | `true` | Show lightbulb Smart Fix quick-fix suggestions. |
 | `xmlVisualEditor.validation.maxProblems` | `100` | Maximum diagnostics reported per document (`1`–`1000`). |
+| `xmlVisualEditor.schematron.enabled` | `true` | Run ISO Schematron (`.sch`) rules automatically when referenced or mapped. |
+| `xmlVisualEditor.schematron.mappings` | `{}` | Map filename globs to local `.sch` rule file(s) (`${workspaceFolder}` supported). |
+| `xmlVisualEditor.schematron.defaultPhase` | `""` | Default ISO Schematron phase ID (empty uses schema `defaultPhase` or `#ALL`). |
+| `xmlVisualEditor.validation.resolveXInclude` | `true` | Expand local W3C XInclude 1.0 (`<xi:include>`) directives before validating. |
 
 ### Schemas & OASIS Catalogs
 
@@ -93,9 +103,9 @@
 | Category | Commands |
 |---|---|
 | **Views & Status Bar** | `XVE: Toggle Grid Editor` · `XVE: Open Synchronized Split View (Text + Grid)` · `XVE: Text View` · `XVE: XSD Diagram View (new tab)` · `XVE: XSD Diagram View` · `XVE: XSD List View` · `XVE: XSD Grid View` · `XVE: Schema Quick Actions...` |
-| **Validation, Smart Fix & Schemas** | `XVE: Validate Document` · `XVE: Check Well-Formedness` · `XVE: Validate Against Schema` · `XVE: Validate All XML Files in Folder / Workspace` · `XVE: Fix All Safe XML Issues` · `XVE: Reorder Children to Match XSD Sequence` · `XVE: Load XSD Schema` |
+| **Validation, Smart Fix & Schemas** | `XVE: Validate Document` · `XVE: Check Well-Formedness` · `XVE: Validate Against Schema` · `XVE: Validate Against Schematron (.sch)...` · `XVE: Preview Resolved XInclude Document` · `XVE: Validate All XML Files in Folder / Workspace` · `XVE: Fix All Safe XML Issues` · `XVE: Reorder Children to Match XSD Sequence` · `XVE: Load XSD Schema` |
 | **Generation & Docs** | `XVE: Generate Sample XML File...` · `XVE: New XML File from XSD Schema...` · `XVE: Export XSD Documentation (HTML)...` · `XVE: Batch Export XSD Documentation (HTML)...` |
-| **Query & Compare** | `XVE: Evaluate XPath...` · `XVE: Semantic Diff Against Git HEAD` · `XVE: Semantic Diff With Another XML File...` · `XVE: Compare Folders Semantically...` |
+| **Query, Conversion & Compare** | `XVE: Evaluate XPath...` · `XVE: Query XPath Across Folder...` · `XVE: Save Current XPath Query...` · `XVE: Convert XML to JSON...` · `XVE: Convert XML to YAML...` · `XVE: Convert JSON / YAML to XML...` · `XVE: Semantic Diff Against Git HEAD` · `XVE: Semantic Diff With Another XML File...` · `XVE: Compare Folders Semantically...` |
 | **Editing, Formatting & Diagnostics** | `XVE: Pretty-Print` · `XVE: Linearize` · `XVE: Strip Whitespace` · `XVE: Batch Format XML Files...` · `XVE: Batch Lookup-Table Replace in Folder...` · `XVE: Insert Comment` · `XVE: Copy XML Path` · `XVE: Copy XML Path with Predicates` · `XVE: Select Current Element` · `XVE: Go to Matching Tag` · `XVE: Expand Self-Closing Tag` · `XVE: Open Settings` · `XVE: Copy Diagnostics Info` |
 
 ---

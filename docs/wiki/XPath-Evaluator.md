@@ -2,25 +2,73 @@
 
 # XPath Evaluator (`XVE XPath`)
 
-Evaluate XPath 1.0 expressions live against the active XML document (in either Text View or Grid Editor) using the **XVE XPath** bottom panel.
+Query XML documents using **XPath 1.0** (fast C++ engine) or **XPath 2.0 / 3.1** (`fontoxpath` — supporting regex `matches()`, `distinct-values()`, `avg()`, `string-join()`, and `if/then/else`) across the active file, all open XML tabs, or an entire folder.
 
-## Opening & Query History
+![XVE XPath running an XPath 3.1 regex query across Grids.xml and Grids2.xml with the Saved Queries drawer open](../../vscode-extension/resources/screenshots/xpath-v230-engine-folder-library-light.png)
 
-- Open the **XVE XPath** tab in VS Code's bottom panel, or run **XVE: Evaluate XPath…** from **XML Visual Editor Tools** or Command Palette.
-- Click the combobox `▾` button (or press `↑` / `↓` in the input) to filter and recall past queries:
+## Engine Selector (`Auto` / `1.0` / `3.1`)
+
+Choose the evaluation engine using the dropdown to the left of the expression bar (default setting: `xmlVisualEditor.xpath.engine = "auto"`):
+
+| Option | Behavior |
+|---|---|
+| **`Auto`** *(default)* | Uses fast native C++ **XPath 1.0** when possible and automatically switches to **XPath 3.1** whenever you use XPath 2.0/3.1 functions or syntax. |
+| **`1.0`** | Always runs C++ `pugixml` XPath 1.0 (lowest latency on very large single files). |
+| **`3.1`** | Always runs `fontoxpath` XPath 2.0 / 3.1. |
+
+> Default XML namespaces (such as `xmlns="http://www.wldelft.nl/fews"` in `Grids.xml`) are bound automatically, so you can write `//regular` instead of prefixing every element name.
+
+## Ready-to-Use `Grids.xml` XPath Recipes
+
+If you are new to XPath, copy-paste any expression below into the **XVE XPath** bar:
+
+| Goal | Expression | Engine |
+|---|---|---|
+| List every `<regular>` grid entry | `//regular` | `1.0` |
+| Find grids with more than 100 rows | `//regular[rows > 100]/@locationId` | `1.0` |
+| Count all regular grids | `count(//regular)` | `1.0` |
+| Find grids whose `locationId` starts with uppercase letters *(regex)* | `//regular[matches(@locationId, '^[A-Z]+')]/@locationId` | `3.1` |
+| List unique coordinate systems (`geoDatum`) | `distinct-values(//geoDatum)` | `3.1` |
+| Compute the average number of rows | `avg(//rows)` | `3.1` |
+| Join all unique `geoDatum` values on one line | `string-join(distinct-values(//geoDatum), ', ')` | `3.1` |
+| Label grids conditionally | `if (count(//regular) > 5) then 'large config' else 'small config'` | `3.1` |
+
+## Query Scopes: Active File, Open Tabs & Folder
+
+Use the scope dropdown next to the input bar:
+
+- **`File`**: Queries the active XML tab (in either Text View or Grid Editor). Toggle **Highlight** to highlight all matched nodes live, and click any row to jump directly to the matching line or Grid cell.
+- **`Open Tabs`**: Queries every open `.xml` editor buffer at once.
+- **`Folder`**: Queries every XML file matching your glob pattern (e.g., `**/*.xml`) under a chosen folder. Launch directly from **XML Visual Editor Tools → XPath & Copy Path** or Explorer via right-click → **`XML Visual Editor → Query XPath Across Folder...`**. Results display **`File | Line | Kind | XPath | Value`**, malformed files are skipped safely, long scans can be stopped with **Stop**, and clicking any row opens that file at the exact line.
+
+![XML Visual Editor Tools → XPath & Copy Path submenu](../../vscode-extension/resources/screenshots/tools-xpath-menu-light.png)
+
+## Query History & Saved Query Library (`.vscode/xve-queries.json`)
+
+- **Query History**: Click `▾` (or press `↑` / `↓` in the input bar) to filter and recall recent expressions:
 
 ![XVE XPath bottom panel with query history dropdown](../../vscode-extension/resources/screenshots/xpath-history-dropdown-light.png)
 
-- Hide or disable the panel anytime via `xmlVisualEditor.xpath.enabled` (`true` by default).
+- **Saved Query Library (`Library`)**: Click **Library** to open the right-hand drawer, filter saved queries, run any query in one click, or save the current expression (including engine, scope, and glob) to:
+  - **Workspace** (`.vscode/xve-queries.json`, configurable via `xmlVisualEditor.xpath.queriesFile`) — ideal for committing shared team QA checks (for example, Delft-FEWS config audits).
+  - **User** (stored globally across all VS Code workspaces).
 
-## Results, Live Highlighting & Click-to-Jump
+## Results, Live Highlighting & Exports
 
 ![XVE XPath results synced with Grid Editor cell selection](../../vscode-extension/resources/screenshots/xpath-grid-jump-light.png)
 
-- **Expressions**: Supports full XPath 1.0 node-set queries (e.g., `//*[@locationId='AWRA']//*`, `//regular[rows > 20]/@locationId`) and scalar functions (`count(//regular)`, `sum(//rows)`, `string(...)`, `boolean(...)`).
-- **Live Highlighting**: Toggle **Highlight** to highlight all matched nodes simultaneously in both Text View and Grid Editor.
-- **Click to Jump**: Clicking any result row selects that row in the matches table and jumps directly to the matching line in Text View or auto-expands and focuses the exact cell in Grid Editor (e.g., `/grids/regular[2]/rows` → `61`).
-- **Export Matches**: Click **Copy XML** (matched XML snippets) or **Copy CSV** (structured values for Excel).
+- **Copy XML**: Copies matched XML snippets.
+- **Copy CSV**: Copies `Index, [File,] Line, Kind, XPath, Value` as Excel-ready RFC 4180 CSV.
+- **Copy JSON**: Copies structured JSON objects (including `file`, `line`, `column`, `kind`, `xpath`, `value`) for scripts or reports.
+
+## Settings
+
+| Setting | Default | Description |
+|---|---|---|
+| `xmlVisualEditor.xpath.enabled` | `true` | Show the **XVE XPath** bottom panel and live highlighting. |
+| `xmlVisualEditor.xpath.engine` | `"auto"` | Default engine: `"auto"`, `"1.0"`, or `"3.1"`. |
+| `xmlVisualEditor.xpath.maxFolderFiles` | `2000` | Maximum XML files scanned during cross-file Folder queries. |
+| `xmlVisualEditor.xpath.queriesFile` | `".vscode/xve-queries.json"` | Workspace-relative path for shared Saved XPath Queries. |
 
 ---
 Previous: **[← Validation & OASIS Catalogs](Validation-and-Catalogs.md)** · Next: **[XML Compare & Merge →](XML-Compare-and-Merge.md)**

@@ -26,6 +26,48 @@ When `xmlVisualEditor.validation.showFixSuggestions` is enabled (default `true`)
 
 ![Grid Editor Smart Fix popover](../../vscode-extension/resources/screenshots/grid-smart-fix-popover-light.png)
 
+## ISO Schematron (`.sch`), Targeted XSD 1.1 & XInclude 1.0
+
+![XML Visual Editor Tools → Validation & Standards submenu](../../vscode-extension/resources/screenshots/tools-validation-standards-menu-light.png)
+
+### ISO Schematron Business Rules (`.sch`)
+
+Validate naming conventions, cross-element invariants, and domain-specific rules (such as Delft-FEWS configuration checks) using standard **ISO Schematron** with full **XPath 2.0 / 3.1** expressions (`matches()`, `number()`, `<sch:let>`, `<sch:phase>`, `<sch:include>` with cycle guard, abstract rules, `<sch:name/>`, and `<sch:value-of/>`):
+
+- **Automatic via `<?xml-model?>`**:
+  ```xml
+  <?xml-model href="fews_rules.sch" schematypens="http://purl.oclc.org/dsdl/schematron"?>
+  ```
+- **Automatic via Workspace Setting (`xmlVisualEditor.schematron.mappings`)**:
+  ```json
+  {
+    "xmlVisualEditor.schematron.mappings": {
+      "**/RegionConfigFiles/*.xml": "${workspaceFolder}/rules/fews_rules.sch"
+    }
+  }
+  ```
+- **On Demand**: Right-click an `.xml` or `.sch` file → **`XVE: Validate Against Schematron (.sch)...`**.
+- **Severity Mapping**: `role="fatal"|"error"` → Error, `role="warn"|"warning"` → Warning, `role="info"|"advice"` → Information. Diagnostics appear directly in **Problems**, **Text View**, **Grid Editor** (top banner + inline badges), and **Batch Validation** CSV reports:
+
+![Grid Editor displaying ISO Schematron errors and advisory warnings from fews_rules.sch](../../vscode-extension/resources/screenshots/schematron-grid-diagnostics-light.png)
+
+### Targeted XSD 1.1 Support
+
+XVE detects `vc:minVersion="1.1"` (or XSD 1.1 constructs) automatically with zero extra native dependencies:
+
+- **`<xs:assert>` & `<xs:assertion>`**: Evaluated via XPath 3.1 (`$value` supported on simple types), reporting violations in **Problems** and **Grid Editor**.
+- **`<xs:openContent>` & `<xs:defaultOpenContent>`**: Supports `interleave`, `suffix` (flags unknown elements before the last declared child), and `none`.
+- **Unbounded `<xs:all>`**: Allows `maxOccurs > 1` / `"unbounded"` on unordered `<xs:all>` children.
+- **`<xs:override>`**: Loads and overrides global declarations recursively with cycle protection.
+- **`<xs:alternative>`**: Extracts conditional type assignments cleanly.
+
+### XInclude 1.0 (`xi:include`)
+
+- **Auto-Expansion During Validation** (`xmlVisualEditor.validation.resolveXInclude`, default `true`): Resolves local `<xi:include href="..." parse="xml|text" xpointer="..."/>` directives recursively (depth cap `16`, cycle detection, `<xi:fallback>` substitution, remote `http://` / `https://` blocked for safety) before running XSD and Schematron validation.
+- **Read-Only Preview**: Run **`XVE: Preview Resolved XInclude Document`** (from **Tools → Validation & Standards**, Explorer **XML Visual Editor → Standards & Convert**, or Command Palette) to inspect the fully expanded XML side-by-side. The preview banner is inserted **after** any `<?xml ...?>` declaration so the preview tab stays valid XML 1.0 with zero red squiggles.
+
+![Side-by-side XInclude source and valid resolved XML preview with fallback expansion](../../vscode-extension/resources/screenshots/xinclude-resolved-preview-light.png)
+
 ## Batch Validation & Formatting
 
 To validate or format an entire folder, workspace, or multi-selected `.xml` files at once (with cached XSD reuse, malformed-XML skip protection, and CSV summary reports), see **[Batch & Workspace Operations](Batch-Operations.md)**.

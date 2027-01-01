@@ -301,4 +301,40 @@ test.describe('Grid View — Real Chromium Interactions', () => {
       [{ columnId: '/root[1]/items[1]#col/label', direction: 'desc' }],
     ]);
   });
+
+  test('clicking a #group section header or parent tree row highlights the entire section and copies all siblings', async ({
+    page,
+  }) => {
+    await openHarness(page);
+    await page.locator('.expand-toggle[data-node-id="/root[1]"]').click();
+    await page.locator('.expand-toggle[data-node-id="/root[1]/items[1]"]').click();
+    await page
+      .locator('.expand-toggle[data-node-id="/root[1]/items[1]/item[1]#group"]')
+      .click();
+
+    // Click the repeated #group header (`item (3)`)
+    const groupRow = page.locator('.g-row.r-tregion-label[data-node-id="/root[1]/items[1]/item[1]#group"]');
+    await groupRow.locator('.c-name .node-name').click();
+    await expect(groupRow).toHaveClass(/selected/);
+    await expect(groupRow).toHaveClass(/section-selected-head/);
+    const tableBox = page.locator('.g-table-box[data-row-tag="item"]');
+    await expect(tableBox).toHaveClass(/section-selected/);
+
+    // Copy XML (Ctrl+C) on the #group section copies ALL <item> siblings
+    await page.keyboard.press('Control+c');
+    const msgs = (await page.evaluate(() => window.__harness.getMessages())) as Array<{
+      type?: string;
+      text?: string;
+    }>;
+    const copyMsg = [...msgs].reverse().find((m) => m.type === 'copyToClipboard');
+    expect(copyMsg?.text).toBeTruthy();
+    expect((copyMsg?.text ?? '').match(/<item\b/g)?.length).toBeGreaterThanOrEqual(2);
+
+    // Click parent tree row (`items`) -> highlights descendant rows and nested table with section-selected
+    const parentRow = page.locator('.g-row.r-tree[data-node-id="/root[1]/items[1]"]');
+    await parentRow.locator('.c-name .node-name').click();
+    await expect(parentRow).toHaveClass(/selected/);
+    await expect(groupRow).toHaveClass(/section-selected/);
+    await expect(tableBox).toHaveClass(/section-selected/);
+  });
 });

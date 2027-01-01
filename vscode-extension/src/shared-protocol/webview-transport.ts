@@ -34,7 +34,7 @@ interface MessageEventTargetLike {
 /** Browser-side adapter wrapping VS Code's `acquireVsCodeApi()` into `WebviewTransport`. */
 export function createVsCodeTransport<TToHost, TToWebview>(
   api: VsCodeWebviewApi,
-  eventTarget: MessageEventTargetLike = globalThis as unknown as MessageEventTargetLike,
+  eventTarget: MessageEventTargetLike = globalThis,
 ): WebviewTransport<TToHost, TToWebview> {
   return {
     postMessage(message: TToHost): void {

@@ -171,6 +171,7 @@ function renderTreeLadder(
   groupNodeId: string,
   toggleKey: string,
   ctx: TreeRenderCtx,
+  ancestorSelected = false,
 ): JSX.Element {
   const hasComplexMembers = nodes.some(
     (m) => m.hasChildren || m.hasAttributes || m.isTableLike,
@@ -181,14 +182,15 @@ function renderTreeLadder(
     const member = nodes[mi];
     const offKey = mi === 0 ? toggleKey : undefined;
     if (member.hasChildren || member.hasAttributes || member.isTableLike) {
-      ladderRows.push(...renderTreeNode(member, 1, ctx, offKey));
+      ladderRows.push(...renderTreeNode(member, 1, ctx, offKey, ancestorSelected));
     } else {
       // XMLSpy-style Table Mode OFF leaf card: header `▼ <> name <N>` + value row `[⊞] Abc <value>`
       const isMemberSel = ctx.selection.hasRow(member.nodeId);
+      const memberCls = isMemberSel ? ' selected' : ancestorSelected ? ' section-selected' : '';
       ladderRows.push(
         <div
           key={member.nodeId}
-          class={`g-row r-elem r-ladder-head d-0${isMemberSel ? ' selected' : ''}`}
+          class={`g-row r-elem r-ladder-head d-0${memberCls}`}
           data-node-id={member.nodeId}
           data-node-type="element"
           data-depth={0}
@@ -205,7 +207,7 @@ function renderTreeLadder(
         </div>,
         <div
           key={`${member.nodeId}/#text`}
-          class="g-row r-text r-ladder-val d-1"
+          class={`g-row r-text r-ladder-val d-1${ancestorSelected ? ' section-selected' : ''}`}
           data-node-id={`${member.nodeId}/#text`}
           data-node-type="text"
           data-depth={1}
@@ -229,12 +231,12 @@ function renderTreeLadder(
   return (
     <div
       key={`ladder-${groupNodeId}`}
-      class={`g-row r-tbox-wrap d-${depth}`}
+      class={`g-row r-tbox-wrap d-${depth}${ancestorSelected ? ' section-selected' : ''}`}
       style={{ '--depth': depth }}
     >
       <IndentCells depth={depth} />
       <div
-        class="g-tree-ladder"
+        class={`g-tree-ladder${ancestorSelected ? ' section-selected' : ''}`}
         style={{
           gridColumn: `${depth + 1} / -1`,
           display: 'grid',
@@ -251,6 +253,7 @@ function renderSegmentedChildren(
   parent: GridNode,
   depth: number,
   ctx: TreeRenderCtx,
+  ancestorSelected = false,
 ): JSX.Element[] {
   const segments = groupChildSegments(parent.children);
   const tableSegCount = segments.filter((s) => s.kind === 'table').length;
@@ -260,15 +263,15 @@ function renderSegmentedChildren(
   for (let si = 0; si < segments.length; si++) {
     const seg = segments[si];
     if (seg.kind === 'comment') {
-      out.push(renderCommentRow(seg.node, depth, ctx.selection, `sc-${seg.node.nodeId}-${si}`));
+      out.push(renderCommentRow(seg.node, depth, ctx.selection, `sc-${seg.node.nodeId}-${si}`, ancestorSelected));
       continue;
     }
     if (seg.kind === 'unique') {
       const child = seg.node;
       if (child.hasChildren || child.hasAttributes || child.isTableLike) {
-        out.push(...renderTreeNode(child, depth, ctx));
+        out.push(...renderTreeNode(child, depth, ctx, undefined, ancestorSelected));
       } else {
-        out.push(renderLeafElement(child, depth, ctx.selection, undefined, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro));
+        out.push(renderLeafElement(child, depth, ctx.selection, undefined, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro, ancestorSelected));
       }
       continue;
     }
@@ -279,12 +282,13 @@ function renderSegmentedChildren(
     const flipped = resolveFlipped(ctx.toggleState, toggleKey, parent.nodeId);
     const isExpanded = seg.nodes[0].isExpanded;
     const isSel = ctx.selection.hasRow(groupNodeId);
+    const groupSectionSelected = isSel || ancestorSelected;
 
     if (tableOn) {
       out.push(
         <div
           key={groupNodeId}
-          class={`g-row r-tregion-label d-${depth}${isSel ? ' selected' : ''}`}
+          class={`g-row r-tregion-label d-${depth}${isSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}${isSel && isExpanded ? ' section-selected-head' : ''}`}
           data-node-id={groupNodeId}
           data-node-type="element"
           data-depth={depth}
@@ -313,6 +317,7 @@ function renderSegmentedChildren(
           key={`tbl-${groupNodeId}`}
           nodes={seg.nodes} depth={depth} parentNodeId={parent.nodeId}
           iconKey={toggleKey} flipped={flipped} readOnly={ctx.readOnly}
+          sectionSelected={groupSectionSelected}
           selection={ctx.selection} tableRuns={parent.tableRuns}
           columnWidths={ctx.columnWidths} diagnostics={ctx.diagnostics}
           sortMap={ctx.sortMap} filterMap={ctx.filterMap} xpathHighlights={ctx.xpathHighlights}
@@ -321,11 +326,11 @@ function renderSegmentedChildren(
           onClearTableFilters={ctx.onClearTableFilters} onStartResizeColumn={ctx.onStartResizeColumn}
           onResetColumnWidth={ctx.onResetColumnWidth} onOpenSmartFix={ctx.onOpenSmartFix}
           renderDrillBox={(h, gc, pr, cid, k, pRow) => renderDrillBox(h, gc, pr, cid, ctx, k, pRow)}
-          renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
+          renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k, groupSectionSelected)}
         />,
       );
     } else {
-      out.push(renderTreeLadder(seg.nodes, depth, groupNodeId, toggleKey, ctx));
+      out.push(renderTreeLadder(seg.nodes, depth, groupNodeId, toggleKey, ctx, groupSectionSelected));
     }
   }
 
@@ -337,12 +342,14 @@ export function renderTreeNode(
   depth: number,
   ctx: TreeRenderCtx,
   offIconKey?: string,
+  ancestorSelected = false,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   const expandable = canExpand(node);
   const separateText = hasSeparateTextValueRow(node);
   const isNonLeaf = node.hasChildren || node.isTableLike;
   const isSel = ctx.selection.hasRow(node.nodeId);
+  const subtreeSelected = isSel || ancestorSelected;
   const isXPath = Boolean(ctx.xpathHighlights?.has(node.nodeId));
   const diag = matchNodeDiagnostics(node, ctx.diagnostics);
 
@@ -360,7 +367,7 @@ export function renderTreeNode(
   out.push(
     <div
       key={node.nodeId}
-      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ''}${isXPath ? ' g-xpath-match' : ''}${diag.cls}`}
+      class={`g-row r-tree d-${depth}${isSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}${isSel && node.isExpanded ? ' section-selected-head' : ''}${isXPath ? ' g-xpath-match' : ''}${diag.cls}`}
       data-node-id={node.nodeId}
       data-node-type="element"
       data-depth={depth}
@@ -410,8 +417,8 @@ export function renderTreeNode(
   const childDepth = depth + 1;
 
   if (node.isTableLike) {
-    out.push(...renderAttributeRows(node, childDepth, ctx.selection, undefined, ctx.gridPro, ctx.readOnly));
-    out.push(...renderSegmentedChildren(node, childDepth, ctx));
+    out.push(...renderAttributeRows(node, childDepth, ctx.selection, undefined, ctx.gridPro, ctx.readOnly, subtreeSelected));
+    out.push(...renderSegmentedChildren(node, childDepth, ctx, subtreeSelected));
   } else {
     const singleTableOn = ctx.toggleState.isTableModeOn(node.nodeId, false);
     const singleFlipped = ctx.toggleState.isFlipped(node.nodeId);
@@ -422,35 +429,36 @@ export function renderTreeNode(
         <GridTableRegion
           key={`stbl-${node.nodeId}`}
           nodes={[node]} depth={depth} parentNodeId={node.nodeId}
-          iconKey={node.nodeId} flipped={singleFlipped} selection={ctx.selection}
+          iconKey={node.nodeId} flipped={singleFlipped} sectionSelected={subtreeSelected}
+          selection={ctx.selection}
           externalGutter={true} columnWidths={ctx.columnWidths} diagnostics={ctx.diagnostics}
           gridPro={ctx.gridPro} onClearXPathCalc={ctx.onClearXPathCalc}
           onStartResizeColumn={ctx.onStartResizeColumn} onResetColumnWidth={ctx.onResetColumnWidth}
           onOpenSmartFix={ctx.onOpenSmartFix}
           renderDrillBox={(h, gc, pr, cid, k, pRow) => renderDrillBox(h, gc, pr, cid, ctx, k, pRow)}
-          renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k)}
+          renderCommentRow={(c, d, k) => renderCommentRow(c, d, ctx.selection, k, subtreeSelected)}
         />,
       );
     } else {
       let offKeyPending: string | undefined = canToggleSingleTable ? node.nodeId : undefined;
       if (node.attributes.length > 0) {
-        out.push(...renderAttributeRows(node, childDepth, ctx.selection, offKeyPending, ctx.gridPro, ctx.readOnly));
+        out.push(...renderAttributeRows(node, childDepth, ctx.selection, offKeyPending, ctx.gridPro, ctx.readOnly, subtreeSelected));
         offKeyPending = undefined;
       }
       for (const child of node.children) {
         const childOff = offKeyPending;
         if (child.type === 'comment') {
-          out.push(renderCommentRow(child, childDepth, ctx.selection, `c-${child.nodeId}`));
+          out.push(renderCommentRow(child, childDepth, ctx.selection, `c-${child.nodeId}`, subtreeSelected));
         } else if (child.hasChildren || child.hasAttributes || child.isTableLike) {
-          out.push(...renderTreeNode(child, childDepth, ctx, childOff));
+          out.push(...renderTreeNode(child, childDepth, ctx, childOff, subtreeSelected));
           offKeyPending = undefined;
         } else {
-          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro));
+          out.push(renderLeafElement(child, childDepth, ctx.selection, childOff, ctx.diagnostics, ctx.readOnly, ctx.onOpenSmartFix, ctx.gridPro, subtreeSelected));
           offKeyPending = undefined;
         }
       }
       if (separateText) {
-        out.push(renderTextValueRow(node, childDepth, ctx.selection));
+        out.push(renderTextValueRow(node, childDepth, ctx.selection, subtreeSelected));
       }
     }
   }

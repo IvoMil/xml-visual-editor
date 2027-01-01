@@ -41,7 +41,7 @@ The **XML Grid Editor** displays XML documents as expandable hierarchical trees 
 
 ## Selection, Context Menu, Clipboard & Drag-and-Drop
 
-- **Selection**: Click a cell, row number, or column header, or extend with `Shift+Click`, `Ctrl+Click`, `Shift+Arrow`, `Ctrl+Shift+Arrow`, and `Ctrl+A`.
+- **Selection**: Click a cell, row number, or column header, or extend with `Shift+Click`, `Ctrl+Click`, `Shift+Arrow`, `Ctrl+Shift+Arrow`, and `Ctrl+A`. Clicking a **parent element or repeated group header** (for example `<regular> (6)`) selects the **entire section** — highlighting the header, left rail, and all descendant rows/table cells — and applies copy, move, rename, insert-after, and delete operations to the whole section.
 - **Copy XML (`Ctrl+C`)**: Copies full XML markup. Pasting (`Ctrl+V`) onto compatible cells distributes values across cells like Excel; pasting onto a column or row inserts the full column or row (use right-click **Paste Before** / **Paste After** for explicit placement).
 - **Copy Values as CSV (`Ctrl+Shift+C`)**: Copies plain values for Excel/spreadsheets (single-column copies omit delimiters).
 - **Paste from Excel (`Ctrl+V`)**: Select the top-left destination cell and paste tabular data; existing cells are overwritten and extra rows/columns are created automatically.

@@ -210,6 +210,77 @@ void RegisterSchemaHandlers(JsonRpcServer& server) {
                               return container.GetSchemaGraphService()->GenerateSampleXml(
                                   params["schema_id"].get<std::string>(), opts);
                           });
+
+    server.RegisterMethod("schema.getXsd11Metadata",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              const auto schema_id = params["schema_id"].get<std::string>();
+                              auto* svc = container.GetSchemaService();
+                              if (!svc || !svc->IsSchemaLoaded(schema_id)) {
+                                  return {{"is_xsd11", false},
+                                          {"default_open_content_mode", ""},
+                                          {"type_assertions", nlohmann::json::array()},
+                                          {"element_alternatives", nlohmann::json::array()}};
+                              }
+                              auto type_asserts = nlohmann::json::array();
+                              for (const auto& [type_name, list] : svc->GetAllTypeAssertions(schema_id)) {
+                                  auto arr = nlohmann::json::array();
+                                  for (const auto& a : list) {
+                                      arr.push_back({{"test", a.test},
+                                                     {"xpath_default_namespace", a.xpath_default_namespace},
+                                                     {"documentation", a.documentation},
+                                                     {"source_file", a.source_file},
+                                                     {"source_line", a.source_line}});
+                                  }
+                                  auto targets = nlohmann::json::array();
+                                  for (const auto& elem_name : svc->GetElementsUsingType(schema_id, type_name)) {
+                                      targets.push_back(elem_name);
+                                  }
+                                  auto ti = svc->GetTypeInfo(schema_id, type_name);
+                                  type_asserts.push_back({{"type_name", type_name},
+                                                          {"is_simple", ti ? ti->is_simple : false},
+                                                          {"target_elements", std::move(targets)},
+                                                          {"assertions", std::move(arr)}});
+                              }
+                              auto elem_alts = nlohmann::json::array();
+                              for (const auto& [elem_name, list] : svc->GetAllElementAlternatives(schema_id)) {
+                                  auto arr = nlohmann::json::array();
+                                  for (const auto& alt : list) {
+                                      arr.push_back({{"test", alt.test},
+                                                     {"type_name", alt.type_name},
+                                                     {"xpath_default_namespace", alt.xpath_default_namespace}});
+                                  }
+                                  elem_alts.push_back({{"element_name", elem_name}, {"alternatives", std::move(arr)}});
+                              }
+                              return {{"is_xsd11", svc->IsXsd11(schema_id)},
+                                      {"default_open_content_mode", svc->GetDefaultOpenContentMode(schema_id)},
+                                      {"type_assertions", std::move(type_asserts)},
+                                      {"element_alternatives", std::move(elem_alts)}};
+                          });
+
+    server.RegisterMethod("schema.getConversionHints",
+                          [](const nlohmann::json& params, ServiceContainer& container) -> nlohmann::json {
+                              if (!params.contains("schema_id") || !params["schema_id"].is_string()) {
+                                  throw std::invalid_argument("Missing required parameter: schema_id");
+                              }
+                              const auto schema_id = params["schema_id"].get<std::string>();
+                              auto* svc = container.GetSchemaService();
+                              if (!svc || !svc->IsSchemaLoaded(schema_id)) {
+                                  return {{"repeatable_elements", nlohmann::json::array()},
+                                          {"element_types", nlohmann::json::object()},
+                                          {"attribute_types", nlohmann::json::object()}};
+                              }
+                              auto hints = svc->GetConversionHints(schema_id);
+                              auto reps = nlohmann::json::array();
+                              for (const auto& [p, c] : hints.repeatable_elements) {
+                                  reps.push_back({{"parent", p}, {"child", c}});
+                              }
+                              return {{"repeatable_elements", std::move(reps)},
+                                      {"element_types", hints.element_types},
+                                      {"attribute_types", hints.attribute_types}};
+                          });
 }
 
 }  // namespace xve

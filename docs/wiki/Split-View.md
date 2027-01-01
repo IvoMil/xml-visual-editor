@@ -10,9 +10,9 @@ Synchronized Split View opens the same XML document side-by-side in **Text View*
 
 ![Open Synchronized Split View toolbar icon](../../vscode-extension/resources/screenshots/split-view-toolbar-icon-light.png)
 
-- Or open it from the **XML Visual Editor Tools** dropdown (or the right-click context menu / Command Palette):
+- Or open it from **XML Visual Editor Tools → Compare & Views** (or the right-click context menu / Command Palette):
 
-![Open Synchronized Split View from XML Visual Editor Tools dropdown](../../vscode-extension/resources/screenshots/split-view-tools-menu-light.png)
+![XML Visual Editor Tools → Compare & Views submenu](../../vscode-extension/resources/screenshots/split-view-tools-menu-light.png)
 
 ## Bidirectional Synchronization
 

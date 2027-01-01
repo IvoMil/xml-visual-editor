@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.3.0] - 2027-01-01
+
+### Added
+- **XPath 2.0 / 3.1, Cross-File Folder XPath & Saved Query Library**:
+  - Added dual **`Auto / 1.0 / 3.1`** XPath engine support powered by MIT-licensed `fontoxpath` alongside native C++ `pugixml` XPath 1.0 (`xmlVisualEditor.xpath.engine`), enabling `matches()`, `distinct-values()`, `avg()`, `string-join()`, `lower-case()`, and conditional `if/then/else` expressions with automatic default-namespace resolution.
+  - Added **`File` / `Open Tabs` / `Folder`** scopes (`XVE: Query XPath Across Folder...`) with glob filtering, cooperative **Stop** cancellation, `File | Line | Kind | XPath | Value` results, cross-file click-to-jump, and **Copy XML / CSV / JSON** exports.
+  - Added a collapsible **Saved Query Library** drawer (`Library` toggle, `XVE: Save Current XPath Query...`) persisting workspace team queries in `.vscode/xve-queries.json` (`xmlVisualEditor.xpath.queriesFile`) and global user queries.
+- **ISO Schematron (`.sch`) Business-Rule Validation**: Added full parser, `mtime`-cached resolver, and `fontoxpath` evaluator supporting `<?xml-model?>` PIs, `xmlVisualEditor.schematron.mappings` globs, `phases`, `<sch:let>` variables, abstract rules/`<sch:extends>`, `<sch:include>` with cycle protection, `<sch:name/>`, `<sch:value-of/>`, first-rule-wins per pattern, severity role mapping, and **`XVE: Validate Against Schematron (.sch)...`**. Merged seamlessly into **Problems**, **Text View**, **Grid Editor** banner/badges, and **Batch Validation** CSV reports.
+- **Targeted XSD 1.1 & XInclude 1.0 Support (Zero Extra Native C++ Dependencies)**:
+  - **XSD 1.1**: Added `vc:minVersion="1.1"` detection, unbounded `<xs:all>`, `<xs:openContent>` (`interleave`, `suffix`, `none`) & `<xs:defaultOpenContent>`, `<xs:override>` with cycle guard, `<xs:alternative>` extraction, and `<xs:assert>` / `<xs:assertion>` evaluation (`$value` supported on simple types).
+  - **XInclude 1.0**: Added recursive local `<xi:include href="..." parse="xml|text" xpointer="..."/>` expansion (`xmlVisualEditor.validation.resolveXInclude`, cycle guard, depth cap 16, `<xi:fallback>`, remote `http://`/`https://` blocked) plus read-only **`XVE: Preview Resolved XInclude Document`**.
+- **Schema-Aware XML ↔ JSON / YAML Conversion**: Added **`XVE: Convert XML to JSON...`**, **`XVE: Convert XML to YAML...`**, and **`XVE: Convert JSON / YAML to XML...`** preserving repeatable `maxOccurs > 1` / `unbounded` elements as arrays (even for single occurrences), casting XSD booleans and numbers safely (preserving leading-zero string IDs), and supporting configurable `@` attribute prefix & `#text` keys (`xmlVisualEditor.conversion.*`).
+
+### Changed
+- **Dependency Hygiene & User Manual Expansion**: Updated `@typescript-eslint/*` and `glob` dev dependencies, synced `vcpkg.json` version metadata, added matching **Style A Duotone Blue** Light/Dark SVG icons (`xpath-folder`, `schematron-validate`, `xinclude-preview`, `convert-json-yaml`), added **`Conversions.md`**, expanded **`XPath-Evaluator.md`** (with `Grids.xml` XPath recipes) and **`Validation-and-Catalogs.md`**, and added Light-theme `Grids.xml` screenshots.
+- **Organized Menus & 1-Level Subgroups**: Reorganized **XML Visual Editor Tools**, **Text Editor right-click**, and **Explorer right-click** menus to surface everyday actions on top with compact 1-level subgroups (`Format & Edit`, `Validation & Standards`, `XPath & Copy Path`, `Compare & Views`, `Convert (JSON / YAML)`, `Batch Operations`).
+- **Complete Section Selection in Grid Editor**: Clicking a parent element or repeated table group header (e.g. `<regular> (6)`) now highlights the **entire section** (header, gutter rail, and all child/table rows with opaque Light/Dark surfaces) and applies copy, move, rename, insert-after, and delete operations across all members of the section.
+
+### Fixed
+- **XInclude Preview XML Declaration Order**: Inserted the resolved preview comment banner **after** any `<?xml ...?>` declaration so the read-only preview tab stays valid XML 1.0 without triggering a parse error on line 2.
+- **Multi-Table Export Targeting**: Matched `data-row-tag` when exporting CSV or copying Markdown from a container with multiple sibling table groups (e.g. `<regular>` and `<irregular>` under `<grids>`).
+
 ## [2.2.0] - 2026-12-31
 
 ### Added

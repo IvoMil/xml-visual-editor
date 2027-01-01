@@ -55,12 +55,13 @@ export function renderCommentRow(
   depth: number,
   selection: GridSelectionModel,
   key: string,
+  ancestorSelected = false,
 ): JSX.Element {
   const isSel = selection.hasRow(comment.nodeId);
   return (
     <div
       key={key}
-      class={`g-row r-comment d-${depth}${isSel ? ' selected' : ''}`}
+      class={`g-row r-comment d-${depth}${isSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}`}
       data-node-id={comment.nodeId}
       data-node-type="comment"
       data-depth={depth}
@@ -98,6 +99,7 @@ export function renderAttributeRows(
   firstRowOffIconKey?: string,
   gridPro?: GridProRenderOptions,
   readOnly?: boolean,
+  ancestorSelected = false,
 ): JSX.Element[] {
   return node.attributes.map((attr, idx) => {
     const attrId = `${node.nodeId}/@${attr.name}`;
@@ -106,7 +108,7 @@ export function renderAttributeRows(
     return (
       <div
         key={attrId}
-        class={`g-row r-attr d-${depth}${isSel ? ' selected' : ''}`}
+        class={`g-row r-attr d-${depth}${isSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}`}
         data-node-id={attrId}
         data-node-type="attribute"
         data-depth={depth}
@@ -138,6 +140,7 @@ export function renderLeafElement(
   readOnly?: boolean,
   onOpenSmartFix?: (anchor: SmartFixAnchor) => void,
   gridPro?: GridProRenderOptions,
+  ancestorSelected = false,
 ): JSX.Element {
   const isSel = selection.hasRow(child.nodeId);
   const diag = matchNodeDiagnostics(child, diagnostics);
@@ -145,7 +148,7 @@ export function renderLeafElement(
   return (
     <div
       key={child.nodeId}
-      class={`g-row r-elem d-${depth}${isSel ? ' selected' : ''}${diag.cls}`}
+      class={`g-row r-elem d-${depth}${isSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}${diag.cls}`}
       data-node-id={child.nodeId}
       data-node-type="element"
       data-depth={depth}
@@ -182,13 +185,14 @@ export function renderTextValueRow(
   node: GridNode,
   depth: number,
   selection: GridSelectionModel,
+  ancestorSelected = false,
 ): JSX.Element {
   const textId = `${node.nodeId}/#text`;
   const isTextSel = selection.hasRow(textId);
   return (
     <div
       key={textId}
-      class={`g-row r-text d-${depth}${isTextSel ? ' selected' : ''}`}
+      class={`g-row r-text d-${depth}${isTextSel ? ' selected' : ancestorSelected ? ' section-selected' : ''}`}
       data-node-id={textId}
       data-node-type="text"
       data-depth={depth}

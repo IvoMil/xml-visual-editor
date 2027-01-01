@@ -241,8 +241,12 @@ describe('Text View IDE Providers (Hover, Linked Tag Rename, Go-to-XSD, Outline 
         contributes: {
           submenus: Array<{ id: string; label: string }>;
           menus: {
-            'editor/title': Array<{ command?: string; group?: string }>;
-            'xmlVisualEditor.editorTitleTools': Array<{ command?: string; group?: string }>;
+            'editor/title': Array<{ command?: string; submenu?: string; group?: string }>;
+            'xmlVisualEditor.editorTitleTools': Array<{
+              command?: string;
+              submenu?: string;
+              group?: string;
+            }>;
           };
           configurationDefaults: { '[xml]': Record<string, unknown> };
         };
@@ -259,17 +263,28 @@ describe('Text View IDE Providers (Hover, Linked Tag Rename, Go-to-XSD, Outline 
         '[xml] configurationDefaults must enable editor.linkedEditing',
       );
 
-      const toolsCmds = pkg.contributes.menus['xmlVisualEditor.editorTitleTools'].map(
-        (m) => m.command,
-      );
+      const toolsEntries = pkg.contributes.menus['xmlVisualEditor.editorTitleTools'];
+      const toolsCmds = toolsEntries.map((m) => m.command ?? m.submenu);
       const overflowCmds = pkg.contributes.menus['editor/title']
         .filter((m) => m.group?.startsWith('0_xve_'))
-        .map((m) => m.command);
+        .map((m) => m.command ?? m.submenu);
       assert.deepStrictEqual(
         overflowCmds,
         toolsCmds,
         'More Actions overflow XML Visual Editor commands must match XML Visual Editor Tools in exact order',
       );
+
+      const topCommon = toolsEntries
+        .filter((m) => m.group?.startsWith('1_common@'))
+        .map((m) => m.command);
+      assert.deepStrictEqual(topCommon, [
+        'xmlVisualEditor.prettyPrint',
+        'xmlVisualEditor.checkWellFormedness',
+        'xmlVisualEditor.fixAllSafeIssues',
+        'xmlVisualEditor.loadSchema',
+        'xmlVisualEditor.openXPathEvaluator',
+        'xmlVisualEditor.semanticDiffWithGitHead',
+      ]);
     });
   });
 });

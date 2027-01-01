@@ -367,6 +367,23 @@ TEST_CASE("GridEditService #group DeleteNodes and PasteXml operate on entire sib
     REQUIRE(desc_pos != std::string::npos);
     REQUIRE(new_reg_pos > r3_pos);
     REQUIRE(desc_pos > new_reg_pos);
+
+    // 5. InsertElement(..., "after") on #group inserts AFTER the last member of the run!
+    auto r_after = svc->InsertElement(doc_id, "", "/grids[1]/regular[1]#group", "note", "after", false);
+    REQUIRE(r_after.success);
+    const auto note_pos = r_after.content.find("<note");
+    const auto last_reg_end = r_after.content.rfind("</regular>");
+    REQUIRE(note_pos != std::string::npos);
+    REQUIRE(last_reg_end != std::string::npos);
+    REQUIRE(note_pos > last_reg_end);
+
+    // 6. RenameNode on #group renames ALL contiguous members of the section!
+    auto r_ren = svc->RenameNode(doc_id, "/grids[1]/regular[1]#group", "", "regular", "gridDef");
+    REQUIRE(r_ren.success);
+    REQUIRE(r_ren.content.find("<regular") == std::string::npos);
+    REQUIRE(r_ren.content.find("<gridDef locationId=\"R1\"") != std::string::npos);
+    REQUIRE(r_ren.content.find("<gridDef locationId=\"R2\"") != std::string::npos);
+    REQUIRE(r_ren.content.find("<gridDef locationId=\"R3\"") != std::string::npos);
 }
 
 TEST_CASE("GridEditService PasteColumns, MoveNodes, MoveColumns, and MoveCellBlock", "[grid-edit]") {

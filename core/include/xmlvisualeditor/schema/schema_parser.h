@@ -81,6 +81,24 @@ public:
     /// Returns names of all global xs:simpleType definitions across root + included/imported files.
     auto GetGlobalSimpleTypes() const -> std::vector<std::string>;
 
+    /// Returns true if the schema declares vc:minVersion="1.1" or uses XSD 1.1 constructs.
+    auto IsXsd11() const -> bool { return is_xsd11_; }
+
+    /// Returns schema-level <xs:defaultOpenContent mode="..."> ("" if absent).
+    auto GetDefaultOpenContentMode() const -> std::string { return default_open_content_mode_; }
+
+    /// Returns cached TypeInfo entries that carry XSD 1.1 assertions.
+    auto GetAllTypeAssertions() const -> std::vector<std::pair<std::string, std::vector<SchemaAssertion>>>;
+
+    /// Returns cached ElementInfo entries that carry XSD 1.1 type alternatives.
+    auto GetAllElementAlternatives() const -> std::vector<std::pair<std::string, std::vector<TypeAlternative>>>;
+
+    /// Returns deduplicated element names (global and local) whose type matches or derives from type_name.
+    auto GetElementsUsingType(const std::string& type_name) const -> std::vector<std::string>;
+
+    /// Returns repeatable (parent, child) pairs and simple type hints for JSON/YAML conversion.
+    auto GetConversionHints() const -> ConversionHints;
+
     /// Resolve element type by walking a path from a root element through content models.
     /// Returns the type_name of the final element in the path, or empty string if not found.
     auto ResolveElementTypeByPath(const std::vector<std::string>& element_path) const -> std::string;
@@ -155,6 +173,8 @@ private:
     std::filesystem::path base_dir_;                                  // base directory for resolving includes/imports
     std::vector<std::shared_ptr<LoadedSchemaDoc>> loaded_docs_;       // owns root + included/imported XSD docs
     std::unordered_map<const void*, const LoadedSchemaDoc*> doc_lookup_;  // pugi root ptr -> owning doc
+    bool is_xsd11_ = false;
+    std::string default_open_content_mode_;
 };
 
 }  // namespace xve

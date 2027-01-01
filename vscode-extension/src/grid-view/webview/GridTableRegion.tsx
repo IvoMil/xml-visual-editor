@@ -50,6 +50,7 @@ export interface TableRegionProps {
   iconKey: string;
   flipped: boolean;
   readOnly?: boolean;
+  sectionSelected?: boolean;
   selection: GridSelectionModel;
   tableRuns?: readonly GridTableRunUnion[];
   /** When true (single non-repeated container toggled into 1-row table mode,
@@ -142,6 +143,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
     iconKey,
     flipped,
     readOnly = false,
+    sectionSelected = false,
     selection,
     tableRuns,
     externalGutter = false,
@@ -184,7 +186,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       <FlippedTableRegion
         nodes={visibleEntries.map((e) => e.node)} allNodes={nodes} cols={effectiveCols}
         textOnlyValueCol={textOnlyValueCol} depth={depth} parentNodeId={parentNodeId}
-        iconKey={iconKey} readOnly={readOnly} selection={selection} externalGutter={externalGutter}
+        iconKey={iconKey} readOnly={readOnly} sectionSelected={sectionSelected} selection={selection} externalGutter={externalGutter}
         activeSortSpecs={activeSortSpecs} tableFilters={tableFilters} xpathHighlights={xpathHighlights}
         onToggleColumnSort={onToggleColumnSort} onOpenColumnFilter={onOpenColumnFilter}
         renderDrillBox={renderDrillBox}
@@ -471,26 +473,18 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
   }
 
   return (
-    <div class={`g-row r-tbox-wrap d-${depth}`} style={{ '--depth': depth }}>
+    <div class={`g-row r-tbox-wrap d-${depth}${sectionSelected ? ' section-selected' : ''}`} style={{ '--depth': depth }}>
       <IndentCells count={depth} />
       {externalGutter ? (
-        <span
-          class="g-indent g-tm-on-gutter g-tm-external"
-          data-ancestor-expanded="1"
-          style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}
-        >
+        <span class="g-indent g-tm-on-gutter g-tm-external" data-ancestor-expanded="1" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>
           {iconKey ? <TableModeOnIcon nodeId={iconKey} /> : null}
         </span>
       ) : null}
       <div
-        class="g-table-box"
+        class={`g-table-box${sectionSelected ? ' section-selected' : ''}`}
         data-row-tag={rowTagName}
         data-can-freeze={effectiveCols.length >= 3 ? '1' : '0'}
-        style={{
-          gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`,
-          display: 'grid',
-          gridTemplateColumns: colTracks,
-        }}
+        style={{ gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`, display: 'grid', gridTemplateColumns: colTracks }}
       >
         {out}
       </div>

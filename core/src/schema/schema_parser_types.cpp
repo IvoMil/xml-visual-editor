@@ -1,4 +1,5 @@
 #include "xmlvisualeditor/schema/schema_parser.h"
+#include "schema_xsd11.h"
 
 #include <charconv>
 #include <sstream>
@@ -77,6 +78,34 @@ void SchemaParser::ProcessComplexType(pugi::xml_node type_node, const std::strin
         ContentModelInfo model;
         model.model_type = "empty";
         content_model_cache_[context_name] = std::move(model);
+    }
+
+    auto loc_fn = [this](pugi::xml_node n) { return ResolveSourceLocation(n); };
+    auto doc_fn = [this](pugi::xml_node n) { return ExtractDocumentation(n); };
+    std::string oc_mode = ExtractOpenContentMode(type_node, xsd_prefix_);
+    if (oc_mode.empty() && complex_content) {
+        if (auto ext = complex_content.child(XsdNameFor(complex_content, "extension").c_str())) {
+            oc_mode = ExtractOpenContentMode(ext, xsd_prefix_);
+        } else if (auto restr = complex_content.child(XsdNameFor(complex_content, "restriction").c_str())) {
+            oc_mode = ExtractOpenContentMode(restr, xsd_prefix_);
+        }
+    }
+    if (oc_mode.empty() && !default_open_content_mode_.empty() && default_open_content_mode_ != "none") {
+        oc_mode = default_open_content_mode_;
+    }
+    if (!oc_mode.empty()) {
+        if (auto it = content_model_cache_.find(context_name); it != content_model_cache_.end()) {
+            it->second.open_content_mode = oc_mode;
+            it->second.allows_open_content = (oc_mode == "interleave" || oc_mode == "suffix");
+        }
+        if (oc_mode == "interleave" || oc_mode == "suffix") {
+            is_xsd11_ = true;
+        }
+    }
+    auto ct_asserts = ExtractXsd11Assertions(type_node, xsd_prefix_, "assert", loc_fn, doc_fn);
+    if (!ct_asserts.empty()) {
+        is_xsd11_ = true;
+        type_info.assertions.insert(type_info.assertions.end(), ct_asserts.begin(), ct_asserts.end());
     }
 
     ExtractAttributes(type_node, context_name);
@@ -190,6 +219,14 @@ void SchemaParser::ProcessSimpleType(pugi::xml_node type_node, const std::string
             auto sv = std::string_view(n.attribute("value").as_string());
             std::from_chars(sv.data(), sv.data() + sv.size(), val);
             type_info.restrictions.max_length = val;
+        }
+        auto st_asserts = ExtractXsd11Assertions(
+            restriction, xsd_prefix_, "assertion",
+            [this](pugi::xml_node n) { return ResolveSourceLocation(n); },
+            [this](pugi::xml_node n) { return ExtractDocumentation(n); });
+        if (!st_asserts.empty()) {
+            is_xsd11_ = true;
+            type_info.assertions.insert(type_info.assertions.end(), st_asserts.begin(), st_asserts.end());
         }
     }
 

@@ -353,7 +353,7 @@ void SchemaParser::ProcessChoiceChildren(pugi::xml_node choice_node, ContentMode
 }
 
 // ============================================================================
-// All processing — unordered children, max_occurs capped at 1
+// All processing — unordered children (XSD 1.1 allows maxOccurs > 1 / unbounded)
 // ============================================================================
 
 void SchemaParser::ProcessAllChildren(pugi::xml_node all_node, ContentModelInfo& model) {
@@ -362,7 +362,7 @@ void SchemaParser::ProcessAllChildren(pugi::xml_node all_node, ContentModelInfo&
         if (child_name == XsdNameFor(child, "element")) {
             auto elem = ProcessElement(child);
             if (elem.max_occurs > 1 || elem.max_occurs == kUnbounded) {
-                elem.max_occurs = 1;
+                is_xsd11_ = true;
             }
             model.elements.push_back(std::move(elem));
         } else if (child_name == XsdNameFor(child, "group")) {

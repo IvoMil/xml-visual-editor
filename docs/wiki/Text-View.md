@@ -16,7 +16,7 @@ When editing an `.xml` document in Text View, the tab header groups controls int
 | **Split & Compare** | **Open Synchronized Split View (Text + Grid)** · **Semantic Diff With Another XML File…** |
 | **Validation, Editing & Settings** | **Validation Status** (`✓` green / `!` red — click to re-validate unsaved edits) · **Pretty-Print** · **Insert Required** toggle (lightning bolt) · **XML Visual Editor Tools** dropdown (mirrors the `…` More Actions overflow menu in identical order) · **XVE Settings** (gear icon) |
 
-Click the sliders icon to open the **XML Visual Editor Tools** menu, or use VS Code's `Text Editor ▾` dropdown to switch editor views:
+Click the sliders icon to open the **XML Visual Editor Tools** menu — it puts the **6 most common everyday actions** right on top, followed by **6 focused 1-level subgroups** (`Format & Edit`, `Validation & Standards`, `XPath & Copy Path`, `Compare & Views`, `Convert (JSON / YAML)`, `Batch Operations`) and **Settings / Diagnostics** at the bottom — or use VS Code's `Text Editor ▾` dropdown to switch editor views:
 
 ![XML Visual Editor Tools dropdown menu](../../vscode-extension/resources/screenshots/text-view-tools-menu-light.png)
 
@@ -55,7 +55,7 @@ XVE provides native XML document symbols for VS Code's Outline view, top-of-edit
 
 ## Context Menu, Formatting & Navigation
 
-Right-click inside an XML document → **XML Visual Editor** for quick access to XPath copying, formatting, validation, navigation, and view switching:
+Right-click inside an XML document → **XML Visual Editor** for the most common actions on top (**Validate Document**, **Pretty-Print**, **Copy XML Path**, **Copy XML Path with Predicates**, **Toggle Grid Editor** / **Open in XSD Diagram View**), grouped neatly with 4 one-level subgroups (**Format & Edit**, **Validation & Standards**, **Views & Compare**, **Convert (JSON / YAML)**):
 
 ![Right-click XML Visual Editor context menu](../../vscode-extension/resources/screenshots/text-view-context-menu-light.png)
 
@@ -64,6 +64,8 @@ Right-click inside an XML document → **XML Visual Editor** for quick access to
 - **XVE: Insert Comment (`Ctrl+K`)** — Insert `<!-- -->` before the current element.
 - **XVE: Copy XML Path** / **Copy XML Path with Predicates** — Copy `/root/item` or `/root/item[2]`.
 - **XVE: Select Current Element** · **Go to Matching Tag** · **Expand Self-Closing Tag**.
+
+![XML Visual Editor Tools → Format & Edit submenu](../../vscode-extension/resources/screenshots/tools-format-edit-menu-light.png)
 
 ---
 Previous: **[← Getting Started](Getting-Started.md)** · Next: **[Grid Editor →](Grid-Editor.md)**

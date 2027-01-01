@@ -12,6 +12,7 @@ import {
   parseCommentColumnKey,
 } from './hybrid-columns';
 import {
+  expandRowOrGroupNodes,
   extractCopiedColumns,
   parseTsvMatrix,
   serializeSelectionAsCsv,
@@ -417,7 +418,13 @@ export function applyOptimisticNodeRename(
     return;
   }
 
-  const node = model.findNode(rowNodeId.replace(/#group$/, ''));
+  if (rowNodeId.endsWith('#group')) {
+    for (const member of expandRowOrGroupNodes(model, rowNodeId)) {
+      member.name = newName;
+    }
+    return;
+  }
+  const node = model.findNode(rowNodeId);
   if (node) {
     node.name = newName;
   }

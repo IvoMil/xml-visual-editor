@@ -260,4 +260,123 @@ auto SchemaParser::GetElementInfoByPath(const std::vector<std::string>& element_
     return std::nullopt;
 }
 
+auto SchemaParser::GetAllTypeAssertions() const
+    -> std::vector<std::pair<std::string, std::vector<SchemaAssertion>>> {
+    std::vector<std::pair<std::string, std::vector<SchemaAssertion>>> out;
+    for (const auto& [name, info] : type_cache_) {
+        if (!info.assertions.empty()) {
+            out.emplace_back(name, info.assertions);
+        }
+    }
+    return out;
+}
+
+auto SchemaParser::GetAllElementAlternatives() const
+    -> std::vector<std::pair<std::string, std::vector<TypeAlternative>>> {
+    std::vector<std::pair<std::string, std::vector<TypeAlternative>>> out;
+    std::unordered_set<std::string> seen;
+    for (const auto& [name, info] : element_cache_) {
+        if (!info.alternatives.empty() && seen.insert(name).second) {
+            out.emplace_back(name, info.alternatives);
+        }
+    }
+    for (const auto& [ctx, model] : content_model_cache_) {
+        (void)ctx;
+        for (const auto& elem : model.elements) {
+            if (!elem.name.empty() && !elem.alternatives.empty() && seen.insert(elem.name).second) {
+                out.emplace_back(elem.name, elem.alternatives);
+            }
+        }
+    }
+    return out;
+}
+
+auto SchemaParser::GetElementsUsingType(const std::string& type_name) const -> std::vector<std::string> {
+    std::unordered_set<std::string> matching_types{type_name};
+    for (const auto& [tname, tinfo] : type_cache_) {
+        std::string cur = tinfo.base_type;
+        for (int hop = 0; hop < 12 && !cur.empty(); ++hop) {
+            if (cur == type_name) {
+                matching_types.insert(tname);
+                break;
+            }
+            auto it = type_cache_.find(cur);
+            if (it == type_cache_.end()) {
+                break;
+            }
+            cur = it->second.base_type;
+        }
+    }
+
+    std::vector<std::string> out;
+    std::unordered_set<std::string> seen;
+    for (const auto& [name, info] : element_cache_) {
+        if ((matching_types.contains(info.type_name) || name == type_name) && seen.insert(name).second) {
+            out.push_back(name);
+        }
+    }
+    for (const auto& [ctx, model] : content_model_cache_) {
+        (void)ctx;
+        for (const auto& elem : model.elements) {
+            if (!elem.name.empty() && (matching_types.contains(elem.type_name) || elem.name == type_name) &&
+                seen.insert(elem.name).second) {
+                out.push_back(elem.name);
+            }
+        }
+    }
+    return out;
+}
+
+auto SchemaParser::GetConversionHints() const -> ConversionHints {
+    ConversionHints hints;
+    for (const auto& [name, info] : element_cache_) {
+        if (!info.type_name.empty()) {
+            hints.element_types[name] = info.type_name;
+        }
+    }
+    for (const auto& [ctx, model] : content_model_cache_) {
+        for (const auto& elem : model.elements) {
+            if (elem.name.empty()) {
+                continue;
+            }
+            if (!elem.type_name.empty()) {
+                hints.element_types.try_emplace(elem.name, elem.type_name);
+            }
+            if (elem.max_occurs == kUnbounded || elem.max_occurs > 1 || model.max_occurs == kUnbounded ||
+                model.max_occurs > 1) {
+                hints.repeatable_elements.emplace_back(ctx, elem.name);
+            }
+        }
+    }
+    for (const auto& [ctx, attrs] : attribute_cache_) {
+        (void)ctx;
+        for (const auto& [attr_name, attr_info] : attrs) {
+            if (!attr_info.is_wildcard && !attr_info.type_name.empty()) {
+                hints.attribute_types.try_emplace(attr_name, attr_info.type_name);
+            }
+        }
+    }
+    // Map simple/restricted types to their primitive base type for accurate JSON/YAML typing.
+    auto resolve_base = [&](const std::string& type_name) -> std::string {
+        std::string cur = type_name;
+        for (int depth = 0; depth < 8; ++depth) {
+            auto it = type_cache_.find(cur);
+            if (it == type_cache_.end() || it->second.base_type.empty() || it->second.is_complex) {
+                return cur;
+            }
+            cur = it->second.base_type;
+        }
+        return cur;
+    };
+    for (auto& [k, v] : hints.element_types) {
+        (void)k;
+        v = resolve_base(v);
+    }
+    for (auto& [k, v] : hints.attribute_types) {
+        (void)k;
+        v = resolve_base(v);
+    }
+    return hints;
+}
+
 }  // namespace xve

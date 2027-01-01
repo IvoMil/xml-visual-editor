@@ -17,7 +17,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - **VS Code Extension** — TypeScript host + `esbuild`-bundled Preact webviews communicating with `xve-engine` over JSON-RPC (stdin/stdout)
 - **CLI Tools** — Command-line XML well-formedness & XSD validation (`xve-validate`)
 
-## Current Features (v2.2.0)
+## Current Features (v2.3.0)
 
 ### C++ Core Engine (`core/`)
 - `pugixml`-based Document/Element model with round-trip fidelity and built-in XPath 1.0 evaluation (`document.evaluateXPath`)
@@ -46,9 +46,9 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 - **Schema-Aware Text View, Helper Panels, XPath 1.0, Compare & Validation**:
   - **Text View IDE Superpowers**: Nested compositor IntelliSense, Insert Required mode, Schema Hover Docs with `Open in XSD Diagram`, Linked Tag Rename, `F12` Go to Schema Definition, Breadcrumbs/Outline, and formatting
   - **Helper Panels**: Compact **Elements**, **Attributes**, and **Info** panels with double-click insertion and `250 ms` hover annotation tooltips
-  - **Interactive XPath 1.0 Evaluator (`XVE XPath`)**: Query history dropdown, live match highlighting across Text & Grid, click-to-jump, and Copy XML / CSV
+  - **Interactive XPath 1.0 & 2.0/3.1 Evaluator (`XVE XPath`)**: Dual `Auto / 1.0 / 3.1` engines (`fontoxpath` + C++ `pugixml`), **File / Open Tabs / Folder** scopes, **Saved Query Library** (`.vscode/xve-queries.json`), live match highlighting across Text & Grid, click-to-jump, and Copy XML / CSV / JSON
   - **XML-Aware Compare, Merge & Folder Semantic Compare**: Side-by-side real Grid & Text diff against Git HEAD or files with **inline character-level cell diffs**, offline **HTML / CSV diff reports**, Compare Settings, read-only browsing by default, **Edit mode** block/multi-selection merge with Undo, and Total Commander-style **Folder Semantic Compare & Synchronize** (`dist/webviews/folder-compare.js`)
-  - **Real-Time Validation, Smart Quick Fixes, Batch Validation & OASIS Catalogs**: Live re-validation before save, `Ctrl+.` Smart Fixes, folder/workspace batch validation with CSV report, `xmlVisualEditor.xmlCatalogs`, and `xmlVisualEditor.schemaMappings`
+  - **Real-Time Validation, Smart Fixes, Schematron, XSD 1.1, XInclude & XML ↔ JSON/YAML**: Live re-validation, `Ctrl+.` Smart Fixes, **ISO Schematron (`.sch`)**, **targeted XSD 1.1** (`xs:assert`, `xs:openContent`, `xs:override`, unbounded `xs:all`, `xs:alternative`), **XInclude 1.0** (`xi:include` + preview), **schema-aware XML ↔ JSON/YAML conversion**, folder/workspace batch validation, `xmlVisualEditor.xmlCatalogs`, and `xmlVisualEditor.schemaMappings`
 - **Multi-Platform Native VSIXs & Autonomous Test Suite**:
   - Automated GitHub Actions release builds for `win32-x64`, `linux-x64`, `darwin-arm64`, and `darwin-x64`
   - L1: C++ Catch2 (`188` test cases / `2,730` assertions, Windows + Ubuntu + macOS CI)
@@ -71,6 +71,7 @@ All platforms share a **C++ core engine** (C++23 target in `core/CMakeLists.txt`
 | 16 | Synchronized Split View, Grid CSV Export, Offline XSD HTML Docs Dialog, Large-XML Perf & User Manual (**v2.0.0**) | ✅ Complete |
 | 17 | Batch Format & Batch XSD HTML Docs Portal, Style A SVG Icon System, Strict XML 1.0 Audit & Grid Smart Fix, QoL Polish (**v2.1.0**) | ✅ Complete |
 | 18 | Grid Pro (Pin/Freeze, Density, Auto-Fill, Swatches/Base64, XPath Columns, Markdown Export), Regex & Lookup Replace, Exact Split Sync, Char Diffs, HTML/CSV Diff Reports & Folder Semantic Compare (**v2.2.0**) | ✅ Complete |
+| 19 | XPath 2.0/3.1 + Folder Query + Saved Library, ISO Schematron (`.sch`), Targeted XSD 1.1 & XInclude 1.0, Schema-Aware XML ↔ JSON/YAML (**v2.3.0**) | ✅ Complete |
 
 ## Prerequisites
 

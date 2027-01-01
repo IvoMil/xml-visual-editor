@@ -5,9 +5,11 @@
 #include "xmlvisualeditor/services/document_service.h"
 #include "xmlvisualeditor/services/service_container.h"
 #include "xmlvisualeditor/services/validation_service.h"
+#include "../services/xinclude_resolver.h"
 
 #include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 
@@ -149,6 +151,32 @@ void RegisterDocumentHandlers(JsonRpcServer& server) {
             }
             auto res = container.GetDocumentService()->CanonicalizeXml(params["content"].get<std::string>(), opts);
             return {{"success", res.success}, {"content", res.content}, {"error", res.error}};
+        });
+
+    server.RegisterMethod(
+        "document.resolveXInclude", [](const nlohmann::json& params, ServiceContainer&) -> nlohmann::json {
+            if (!params.contains("content") || !params["content"].is_string()) {
+                throw std::invalid_argument("Missing required parameter: content");
+            }
+            std::filesystem::path base_dir;
+            if (params.contains("base_path") && params["base_path"].is_string()) {
+                std::filesystem::path p(params["base_path"].get<std::string>());
+                base_dir = p.has_filename() && p.has_extension() ? p.parent_path() : p;
+            }
+            auto res = ResolveXInclude(params["content"].get<std::string>(), base_dir);
+            auto diags = nlohmann::json::array();
+            for (const auto& d : res.diagnostics) {
+                diags.push_back({{"line", d.line},
+                                 {"column", d.column},
+                                 {"message", d.message},
+                                 {"severity", d.severity},
+                                 {"element_path", d.element_path}});
+            }
+            return {{"success", res.success},
+                    {"had_includes", res.had_includes},
+                    {"resolved_xml", res.resolved_xml},
+                    {"included_files", res.included_files},
+                    {"diagnostics", std::move(diags)}};
         });
 }
 

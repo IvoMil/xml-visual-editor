@@ -153,8 +153,11 @@ export async function runBatchXmlValidation(
           }
           await schemaService.loadSchemaForDocument(doc);
           const schemaPath = schemaService.getSchemaFilePathForDocument(uri.toString());
-          const schemaName = schemaPath ? path.basename(schemaPath) : '(well-formedness only)';
+          const xsdName = schemaPath ? path.basename(schemaPath) : '(well-formedness only)';
           await validationService.validateFull(doc);
+          const schNames = validationService.getAppliedSchematronNames(doc);
+          const schemaName =
+            schNames.length > 0 ? `${xsdName} + ${schNames.join(', ')}` : xsdName;
 
           const diags = vscode.languages
             .getDiagnostics(uri)

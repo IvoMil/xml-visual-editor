@@ -310,8 +310,9 @@ describe('Batch Formatting, Batch XSD HTML Docs & Smart Well-Formedness Fixes', 
         contributes: {
           commands: Array<{ command: string }>;
           menus: {
-            'explorer/context': Array<{ command?: string }>;
-            'xmlVisualEditor.editorTitleTools': Array<{ command?: string }>;
+            'explorer/context': Array<{ command?: string; submenu?: string }>;
+            'xmlVisualEditor.explorerBatchSubmenu': Array<{ command?: string }>;
+            'xmlVisualEditor.toolsBatchSubmenu': Array<{ command?: string }>;
           };
         };
       };
@@ -324,9 +325,22 @@ describe('Batch Formatting, Batch XSD HTML Docs & Smart Well-Formedness Fixes', 
       ]) {
         assert.ok(cmdIds.has(expected), `Missing command in package.json: ${expected}`);
       }
-      const explorerCmds = new Set(pkg.contributes.menus['explorer/context'].map((m) => m.command));
-      assert.ok(explorerCmds.has('xmlVisualEditor.batchFormatXml'));
-      assert.ok(explorerCmds.has('xmlVisualEditor.batchExportXsdHtmlDocs'));
+      assert.ok(
+        pkg.contributes.menus['explorer/context'].some(
+          (m) => m.submenu === 'xmlVisualEditor.explorerMenu',
+        ),
+        'explorer/context must expose xmlVisualEditor.explorerMenu submenu',
+      );
+      const explorerBatchCmds = new Set(
+        pkg.contributes.menus['xmlVisualEditor.explorerBatchSubmenu'].map((m) => m.command),
+      );
+      const toolsBatchCmds = new Set(
+        pkg.contributes.menus['xmlVisualEditor.toolsBatchSubmenu'].map((m) => m.command),
+      );
+      assert.ok(explorerBatchCmds.has('xmlVisualEditor.batchFormatXml'));
+      assert.ok(explorerBatchCmds.has('xmlVisualEditor.batchExportXsdHtmlDocs'));
+      assert.ok(toolsBatchCmds.has('xmlVisualEditor.batchFormatXml'));
+      assert.ok(toolsBatchCmds.has('xmlVisualEditor.batchExportXsdHtmlDocs'));
     });
   });
 });

@@ -16,9 +16,9 @@ Edit XML visually in an interactive **Grid Editor**, inspect schemas across **Di
 - **Sample XML Generator** — Create schema-valid `Untitled-*.xml` files from any `.xsd` via a full XMLSpy-style options dialog or New XML Wizard
 - **Schema-Aware Text View Superpowers** — Nested compositor IntelliSense, **Insert Required** mode, hover documentation with `Open in XSD Diagram`, linked tag rename, `F12` Go to Schema Definition, Breadcrumbs/Outline, and formatting
 - **Live Helper Panels** — Synchronized **Elements**, **Attributes**, and **Info** panels with double-click insertion and `250 ms` hover annotation tooltips
-- **Interactive XPath 1.0 Evaluator (`XVE XPath`)** — Query history dropdown, live match highlighting across Text & Grid, click-to-jump, and Copy XML / CSV
+- **Interactive XPath 1.0 & 2.0/3.1 Evaluator (`XVE XPath`)** — Dual `Auto / 1.0 / 3.1` engines (`matches()`, `distinct-values()`, `avg()`, `if/then/else`), **File / Open Tabs / Folder** scopes, **Saved Query Library** (`.vscode/xve-queries.json`), live highlights, and **Copy XML / CSV / JSON**
 - **XML-Aware Compare, Merge & Folder Semantic Compare** — Side-by-side Grid & Text comparison with **inline character-level diffs**, standalone offline **HTML / CSV diff reports**, safe read-only browsing, **Edit mode** block/multi-selection merge, and a Total Commander-style **Folder Semantic Compare & Synchronize** workspace
-- **Real-Time Validation, Smart Fix & Offline Catalogs** — Live re-validation before save, lightbulb quick fixes, folder/workspace batch validation with CSV report, OASIS `catalog.xml`, and offline `schemaMappings`
+- **Real-Time Validation, Schematron, XSD 1.1, XInclude & XML ↔ JSON/YAML** — Live re-validation, Smart Fix, **ISO Schematron (`.sch`)**, **targeted XSD 1.1** (`xs:assert`, `xs:openContent`, `xs:override`, unbounded `xs:all`, `xs:alternative`), **XInclude 1.0** (`xi:include` + preview), **schema-aware XML ↔ JSON/YAML conversion**, OASIS `catalog.xml`, and offline `schemaMappings`
 
 ---
 
@@ -64,11 +64,11 @@ Text View combines hierarchical schema completions, hover documentation popups, 
 
 ![Elements Helper Panel](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/elements-panel-compact-light.png)
 
-## Interactive XPath 1.0 Evaluator (`XVE XPath`)
+## Interactive XPath 1.0 & 2.0/3.1 Evaluator (`XVE XPath`)
 
-Test XPath 1.0 expressions and scalar functions (`count()`, `sum()`, etc.) against your active XML file with query history, live highlights in Text & Grid, click-to-jump navigation, and Copy XML / CSV.
+Run XPath 1.0 or XPath 2.0/3.1 expressions (`matches()`, `distinct-values()`, `avg()`, `string-join()`, `if/then/else`) against the active XML file, open tabs, or an entire folder — with query history, a shared **Saved Query Library** (`.vscode/xve-queries.json`), live highlights in Text & Grid, click-to-jump navigation, and **Copy XML / CSV / JSON**.
 
-![XVE XPath Evaluator synced with Grid Editor](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xpath-grid-jump-light.png)
+![XVE XPath 3.1 running across Grids.xml and Grids2.xml with Saved Queries drawer](https://raw.githubusercontent.com/IvoMil/xml-visual-editor/main/vscode-extension/resources/screenshots/xpath-v230-engine-folder-library-light.png)
 
 ## XML-Aware Compare, Merge & Folder Semantic Compare
 
@@ -102,9 +102,10 @@ XML Visual Editor brings the everyday visual XML, Grid, XSD inspection, XPath, a
 | **Generate Sample XML from XSD** | ✓ | — | — | ✓ | ✓ |
 | **Real-Time Validation, Smart Fix & Batch Validate** | ✓ | Text + single-file | Syntax only | ✓ | ✓ |
 | **OASIS XML Catalogs & Offline Mappings** | ✓ | ✓ | — | ✓ | ✓ |
-| **Interactive XPath Evaluator** | XPath 1.0 | — | XPath 1.0 | XPath 1–3.1 | XPath 1–3.1 |
+| **Interactive XPath Evaluator** | XPath 1.0 & 2.0/3.1 *(+ Folder & Saved Library)* | — | XPath 1.0 | XPath 1–3.1 | XPath 1–3.1 |
 | **XML-Aware Compare & Merge** *(Grid, Text, char diffs, HTML/CSV reports & Folder Semantic Sync)* | ✓ | — | — | ✓ *(DiffDog)* | ✓ |
-| **DTD / RelaxNG / XSD 1.1** | XSD 1.0 | ✓ | — | ✓ | ✓ |
+| **XSD 1.1 / Schematron / XInclude** | XSD 1.0/1.1 *(targeted)*, Schematron, XInclude | XSD 1.1 / DTD / RelaxNG | — | ✓ | ✓ |
+| **Schema-Aware XML ↔ JSON / YAML** | ✓ | — | — | ✓ | ✓ |
 | **Visual XSD Editing & XSLT/XQuery Debugging** | — *(read-only XSD)* | — | XQuery *(basic)* | ✓ | ✓ |
 
 See **[Feature Comparison & Tool Selection Notes](https://xml-visual-editor.readthedocs.io/en/latest/Feature-Comparison/)** for guidance on choosing the right tool for DTD/RelaxNG, visual XSD authoring, or XSLT debugging workflows.

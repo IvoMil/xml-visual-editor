@@ -1,4 +1,5 @@
 #include "xmlvisualeditor/schema/schema_parser.h"
+#include "schema_xsd11.h"
 
 #include <algorithm>
 #include <charconv>
@@ -171,6 +172,8 @@ auto SchemaParser::ParseString(std::string_view xsd_content) -> std::expected<Sc
     parser.xsd_prefix_ = loaded->xsd_prefix;
     parser.target_namespace_ = schema_node.attribute("targetNamespace").as_string();
     parser.default_prefix_ = FindTargetNamespacePrefix(schema_node, parser.target_namespace_);
+    parser.is_xsd11_ = DetectXsd11Root(schema_node, parser.xsd_prefix_);
+    parser.default_open_content_mode_ = DetectSchemaDefaultOpenContent(schema_node, parser.xsd_prefix_);
     parser.RegisterLoadedDoc(std::move(loaded));
     parser.ParseSchema(schema_node);
     return parser;
@@ -200,6 +203,8 @@ auto SchemaParser::ParseFile(const std::filesystem::path& path) -> std::expected
     parser.xsd_prefix_ = loaded->xsd_prefix;
     parser.target_namespace_ = schema_node.attribute("targetNamespace").as_string();
     parser.default_prefix_ = FindTargetNamespacePrefix(schema_node, parser.target_namespace_);
+    parser.is_xsd11_ = DetectXsd11Root(schema_node, parser.xsd_prefix_);
+    parser.default_open_content_mode_ = DetectSchemaDefaultOpenContent(schema_node, parser.xsd_prefix_);
     parser.base_dir_ = path.parent_path();
     parser.RegisterLoadedDoc(std::move(loaded));
     parser.ParseSchema(schema_node);
@@ -214,14 +219,16 @@ void SchemaParser::IndexSchemaFileRecursive(pugi::xml_node schema_node,
                                             const std::filesystem::path& current_dir,
                                             const std::string& xsd_prefix,
                                             std::unordered_set<std::string>& visited_files) {
-    // Stage 1: Recursively load xs:include and xs:import referenced schemas first.
+    // Stage 1: Recursively load xs:include, xs:import, and XSD 1.1 xs:override schemas first.
     if (!current_dir.empty()) {
         const std::string include_tag = MakePrefixedName(xsd_prefix, "include");
         const std::string import_tag = MakePrefixedName(xsd_prefix, "import");
+        const std::string override_tag = MakePrefixedName(xsd_prefix, "override");
         for (auto child : schema_node.children()) {
             std::string_view child_name = child.name();
-            if (child_name != include_tag && child_name != import_tag)
+            if (child_name != include_tag && child_name != import_tag && child_name != override_tag)
                 continue;
+            if (child_name == override_tag) is_xsd11_ = true;
             std::string schema_location = child.attribute("schemaLocation").as_string();
             if (schema_location.empty() || schema_location.starts_with("http://") ||
                 schema_location.starts_with("https://")) {
@@ -256,37 +263,37 @@ void SchemaParser::IndexSchemaFileRecursive(pugi::xml_node schema_node,
         }
     }
 
-    // Stage 2: Index global symbols in this schema document.
+    // Stage 2: Index global symbols (plus XSD 1.1 xs:override child declarations).
     const std::string ct_tag = MakePrefixedName(xsd_prefix, "complexType");
     const std::string st_tag = MakePrefixedName(xsd_prefix, "simpleType");
     const std::string el_tag = MakePrefixedName(xsd_prefix, "element");
     const std::string grp_tag = MakePrefixedName(xsd_prefix, "group");
     const std::string agrp_tag = MakePrefixedName(xsd_prefix, "attributeGroup");
-
+    const std::string ovr_tag = MakePrefixedName(xsd_prefix, "override");
+    auto index_decl = [&](pugi::xml_node node) {
+        std::string name = node.attribute("name").as_string();
+        if (name.empty()) return;
+        std::string_view n = node.name();
+        if (n == ct_tag) {
+            if (!type_nodes_.contains(name)) global_complex_types_.push_back(name);
+            type_nodes_[name] = node;
+        } else if (n == st_tag) {
+            if (!type_nodes_.contains(name)) global_simple_types_.push_back(name);
+            type_nodes_[name] = node;
+        } else if (n == el_tag) {
+            if (!element_nodes_.contains(name)) root_elements_.push_back(name);
+            element_nodes_[name] = node;
+        } else if (n == grp_tag) {
+            group_nodes_[name] = node;
+        } else if (n == agrp_tag) {
+            attribute_group_nodes_[name] = node;
+        }
+    };
     for (auto child : schema_node.children()) {
-        std::string name = child.attribute("name").as_string();
-        if (name.empty())
-            continue;
-        std::string_view child_name = child.name();
-        if (child_name == ct_tag) {
-            if (!type_nodes_.contains(name)) {
-                global_complex_types_.push_back(name);
-            }
-            type_nodes_[name] = child;
-        } else if (child_name == st_tag) {
-            if (!type_nodes_.contains(name)) {
-                global_simple_types_.push_back(name);
-            }
-            type_nodes_[name] = child;
-        } else if (child_name == el_tag) {
-            if (!element_nodes_.contains(name)) {
-                root_elements_.push_back(name);
-            }
-            element_nodes_[name] = child;
-        } else if (child_name == grp_tag) {
-            group_nodes_[name] = child;
-        } else if (child_name == agrp_tag) {
-            attribute_group_nodes_[name] = child;
+        if (std::string_view(child.name()) == ovr_tag) {
+            for (auto ovr_child : child.children()) index_decl(ovr_child);
+        } else {
+            index_decl(child);
         }
     }
 }
@@ -365,6 +372,13 @@ auto SchemaParser::ProcessElement(pugi::xml_node elem_node) -> ElementInfo {
     info.fixed_value = elem_node.attribute("fixed").as_string();
     info.documentation = ExtractDocumentation(elem_node);
     info.appinfo = ExtractAppinfo(elem_node);
+    info.alternatives = ExtractXsd11Alternatives(elem_node, xsd_prefix_);
+    if (!info.alternatives.empty()) {
+        is_xsd11_ = true;
+        for (const auto& alt : info.alternatives) {
+            EnsureTypeProcessed(alt.type_name);
+        }
+    }
 
     // Resolve referenced type name.
     auto type_attr = elem_node.attribute("type");

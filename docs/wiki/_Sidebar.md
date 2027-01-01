@@ -20,6 +20,7 @@
 - **[XML Compare & Merge](XML-Compare-and-Merge.md)**
 - **[Folder Semantic Compare](Folder-Semantic-Compare.md)**
 - **[Batch & Workspace Operations](Batch-Operations.md)**
+- **[XML ↔ JSON / YAML Conversion](Conversions.md)**
 
 #### Reference
 - **[Settings, Commands & Shortcuts](Settings-and-Shortcuts.md)**

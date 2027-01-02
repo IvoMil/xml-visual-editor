@@ -1,4 +1,6 @@
 import type { JSX } from 'preact';
+import { useRef } from 'preact/hooks';
+import { useScrollInputToEnd } from '../../shared-ui/use-scroll-end';
 import type {
   CompareWhitespaceMode,
   XmlCompareSettings,
@@ -79,6 +81,10 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
 
   const canCopyRight = editMode && hasMergeSelection && !rightReadOnly;
   const canCopyLeft = editMode && hasMergeSelection && !leftReadOnly;
+  const leftPathRef = useRef<HTMLInputElement>(null);
+  const rightPathRef = useRef<HTMLInputElement>(null);
+  useScrollInputToEnd(leftPathRef, leftPath);
+  useScrollInputToEnd(rightPathRef, rightPath);
 
   return (
     <div class="cmp-header-wrap">
@@ -86,6 +92,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
       <div class="cmp-filebar">
         <div class="cmp-file-box">
           <input
+            ref={leftPathRef}
             type="text"
             class="cmp-path-input"
             readOnly
@@ -119,6 +126,7 @@ export function CompareToolbar(props: CompareToolbarProps): JSX.Element {
 
         <div class="cmp-file-box">
           <input
+            ref={rightPathRef}
             type="text"
             class="cmp-path-input"
             readOnly

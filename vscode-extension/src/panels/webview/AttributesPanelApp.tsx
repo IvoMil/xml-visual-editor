@@ -7,6 +7,7 @@ import {
 } from '../../shared-protocol/helper-panels-protocol';
 import { VsCodeWebviewApi, WebviewTransport } from '../../shared-protocol/webview-transport';
 import { DocTooltip, useDocTooltip } from './DocTooltip';
+import { ToolbarContextMenu, buildToolbarDisableTarget, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
 
 interface Props {
   transport: WebviewTransport<AttributesToHostMessage, HostToAttributesMessage>;
@@ -40,6 +41,7 @@ export function AttributesPanelApp({ transport, vscodeApi }: Props): JSX.Element
   const initial = readPersisted(vscodeApi);
   const [showType, setShowType] = useState(initial.showType);
   const [showDoc, setShowDoc] = useState(initial.showDoc);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
   const [view, setView] = useState<PanelView>({
     kind: 'empty',
     message: 'Move the cursor into an XML element to see its attributes.',
@@ -149,7 +151,12 @@ export function AttributesPanelApp({ transport, vscodeApi }: Props): JSX.Element
 
   return (
     <>
-      <div class={`element-header${view.minOccurs >= 1 ? ' required' : ''}`}>
+      <div
+        class={`element-header${view.minOccurs >= 1 ? ' required' : ''}`}
+        onContextMenu={(ev) =>
+          setToolbarMenu(buildToolbarDisableTarget(ev, 'Attributes Panel', 'xmlVisualEditor.panels.showAttributes', 'disableSetting'))
+        }
+      >
         {`<${view.elementName}>`}
         {missingRequired.length > 0 && (
           <span
@@ -289,6 +296,12 @@ export function AttributesPanelApp({ transport, vscodeApi }: Props): JSX.Element
         </>
       )}
       <DocTooltip state={tip.tooltip} />
+      <ToolbarContextMenu
+        target={toolbarMenu}
+        onDisable={(payload) => transport.postMessage({ type: 'disableFeature', payload })}
+        onOpenSettings={(query) => transport.postMessage({ type: 'openSettings', query })}
+        onClose={() => setToolbarMenu(null)}
+      />
     </>
   );
 }

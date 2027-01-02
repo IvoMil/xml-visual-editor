@@ -5,9 +5,9 @@ import { ContentModelNode } from '../shared/schema-table-renderer';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
 import {
-  ElementsPanelStatus,
-  HostToElementsMessage,
+  ElementsPanelStatus, ElementsToHostMessage, HostToElementsMessage,
 } from '../shared-protocol/helper-panels-protocol';
+import { handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 
 const ALLOWED_STATUS_COMMANDS = new Set<string>([
   'xmlVisualEditor.validateDocument',
@@ -103,15 +103,14 @@ export class ElementsPanelProvider implements vscode.WebviewViewProvider {
     }
 
     webviewView.webview.onDidReceiveMessage(
-      (message: {
-        type: string;
-        name?: string;
-        nodeType?: string;
-        value?: string;
-        command?: string;
-        compositorInsert?: boolean;
-      }) => {
+      (message: ElementsToHostMessage) => {
         switch (message.type) {
+          case 'disableFeature':
+            void handleDisableXveFeature(message.payload);
+            break;
+          case 'openSettings':
+            void openXveSettings(message.query);
+            break;
           case 'ready':
             this.sendColors();
             if (this.lastStatus) {

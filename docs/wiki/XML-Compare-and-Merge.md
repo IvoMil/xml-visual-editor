@@ -24,6 +24,10 @@ Click **HTML** or **CSV** on the toolbar to export a standalone offline semantic
 
 ![XML Compare and Merge in Grid View showing inline character-level diff highlights and HTML/CSV report export buttons](../../vscode-extension/resources/screenshots/compare-inline-char-diff-light.png)
 
+Toggle **Ignore comments** directly in the inline toolbar to filter out XML comment differences without leaving the comparison:
+
+![Grid Compare with Ignore comments enabled filtering out XML comment differences](../../vscode-extension/resources/screenshots/compare-grid-ignore-comments-light.png)
+
 ![Exported standalone offline HTML semantic diff report with interactive filter pills and inline character highlights](../../vscode-extension/resources/screenshots/compare-html-report-light.png)
 
 > Need to compare and synchronize entire folders of XML files? See **[Folder Semantic Compare](Folder-Semantic-Compare.md)**.
@@ -36,11 +40,15 @@ Inline compare controls let you toggle options live without leaving the diff vie
 
 ![Text Compare with WS (Whitespace): Normalize isolating true XML value changes](../../vscode-extension/resources/screenshots/compare-text-ws-normalize-light.png)
 
+- **Show only differences**: Enable **`Show only differences`** in the toolbar to collapse matching lines and focus exclusively on changed blocks (and surrounding context):
+
+![Text Compare with Show only differences enabled isolating modified lines and comments](../../vscode-extension/resources/screenshots/compare-text-only-diffs-light.png)
+
 ## File Controls & Edit Mode Merging
 
-- **Switch or Swap Files**: Use **`>>`** next to either file path to load a different file in place, or click **`<<>>`** to swap the Left and Right files:
+- **Switch or Swap Files**: Use the **folder browse button** next to either file path to load a different file in place, or click the **Swap Left/Right (`⇄`) button** to swap the Left and Right files. Long overflowing file paths automatically stay right-aligned so the filename remains visible:
 
-![Swap Left and Right files button close-up](../../vscode-extension/resources/screenshots/compare-swap-files-light.png)
+![Right-aligned file paths with folder browse and Swap Left and Right files buttons](../../vscode-extension/resources/screenshots/compare-swap-files-light.png)
 
 - **Navigation**: Step across connected difference blocks with **Next difference**, **Previous difference**, **First**, and **Last** (`Diff M / N`).
 - **Read-Only by Default → Edit Mode**: Comparisons open read-only. Click **Edit mode** to expose **`Copy ->`** (`Alt+Right`), **`Copy <-`** (`Alt+Left`), and **`Undo`**:

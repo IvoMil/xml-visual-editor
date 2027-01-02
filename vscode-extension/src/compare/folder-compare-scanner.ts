@@ -322,7 +322,12 @@ export function buildFolderCompareCsvReport(
       .map(escapeCsv)
       .join(','),
   );
-  return `\uFEFF# Left: ${leftDir} | Right: ${rightDir}\r\n${head}\r\n${rows.join('\r\n')}\r\n`;
+  const metaLines = [
+    ['# Left:', leftDir].map(escapeCsv).join(','),
+    ['# Right:', rightDir].map(escapeCsv).join(','),
+    ['# Generated:', new Date().toISOString()].map(escapeCsv).join(','),
+  ];
+  return `\uFEFF${[...metaLines, head, ...rows].join('\r\n')}\r\n`;
 }
 
 export function buildFolderCompareHtmlReport(

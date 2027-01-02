@@ -19,7 +19,7 @@ struct DomChildItem;
 
 struct DomCompositorNode {
     std::string kind;   // "sequence", "choice", "all", "group"
-    std::string label;  // non-empty for kind == "group" (e.g. "fews:GridProjection")
+    std::string label;  // non-empty for kind == "group" (e.g. "app:CommonFields")
     int min_occurs = 1;
     int max_occurs = 1;
     std::vector<DomChildItem> children;

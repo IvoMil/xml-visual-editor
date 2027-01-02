@@ -458,4 +458,53 @@ test.describe('XML Compare & Merge View (Real Grid Compare + Total Commander Con
     ).toHaveCount(2);
     expect(errors).toEqual([]);
   });
+
+  test('Scrolls overflowing file paths to the right end so filenames remain visible when narrow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 700, height: 600 });
+    await page.goto(getCompareHarnessUrl());
+
+    const longLeft =
+      'C:\\Users\\example\\Documents\\workspace\\very-long-project-folder-name\\configs\\left-stations.xml';
+    const longRight =
+      'C:\\Users\\example\\Documents\\workspace\\very-long-project-folder-name\\configs\\right-stations.xml';
+
+    const narrowState: CompareSessionState = {
+      ...SAMPLE_GRID_STATE,
+      leftPath: longLeft,
+      rightPath: longRight,
+      leftLabel: 'left-stations.xml',
+      rightLabel: 'right-stations.xml',
+      diffs: [],
+    };
+
+    await page.evaluate((st) => {
+      (
+        window as unknown as { __xveCompareHarness: { deliver: (m: unknown) => void } }
+      ).__xveCompareHarness.deliver({ type: 'setState', state: st });
+    }, narrowState);
+
+    await page.waitForTimeout(100);
+
+    const metrics = await page.evaluate(() => {
+      const inputs = Array.from(document.querySelectorAll('.cmp-path-input')) as HTMLInputElement[];
+      return inputs.map((el) => ({
+        value: el.value,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        scrollLeft: el.scrollLeft,
+      }));
+    });
+
+    expect(metrics).toHaveLength(2);
+    for (const m of metrics) {
+      expect(m.scrollWidth).toBeGreaterThan(m.clientWidth);
+      expect(m.scrollLeft).toBeGreaterThan(0);
+    }
+    expect(errors).toEqual([]);
+  });
 });

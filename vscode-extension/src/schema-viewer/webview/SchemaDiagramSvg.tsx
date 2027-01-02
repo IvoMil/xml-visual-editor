@@ -6,6 +6,7 @@ import {
   SchemaLayoutResult,
   TypeEnclosureRect,
 } from '../model/schema-layout';
+import { formatAttrColumns } from '../xsd-html-svg';
 
 interface SchemaDiagramSvgProps {
   layout: SchemaLayoutResult;
@@ -239,16 +240,17 @@ function renderAttributesBox(
       {visible.map((attr, idx) => {
         const rowY = box.y + 18 + idx * 16 + 12;
         const isReq = attr.use === 'required';
+        const cols = formatAttrColumns(attr, box.width, false);
         return (
           <g key={attr.name} class="sv-attr-row">
             <text class={isReq ? 'sv-attr-dot req' : 'sv-attr-dot opt'} x={box.x + 6} y={rowY}>
               {isReq ? '\u25cf' : '\u25cb'}
             </text>
             <text class="sv-attr-name" x={box.x + 17} y={rowY}>
-              @{attr.name}
+              {cols.nameText}
             </text>
             <text class="sv-attr-type" x={box.x + box.width - 6} y={rowY} text-anchor="end">
-              {truncateText(attr.type, 76)}
+              {cols.typeText}
             </text>
           </g>
         );

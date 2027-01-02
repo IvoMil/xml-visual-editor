@@ -1,8 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import * as fs from 'fs';
-import * as path from 'path';
 import {
-  buildTreeViaEngine,
   getHarnessUrl,
   LIBRARY_TREE,
   MODIFIERS_DISPLAY_TREE,
@@ -11,28 +8,10 @@ import {
 async function loadFixture(
   page: Page,
   fallbackTree: unknown,
-  sampleFilename?: string,
+  _label?: string,
 ): Promise<void> {
-  let tree: unknown = fallbackTree;
-  if (sampleFilename) {
-    const samplePath = path.resolve(
-      __dirname,
-      '..',
-      '..',
-      '..',
-      '..',
-      'resources',
-      'sample_files',
-      sampleFilename,
-    );
-    if (fs.existsSync(samplePath)) {
-      const xml = fs.readFileSync(samplePath, 'utf8');
-      const live = await buildTreeViaEngine(xml, `file:///sample/${sampleFilename}`);
-      if (live) tree = live;
-    }
-  }
   await page.goto(getHarnessUrl());
-  await page.evaluate((t) => window.__harness.loadTree(t), tree);
+  await page.evaluate((t) => window.__harness.loadTree(t), fallbackTree);
   await expect(page.locator('.grid-root')).toBeVisible();
 }
 

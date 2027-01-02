@@ -10,12 +10,8 @@ import {
 } from '../../shared-protocol/xpath-protocol';
 import { XPathHistoryCombo } from './XPathHistoryCombo';
 import { XPathLibraryDrawer } from './XPathLibraryDrawer';
-import {
-  buildXPathCsv,
-  buildXPathJsonText,
-  buildXPathXml,
-  XPathResultsTable,
-} from './XPathResultsTable';
+import { XPathResultsTable, buildXPathCsv, buildXPathJsonText, buildXPathXml } from './XPathResultsTable';
+import { ToolbarContextMenu, buildToolbarDisableTarget, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
 
 export { buildXPathCsv, buildXPathXml, buildXPathJsonText };
 
@@ -42,6 +38,17 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
   const [running, setRunning] = useState(false);
   const [progressMsg, setProgressMsg] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [hiddenToolbarButtons, setHiddenToolbarButtons] = useState<string[]>([]);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
+  const hidden = new Set(hiddenToolbarButtons);
+  const menuFor = (
+    label: string,
+    settingKey: string,
+    actionKind: 'disableSetting' | 'hideButton',
+    buttonId?: string,
+  ) => (ev: MouseEvent): void => {
+    setToolbarMenu(buildToolbarDisableTarget(ev, label, settingKey, actionKind, buttonId));
+  };
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastResultExprRef = useRef<string>('');
@@ -68,6 +75,7 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
         setScope(msg.scope);
         setFolderPath(msg.folderPath);
         if (msg.folderGlob) setFolderGlob(msg.folderGlob);
+        if (msg.hiddenToolbarButtons) setHiddenToolbarButtons(msg.hiddenToolbarButtons);
       } else if (msg.type === 'savedQueries') {
         setSavedQueries(msg.queries);
         setQueriesFilePath(msg.queriesFilePath);
@@ -126,7 +134,12 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
 
   return (
     <div class="xpath-root" data-has-document={hasDocument ? '1' : '0'}>
-      <div class="xpath-bar" role="toolbar" aria-label="XPath Evaluator">
+      <div
+        class="xpath-bar"
+        role="toolbar"
+        aria-label="XPath Evaluator"
+        onContextMenu={menuFor('XVE XPath Panel', 'xmlVisualEditor.xpath.enabled', 'disableSetting')}
+      >
         <select
           class="xpath-select"
           data-xpath-action="engine"
@@ -212,59 +225,71 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
           Highlight
         </button>
 
-        <button
-          type="button"
-          class={`xpath-btn${showLibrary ? ' xpath-btn-active' : ''}`}
-          data-xpath-action="library-toggle"
-          aria-pressed={showLibrary ? 'true' : 'false'}
-          title="Toggle Saved XPath Query Library"
-          onClick={(): void => setShowLibrary((v) => !v)}
-        >
-          Library{savedQueries.length > 0 ? ` (${savedQueries.length})` : ''}
-        </button>
+        {!hidden.has('xpath.library') ? (
+          <button
+            type="button"
+            class={`xpath-btn${showLibrary ? ' xpath-btn-active' : ''}`}
+            data-xpath-action="library-toggle"
+            aria-pressed={showLibrary ? 'true' : 'false'}
+            title="Toggle Saved XPath Query Library"
+            onContextMenu={menuFor('Library Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'xpath.library')}
+            onClick={(): void => setShowLibrary((v) => !v)}
+          >
+            Library{savedQueries.length > 0 ? ` (${savedQueries.length})` : ''}
+          </button>
+        ) : null}
 
-        <button
-          type="button"
-          class="xpath-btn"
-          data-xpath-action="copy-xml"
-          disabled={!hasMatches}
-          title="Copy matched XML snippets"
-          onClick={(): void =>
-            transport.postMessage({ type: 'copyResults', mode: 'xml', text: buildXPathXml(matches) })
-          }
-        >
-          Copy XML
-        </button>
+        {!hidden.has('xpath.copyXml') ? (
+          <button
+            type="button"
+            class="xpath-btn"
+            data-xpath-action="copy-xml"
+            disabled={!hasMatches}
+            title="Copy matched XML snippets"
+            onContextMenu={menuFor('Copy XML Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'xpath.copyXml')}
+            onClick={(): void =>
+              transport.postMessage({ type: 'copyResults', mode: 'xml', text: buildXPathXml(matches) })
+            }
+          >
+            Copy XML
+          </button>
+        ) : null}
 
-        <button
-          type="button"
-          class="xpath-btn"
-          data-xpath-action="copy-csv"
-          disabled={!hasMatches}
-          title="Copy match table as CSV"
-          onClick={(): void =>
-            transport.postMessage({ type: 'copyResults', mode: 'csv', text: buildXPathCsv(matches) })
-          }
-        >
-          Copy CSV
-        </button>
+        {!hidden.has('xpath.copyCsv') ? (
+          <button
+            type="button"
+            class="xpath-btn"
+            data-xpath-action="copy-csv"
+            disabled={!hasMatches}
+            title="Copy match table as CSV"
+            onContextMenu={menuFor('Copy CSV Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'xpath.copyCsv')}
+            onClick={(): void =>
+              transport.postMessage({ type: 'copyResults', mode: 'csv', text: buildXPathCsv(matches) })
+            }
+          >
+            Copy CSV
+          </button>
+        ) : null}
 
-        <button
-          type="button"
-          class="xpath-btn"
-          data-xpath-action="copy-json"
-          disabled={!hasMatches}
-          title="Copy match table as JSON"
-          onClick={(): void =>
-            transport.postMessage({
-              type: 'copyResults',
-              mode: 'json',
-              text: buildXPathJsonText(matches),
-            })
-          }
-        >
-          Copy JSON
-        </button>
+        {!hidden.has('xpath.copyJson') ? (
+          <button
+            type="button"
+            class="xpath-btn"
+            data-xpath-action="copy-json"
+            disabled={!hasMatches}
+            title="Copy match table as JSON"
+            onContextMenu={menuFor('Copy JSON Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'xpath.copyJson')}
+            onClick={(): void =>
+              transport.postMessage({
+                type: 'copyResults',
+                mode: 'json',
+                text: buildXPathJsonText(matches),
+              })
+            }
+          >
+            Copy JSON
+          </button>
+        ) : null}
 
         <span class="xpath-target-pill" title={activeFile || 'No active XML file'}>
           {activeFile ? `${activeFile}${isGrid ? ' (Grid)' : ''}` : 'No XML active'}
@@ -332,11 +357,11 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
                 type="button"
                 class="xpath-chip"
                 onClick={(): void => {
-                  setExpression('distinct-values(//geoDatum)');
-                  scheduleEval('distinct-values(//geoDatum)', true);
+                  setExpression('distinct-values(//region)');
+                  scheduleEval('distinct-values(//region)', true);
                 }}
               >
-                distinct-values(//geoDatum)
+                distinct-values(//region)
               </button>{' '}
               <button
                 type="button"
@@ -375,6 +400,12 @@ export function XPathPanelApp({ transport }: { transport: XPathTransport }): JSX
           />
         ) : null}
       </div>
+      <ToolbarContextMenu
+        target={toolbarMenu}
+        onDisable={(payload) => transport.postMessage({ type: 'disableFeature', payload })}
+        onOpenSettings={(query) => transport.postMessage({ type: 'openSettings', query })}
+        onClose={() => setToolbarMenu(null)}
+      />
     </div>
   );
 }

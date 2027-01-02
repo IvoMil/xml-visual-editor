@@ -8,7 +8,9 @@ import {
   buildSuggestedHtmlFilename,
   renderStandaloneXsdHtml,
 } from '../../schema-viewer/xsd-html-exporter';
-import { renderStaticSchemaSvg } from '../../schema-viewer/xsd-html-svg';
+import { formatAttrColumns, renderStaticSchemaSvg } from '../../schema-viewer/xsd-html-svg';
+import { computeSchemaLayout } from '../../schema-viewer/model/schema-layout';
+import { measureAttributesBox } from '../../schema-viewer/model/schema-layout-measure';
 import { resolveDiagramThemeId } from '../../schema-viewer/model/diagram-theme-palette';
 import type {
   SchemaElementNode,
@@ -204,14 +206,14 @@ describe('Split View Sync, Grid Table CSV Export & Standalone XSD HTML Docs', ()
       const fullHtml = renderStandaloneXsdHtml(overview, rootNode, {
         includeDiagrams: true,
         includeChildDiagrams: true,
-        diagramTheme: 'delftFewsClassic',
+        diagramTheme: 'xmlspyClassic',
         scope: 'full',
         sourceSchemaFile: 'grids.xsd',
       });
       assert.ok(fullHtml.includes('<!DOCTYPE html>'));
       assert.ok(fullHtml.indexOf('Document Outline') < fullHtml.indexOf('Components Overview'));
       assert.ok(fullHtml.includes('Expand All') && fullHtml.includes('Collapse All') && fullHtml.includes('Expand to Level 2'));
-      assert.ok(fullHtml.includes('#FEFDE0'), 'Delft-FEWS Classic theme uses pale-yellow diagram canvas');
+      assert.ok(fullHtml.includes('#FEFDE0'), 'XMLSpy Classic theme uses pale-yellow diagram canvas');
       assert.ok((fullHtml.match(/class="xve-svg-diagram"/g) ?? []).length === 2, 'Root + child complex element diagrams included');
       assert.ok(!fullHtml.includes('<img src="diagrams/'), 'Must be 100% self-contained with inline SVGs');
 
@@ -240,6 +242,49 @@ describe('Split View Sync, Grid Table CSV Export & Standalone XSD HTML Docs', ()
       });
       assert.ok(hcHtml.includes('--page-bg: #000000'), 'High Contrast theme uses pure black page bg');
       assert.ok(hcHtml.includes('--border-color: #6FC3DF'), 'High Contrast theme uses high-contrast borders');
+    });
+
+    it('renders tighter compact SVG layouts, borderless compact HTML CSS, and non-overlapping attribute columns', () => {
+      const expandedIds = new Set<string>([rootNode.id, rootNode.compositor!.id]);
+      const normalLayout = computeSchemaLayout(rootNode, {
+        expandedIds,
+        showInlineDocs: false,
+        showAttributes: true,
+        compact: false,
+      });
+      const compactLayout = computeSchemaLayout(rootNode, {
+        expandedIds,
+        showInlineDocs: false,
+        showAttributes: true,
+        compact: true,
+      });
+      assert.ok(compactLayout.height < normalLayout.height, `Expected compact height ${compactLayout.height} < normal ${normalLayout.height}`);
+      assert.ok(compactLayout.width < normalLayout.width, `Expected compact width ${compactLayout.width} < normal ${normalLayout.width}`);
+
+      const compactSvg = renderStaticSchemaSvg(rootNode, false, true);
+      assert.ok(compactSvg.includes('class="xve-svg-compact"'));
+
+      const longAttrs = [
+        { name: 'timeZone', type: 'string', use: 'required' as const },
+        { name: 'validationRuleSetId', type: 'cfg:stringType', use: 'optional' as const },
+      ];
+      const box = measureAttributesBox(longAttrs, false);
+      assert.ok(box.width > 168, `Expected attribute box to widen for long name/type, got ${box.width}`);
+      const cols = formatAttrColumns(longAttrs[1], box.width, false);
+      const totalChars = cols.nameText.length + cols.typeText.length;
+      assert.ok(totalChars * 6.4 < box.width - 20, `Expected non-overlapping attribute columns, got "${cols.nameText}" / "${cols.typeText}" in ${box.width}px`);
+
+      const compactHtml = renderStandaloneXsdHtml(overview, rootNode, {
+        includeDiagrams: true,
+        includeChildDiagrams: true,
+        diagramTheme: 'xmlspyClassic',
+        scope: 'full',
+        layoutDensity: 'compact',
+      });
+      assert.ok(compactHtml.includes('data-density="compact"'));
+      assert.ok(compactHtml.includes('class="xve-svg-diagram"'));
+      assert.ok(compactHtml.includes('class="xve-svg-compact"'));
+      assert.ok(compactHtml.includes('body[data-density="compact"] .diagram-box { border: none;'));
     });
 
     it('links repeated complex types directly to the first documented element, avoids duplicate IDs, and filters subtree Components Overview', () => {

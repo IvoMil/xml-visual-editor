@@ -97,17 +97,24 @@ describe('QoL Polish (Schema Quick-Menu, Diagnostics Report) & Colorful SVG Icon
       };
     };
 
-    const navOrder = new Map<string, number>();
+    const xmlNavOrder = new Map<string, number>();
+    const xsdNavOrder = new Map<string, number>();
     for (const item of pkg.contributes.menus['editor/title']) {
       if (!item.group?.startsWith('navigation@')) continue;
       const id = item.command ?? item.submenu ?? '';
+      const when = item.when ?? '';
       const slot = Number(item.group.slice('navigation@'.length));
-      navOrder.set(id, slot);
+      if (id === 'xmlVisualEditor.openTextView') {
+        if (when.includes('xmlVisualEditor.gridView')) xmlNavOrder.set(id, slot);
+        if (when.includes('schemaDiagramView')) xsdNavOrder.set(id, slot);
+      } else {
+        xmlNavOrder.set(id, slot);
+        xsdNavOrder.set(id, slot);
+      }
     }
 
-    const expectedSequence = [
+    const expectedXmlSequence = [
       'xmlVisualEditor.openTextView',
-      'xmlVisualEditor.openXsdListView',
       'xmlVisualEditor.toggleGridView',
       'xmlVisualEditor.openSchemaViewer',
       'xmlVisualEditor.editorTitleSep',
@@ -119,18 +126,33 @@ describe('QoL Polish (Schema Quick-Menu, Diagnostics Report) & Colorful SVG Icon
       'xmlVisualEditor.editorTitleTools',
       'xmlVisualEditor.openSettings',
     ];
-    for (let i = 1; i < expectedSequence.length; i++) {
-      const prev = navOrder.get(expectedSequence[i - 1]);
-      const cur = navOrder.get(expectedSequence[i]);
-      assert.ok(prev !== undefined, `Missing navigation@ slot for ${expectedSequence[i - 1]}`);
-      assert.ok(cur !== undefined, `Missing navigation@ slot for ${expectedSequence[i]}`);
+    for (let i = 1; i < expectedXmlSequence.length; i++) {
+      const prev = xmlNavOrder.get(expectedXmlSequence[i - 1]);
+      const cur = xmlNavOrder.get(expectedXmlSequence[i]);
+      assert.ok(prev !== undefined, `Missing XML navigation@ slot for ${expectedXmlSequence[i - 1]}`);
+      assert.ok(cur !== undefined, `Missing XML navigation@ slot for ${expectedXmlSequence[i]}`);
       assert.ok(
         prev < cur,
-        `Expected ${expectedSequence[i - 1]} (@${prev}) before ${expectedSequence[i]} (@${cur})`,
+        `Expected XML ${expectedXmlSequence[i - 1]} (@${prev}) before ${expectedXmlSequence[i]} (@${cur})`,
       );
     }
-    assert.strictEqual(navOrder.get('xmlVisualEditor.openXsdGridView'), navOrder.get('xmlVisualEditor.toggleGridView'));
-    assert.strictEqual(navOrder.get('xmlVisualEditor.openXsdDiagramView'), navOrder.get('xmlVisualEditor.openSchemaViewer'));
+
+    const expectedXsdSequence = [
+      'xmlVisualEditor.openXsdListView',
+      'xmlVisualEditor.openXsdDiagramView',
+      'xmlVisualEditor.openXsdGridView',
+      'xmlVisualEditor.openTextView',
+    ];
+    for (let i = 1; i < expectedXsdSequence.length; i++) {
+      const prev = xsdNavOrder.get(expectedXsdSequence[i - 1]);
+      const cur = xsdNavOrder.get(expectedXsdSequence[i]);
+      assert.ok(prev !== undefined, `Missing XSD navigation@ slot for ${expectedXsdSequence[i - 1]}`);
+      assert.ok(cur !== undefined, `Missing XSD navigation@ slot for ${expectedXsdSequence[i]}`);
+      assert.ok(
+        prev < cur,
+        `Expected XSD ${expectedXsdSequence[i - 1]} (@${prev}) before ${expectedXsdSequence[i]} (@${cur})`,
+      );
+    }
 
     const titles = pkg.contributes.configuration.map((g) => g.title);
     assert.deepStrictEqual(titles, [
@@ -145,7 +167,7 @@ describe('QoL Polish (Schema Quick-Menu, Diagnostics Report) & Colorful SVG Icon
       (sum, g) => sum + Object.keys(g.properties).length,
       0,
     );
-    assert.strictEqual(totalProps, 48);
+    assert.strictEqual(totalProps, 53);
     const fmtGroup = pkg.contributes.configuration.find((g) => g.title === 'Formatting & Editing');
     assert.ok(fmtGroup && 'xmlVisualEditor.indentation' in fmtGroup.properties);
   });

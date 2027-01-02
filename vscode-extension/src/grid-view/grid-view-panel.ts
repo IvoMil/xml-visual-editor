@@ -18,6 +18,7 @@ import { GridViewEditController } from './grid-view-edit-controller';
 import { ActiveElementTracker } from '../services/active-element-tracker';
 import { recordReadOnlyXsdGridSelection } from '../extension/xsd-helper-sync';
 import { saveGridTableCsv } from '../services/table-csv-export';
+import { handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
 
 export { snapshotExpansionState, applyExpansionState } from './model/expansion-state';
@@ -246,7 +247,7 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       void webviewPanel.webview.postMessage(this.ergonomics.buildPreferencesMessage(uriKey, saved.getText(), false));
     });
     const cfgSub = vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('xmlVisualEditor.grid')) {
+      if (e.affectsConfiguration('xmlVisualEditor.grid') || e.affectsConfiguration('xmlVisualEditor.ui.hiddenToolbarButtons')) {
         void webviewPanel.webview.postMessage(this.ergonomics.buildPreferencesMessage(uriKey, document.getText(), false));
       }
     });
@@ -355,10 +356,13 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
         });
         break;
       case 'requestSmartFixes': if (!readOnly) this.smartFixBridge.requestFixes(webviewPanel.webview, document, msg.line, msg.nodeId); break;
+      case 'createRootElement': if (!readOnly) void this.editController.handleCreateRootElement(document, msg.rootName, msg.includeXmlDecl !== false); break;
       case 'applySmartFix': if (!readOnly) void this.smartFixBridge.applyFix(document, msg.fixId, this.validationService, () => this.pushDiagnosticsForDocument(document.uri)); break;
       case 'openProblemsPanel': void vscode.commands.executeCommand('workbench.actions.view.problems'); break;
       case 'exportTableCsv': void saveGridTableCsv(document.uri, msg.tableName, msg.csvContent); break;
-      case 'copyToClipboard': void vscode.env.clipboard.writeText(msg.text).then(() => { const label = msg.mode === 'xml' ? 'Copied XML' : 'Copied Values'; void vscode.window.setStatusBarMessage(`Grid Editor: ${label}`, 2000); }); break;
+      case 'copyToClipboard': void vscode.env.clipboard.writeText(msg.text).then(() => { const label = msg.mode === 'xml' ? 'Copied XML' : msg.mode === 'markdown' ? 'Copied Markdown Table' : 'Copied Values'; void vscode.window.setStatusBarMessage(`Grid Editor: ${label}`, 2000); }); break;
+      case 'disableFeature': void handleDisableXveFeature(msg.payload); break;
+      case 'openSettings': void openXveSettings(msg.query); break;
       case 'openInSchemaViewer': this.activeElementTracker?.setPath(uriKey, msg.elementPath); void vscode.commands.executeCommand('xmlVisualEditor.openSchemaViewer', document.uri, msg.elementPath); break;
       case 'openXsdView': void vscode.commands.executeCommand(msg.view === 'list' ? 'xmlVisualEditor.openXsdListView' : 'xmlVisualEditor.openXsdDiagramView', document.uri); break;
       case 'generateSampleXml': void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri); break;
@@ -427,14 +431,25 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
       } catch { /* Engine may already hold the document. */ }
     }
 
+    const isReadOnly = this.getPrimaryEntry(documentId)?.readOnly ?? false;
+    if (documentContent.trim().length === 0) {
+      if (this.panelsByUri.has(documentId)) {
+        void webview.postMessage({ type: 'clearTree', reason: 'empty', readOnly: isReadOnly } satisfies HostToGridMessage);
+      }
+      return;
+    }
+
     try {
       const t0 = Date.now();
       const treeData = (await this.engineClient.sendRequest('gridView.getTreeData', { documentId }, 60000)) as GridTreeNodeData | null;
       const elapsed = Date.now() - t0;
-      if (!treeData || this.requestGenByUri.get(documentId) !== reqGen || !this.panelsByUri.has(documentId)) return;
+      if (this.requestGenByUri.get(documentId) !== reqGen || !this.panelsByUri.has(documentId)) return;
+      if (!treeData) {
+        void webview.postMessage({ type: 'clearTree', reason: 'invalid', message: 'Fix XML syntax in Text View to view this document in Grid Editor.', readOnly: isReadOnly } satisfies HostToGridMessage);
+        return;
+      }
 
       const revision = this.sessions.nextRevision(documentId);
-      const isReadOnly = this.getPrimaryEntry(documentId)?.readOnly ?? false;
       void webview.postMessage({ type: 'setTreeData', tree: treeData, documentUri: documentId, revision, readOnly: isReadOnly } satisfies HostToGridMessage);
       const pendingNodeId = this.pendingFocusByUri.get(documentId);
       if (pendingNodeId) {
@@ -452,6 +467,8 @@ export class GridViewPanel implements vscode.CustomTextEditorProvider {
             void this.requestGridData(webview, documentId, documentContent, docVersion, retryCount + 1);
           }
         }, 500);
+      } else if (this.panelsByUri.has(documentId)) {
+        void webview.postMessage({ type: 'clearTree', reason: 'invalid', message: msg, readOnly: isReadOnly } satisfies HostToGridMessage);
       }
     }
   }

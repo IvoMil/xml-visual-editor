@@ -1,4 +1,5 @@
 /* Explicit Diagram Color Theme overrides (when not set to 'auto' / VS Code Color Theme) */
+html body .sv-app[data-diagram-theme='xmlspyClassic'],
 html body .sv-app[data-diagram-theme='delftFewsClassic'] {
   --sv-canvas-bg: #fefde0;
   --sv-enclosure-bg: #faf8cc;

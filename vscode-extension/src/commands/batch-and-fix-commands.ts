@@ -44,6 +44,8 @@ export function registerBatchAndFixCommands(deps: BatchAndFixCommandDeps): void 
           schemaService,
           primaryUri,
           selectedUris,
+          context.globalState,
+          context.globalStorageUri.fsPath,
         ),
     ),
     vscode.commands.registerCommand(

@@ -5,6 +5,14 @@ import {
   tryEnterExpandedDrillBox,
   tryExitDrillBoxUp,
 } from './grid-app-handlers';
+import {
+  buildTableMatrixFromBox,
+  findActiveTableBox,
+  tryEnterTableRowFirstCell,
+  tryExitLeftmostCellToRow,
+  tryStepRightFromCellToOuterTable,
+  tryStepRightFromDrillRowToOuterTable,
+} from './grid-arrow-nav';
 import { runGridShortcutAction } from './grid-shortcut-actions';
 import { InlineEditSession } from './GridInlineEditor';
 
@@ -64,39 +72,7 @@ export function snapshotVisibleRows(container: HTMLElement): RowDepthEntry[] {
 }
 
 /** Build a `TableMatrix` for the `.g-table-box` containing a given cell/row element. */
-export function collectTableMatrix(tableBox: HTMLElement): {
-  tableParentId: string;
-  rowNodeIds: string[];
-  columnIds: string[];
-} | null {
-  const headerCells = Array.from(
-    tableBox.querySelectorAll<HTMLElement>(':scope > .g-row.t-header > [data-column-id]'),
-  );
-  const columnIds = headerCells
-    .map((el) => el.getAttribute('data-column-id'))
-    .filter((id): id is string => Boolean(id));
-  if (columnIds.length === 0) return null;
-
-  const marker = columnIds[0].indexOf('#col/');
-  const tableParentId = marker >= 0 ? columnIds[0].slice(0, marker) : '';
-  const dataRows = Array.from(
-    tableBox.querySelectorAll<HTMLElement>(':scope > .g-row.r-trow[data-node-id]'),
-  );
-  const rowNodeIds = dataRows
-    .map((el) => el.getAttribute('data-node-id'))
-    .filter((id): id is string => Boolean(id));
-  if (rowNodeIds.length === 0) return null;
-
-  return { tableParentId, rowNodeIds, columnIds };
-}
-
-function findTableBoxForParent(container: HTMLElement, tableParentId: string): HTMLElement | null {
-  const escaped = tableParentId.replace(/"/g, '\\"');
-  const header = container.querySelector<HTMLElement>(
-    `.g-table-box > .g-row.t-header > [data-column-id^="${escaped}#col/"]`,
-  );
-  return header?.closest<HTMLElement>('.g-table-box') ?? null;
-}
+export const collectTableMatrix = buildTableMatrixFromBox;
 
 function isEditableInputTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -235,7 +211,7 @@ export function handleGridKeyDown(
   // 2D Table-Cell Selection Keyboard Navigation (Arrows, Shift+Arrows, Ctrl+Arrows, Ctrl+Shift+Arrows, Ctrl+A, +/-, Escape)
   if (store.cellSelection.isActive && store.cellSelection.activeCell) {
     const activeCell = store.cellSelection.activeCell;
-    const tableBox = findTableBoxForParent(container, activeCell.tableParentId);
+    const tableBox = findActiveTableBox(container, activeCell);
     const matrix = tableBox ? collectTableMatrix(tableBox) : null;
 
     // '+' / '-' expands or collapses complex cells (e.g. firstCellCenter) in the active cell selection
@@ -297,7 +273,11 @@ export function handleGridKeyDown(
         e.key === 'ArrowRight')
     ) {
       e.preventDefault();
-      if (e.key === 'ArrowDown' && !e.shiftKey && !mod && tryEnterExpandedDrillBox(container, store, activeCell.rowNodeId, activeCell.columnId)) return;
+      if (!e.shiftKey && !mod) {
+        if (e.key === 'ArrowDown' && tryEnterExpandedDrillBox(container, store, activeCell.rowNodeId, activeCell.columnId)) return;
+        if (e.key === 'ArrowLeft' && tryExitLeftmostCellToRow(store, activeCell, matrix)) return;
+        if (e.key === 'ArrowRight' && tableBox && tryStepRightFromCellToOuterTable(store, activeCell, matrix, tableBox)) return;
+      }
       const dir = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowLeft' ? 'left' : 'right';
       store.moveTableCell(dir, matrix, { shift: e.shiftKey, ctrl: mod });
       return;
@@ -462,11 +442,14 @@ export function handleGridKeyDown(
       e.preventDefault();
       if (idx < 0 || !cursor) break;
       const el = selectable[idx];
+      if (tryEnterTableRowFirstCell(store, el)) break;
       const toggle = el.querySelector<HTMLElement>('.expand-toggle');
       if (toggle && toggle.getAttribute('data-expanded') === 'false') {
         store.toggleExpand(cursor);
       } else if (toggle && toggle.getAttribute('data-expanded') === 'true') {
         if (idx < selectable.length - 1) navigateTo(idx + 1);
+      } else {
+        tryStepRightFromDrillRowToOuterTable(store, el);
       }
       break;
     }

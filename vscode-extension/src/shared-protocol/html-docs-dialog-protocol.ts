@@ -1,5 +1,7 @@
 import type { DiagramThemeId } from '../schema-viewer/model/diagram-theme-palette';
 
+export type HtmlDocsDensity = 'comfortable' | 'compact';
+
 export interface HtmlDocsPartialContext {
   elementName: string;
   elementPath: string[];
@@ -27,6 +29,7 @@ export interface HtmlDocsDialogInitData {
   defaultScope: 'full' | 'subtree';
   defaultIncludeDiagrams: boolean;
   defaultIncludeChildDiagrams: boolean;
+  defaultLayoutDensity?: HtmlDocsDensity;
 }
 
 export interface HtmlDocsDialogSelection {
@@ -34,6 +37,7 @@ export interface HtmlDocsDialogSelection {
   includeDiagrams: boolean;
   includeChildDiagrams: boolean;
   diagramTheme: DiagramThemeId;
+  layoutDensity?: HtmlDocsDensity;
   outputDir?: string;
   generateIndex?: boolean;
 }

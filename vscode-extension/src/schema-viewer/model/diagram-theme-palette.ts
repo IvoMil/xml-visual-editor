@@ -1,11 +1,27 @@
 export type DiagramThemeId =
   | 'auto'
+  | 'xmlspyClassic'
   | 'delftFewsClassic'
   | 'visualStudioLight'
   | 'visualStudioDark'
   | 'highContrast';
 
-export type ResolvedDiagramThemeId = Exclude<DiagramThemeId, 'auto'>;
+export type ResolvedDiagramThemeId = Exclude<DiagramThemeId, 'auto' | 'delftFewsClassic'>;
+
+export function normalizeDiagramThemeId(raw?: string | null): DiagramThemeId {
+  if (!raw) return 'auto';
+  if (raw === 'delftFewsClassic') return 'xmlspyClassic';
+  if (
+    raw === 'xmlspyClassic' ||
+    raw === 'visualStudioLight' ||
+    raw === 'visualStudioDark' ||
+    raw === 'highContrast' ||
+    raw === 'auto'
+  ) {
+    return raw;
+  }
+  return 'auto';
+}
 
 export interface DiagramThemePalette {
   id: ResolvedDiagramThemeId;
@@ -60,9 +76,9 @@ export interface DiagramThemePalette {
 }
 
 const PALETTES: Record<ResolvedDiagramThemeId, DiagramThemePalette> = {
-  delftFewsClassic: {
-    id: 'delftFewsClassic',
-    label: 'Delft-FEWS / XMLSpy Classic',
+  xmlspyClassic: {
+    id: 'xmlspyClassic',
+    label: 'XMLSpy Classic',
     isDark: false,
     pageBg: '#FFFFFF',
     sidebarBg: '#FAFBFC',
@@ -262,7 +278,8 @@ export function resolveDiagramThemeId(
   setting: DiagramThemeId,
   activeVsCodeKind: 'light' | 'dark' | 'highContrast' | 'highContrastLight' = 'light',
 ): ResolvedDiagramThemeId {
-  if (setting !== 'auto') return setting;
+  const normalized = normalizeDiagramThemeId(setting);
+  if (normalized !== 'auto') return normalized as ResolvedDiagramThemeId;
   switch (activeVsCodeKind) {
     case 'dark':
       return 'visualStudioDark';
@@ -273,13 +290,15 @@ export function resolveDiagramThemeId(
   }
 }
 
-export function getDiagramThemePalette(id: ResolvedDiagramThemeId): DiagramThemePalette {
-  return PALETTES[id] ?? PALETTES.visualStudioLight;
+export function getDiagramThemePalette(id: ResolvedDiagramThemeId | DiagramThemeId): DiagramThemePalette {
+  const normalized = normalizeDiagramThemeId(id);
+  const resolved: ResolvedDiagramThemeId = normalized === 'auto' ? 'visualStudioLight' : (normalized as ResolvedDiagramThemeId);
+  return PALETTES[resolved] ?? PALETTES.visualStudioLight;
 }
 
 export const DIAGRAM_THEME_CHOICES: Array<{ id: DiagramThemeId; label: string; description: string }> = [
   { id: 'auto', label: 'Current VS Code Color Theme', description: 'Follows VS Code Select Color Theme automatically' },
-  { id: 'delftFewsClassic', label: 'Delft-FEWS / XMLSpy Classic', description: 'Classic pale-yellow diagram canvas with crisp black boxes' },
+  { id: 'xmlspyClassic', label: 'XMLSpy Classic', description: 'Classic pale-yellow diagram canvas with crisp black boxes' },
   { id: 'visualStudioLight', label: 'Light (Visual Studio)', description: 'Clean white canvas with Visual Studio blue accents' },
   { id: 'visualStudioDark', label: 'Dark (Visual Studio)', description: 'Dark editor canvas with cyan/gold accents' },
   { id: 'highContrast', label: 'High Contrast', description: 'Pure black canvas with high-contrast borders and text' },

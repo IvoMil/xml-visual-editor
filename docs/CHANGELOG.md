@@ -6,8 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.0] - 2027-01-02
+
+### Added
+- **Unified XSD View Switcher (`List · Diagram · Grid · Text`) & `100%` Zoom Reset**: Added **`Text`** to the XSD Schema Viewer toolbar, added the matching `List | Diagram | Grid | Text` pill toggle group to Read-Only XSD Grid View, aligned `.xsd` tab-header icons and context menus to the same order, and added a **`100%`** zoom reset button next to **`Fit`**.
+- **Editable Empty XML Files in Grid View**: Opening an empty `.xml` file directly in Grid View now shows an interactive starter view (`GridEmptyState`) where you can type a root element name and press `Enter`, paste XML or tabular data (`Ctrl+V`), click **Generate from XSD…**, or switch to Text View.
+- **Compact HTML Schema Documentation (`xmlVisualEditor.schemaViewer.htmlDocsDensity`)**: Added **`Compact`** vs **`Comfortable`** layout density in the Export HTML Docs dialog plus a live offline **Compact / Comfortable Spacing** toggle in the generated page switching both text/card density and dedicated compact SVG diagrams (reduced block spacing, minimal borders, and hidden drop shadows).
+- **Grid Editor `MD` Toolbar Button**: Added a one-click **`MD`** button right next to **`CSV`** on the Grid Editor toolbar (copies the active cell range, selected rows/columns, group table, or full table as a GitHub-Flavored Markdown table).
+- **Right-Click Toolbar Menus to Disable/Hide XVE Controls**: Right-clicking optional controls across the XSD Schema Viewer, Grid Editor, XPath Panel, and Helper Panels opens a VS Code-themed menu offering to turn off the backing setting or hide the button (`xmlVisualEditor.ui.hiddenToolbarButtons`), with **Open Settings** and **Undo** notifications and automatic unhiding when the backing boolean setting is re-enabled in Settings.
+- **Text View Double-Click Auto-Suggest (`xmlVisualEditor.editor.suggestOnDoubleClick`)**: Double-clicking an existing XML element tag name (updating its matching closing/opening tag automatically), attribute name, enumerated/boolean attribute value, or enumerated/boolean leaf text value automatically opens schema suggestions with the current value preselected.
+
+### Fixed
+- **XSD Diagram Viewport Anchor on Expand/Collapse**: Expanding or collapsing nodes (`+`, `-`, `Enter`, `Backspace`, `→`) keeps the clicked/focused node anchored inside the viewport instead of jumping away.
+- **Remembered Export Directory for HTML Docs & SVG**: Single-schema HTML Docs, Batch HTML Docs, and SVG exports now remember the last chosen output folder across sessions and never default to the extension's internal `schema-cache` directory.
+- **XSD Diagram Attribute-Box Text Overlap**: Attribute boxes dynamically widen for long attribute names and apply non-overlapping `@name`/`type` truncation in both interactive XSD Diagram View and exported HTML documentation SVGs.
+- **Grid Editor Drill-Box Arrow Navigation & Row ↔ Cell Navigation**: Fixed arrow-key navigation getting stuck after expanding a collapsed element with `+`, and refined XMLSpy-style Row ↔ Cell navigation (`→` enters the first cell of a selected row, `←` from the leftmost cell selects the row, and `→` from the rightmost cell of a nested drill-box jumps to the next outer column).
+- **Grid Editor Table Mode OFF Complete Section Selection**: Selecting a parent element header with Table Mode OFF now shades the complete nested block including the left table-toggle cell.
+- **Nested Grid Table Markdown/CSV Targeting**: Right-clicking a nested repeated group header (such as `<group> (2)` inside a drill-box) resolves that exact inner `.g-table-box` via `data-table-key` instead of copying the enclosing outer table.
+- **Compare Path Overflow Visibility**: Long file and folder paths in XML Compare and Folder Semantic Compare automatically scroll to the right end when unfocused or resized narrow so filenames remain visible.
+
 ### Changed
-- **User Manual & Read the Docs Navigation**: Reordered the User Manual (`mkdocs.yml`, `docs/wiki/Home.md`, `_Sidebar.md`, and sequential `Previous`/`Next` page footers) to flow logically from core views through comparison, Split View, validation/XPath/batch/conversions, and reference, and added a concise *"Simple When You Want It — Powerful When You Need It"* section on the Home page highlighting toggleable settings.
+- **User Manual & Read the Docs Navigation**: Reordered the User Manual (`mkdocs.yml`, `docs/wiki/Home.md`, `_Sidebar.md`, and sequential `Previous`/`Next` page footers) across 18 wiki pages with 78 verified Light-theme screenshots to flow logically from core views through comparison, Split View, validation/XPath/batch/conversions, and reference, and added a concise *"Simple When You Want It — Powerful When You Need It"* section on the Home page highlighting toggleable settings.
+- **Semantic Diff CSV Header Layout**: XML Compare and Folder Semantic Compare CSV exports now place `# Left:`, `# Right:`, and `# Generated:` on three separate RFC 4180 metadata lines above the column header row for cleaner viewing in Excel and spreadsheet tools.
+- **Documentation & Theme Agnosticism**: Replaced development-specific example filenames and references across `docs/wiki/` (including a collapsible inline `stations.xml` reference in `XPath-Evaluator.md`), `package.json`, and production code comments; renamed the classic diagram theme label to **`XMLSpy Classic`** (`xmlspyClassic`, keeping legacy `delftFewsClassic` working seamlessly); and made disk-fixture C++ / Playwright tests fully self-contained.
 
 ## [2.3.1] - 2027-01-01
 

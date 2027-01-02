@@ -1,3 +1,5 @@
+import type { DisableFeaturePayload } from './toolbar-menu-protocol';
+
 export type XPathEngineMode = 'auto' | '1.0' | '3.1';
 export type XPathScopeMode = 'file' | 'open' | 'folder';
 
@@ -65,6 +67,7 @@ export type HostToXPathMessage =
       scope: XPathScopeMode;
       folderPath: string;
       folderGlob: string;
+      hiddenToolbarButtons?: string[];
     }
   | {
       type: 'savedQueries';
@@ -108,4 +111,6 @@ export type XPathToHostMessage =
       type: 'copyResults';
       mode: 'xml' | 'csv' | 'json';
       text: string;
-    };
+    }
+  | { type: 'disableFeature'; payload: DisableFeaturePayload }
+  | { type: 'openSettings'; query?: string };

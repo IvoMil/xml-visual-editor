@@ -23,6 +23,7 @@ import {
 } from './schema-nav-index';
 
 import type { DiagramThemeId } from './diagram-theme-palette';
+import type { DisableFeaturePayload } from '../../shared-protocol/toolbar-menu-protocol';
 export type { SchemaSearchHit } from './schema-nav-index';
 
 export interface SchemaViewerSnapshot {
@@ -37,6 +38,7 @@ export interface SchemaViewerSnapshot {
   expandedIds: ReadonlySet<string>;
   showInlineDocs: boolean;
   showAttributes: boolean;
+  hiddenToolbarButtons: string[];
   diagramTheme: DiagramThemeId;
   zoom: number;
   searchQuery: string;
@@ -58,6 +60,7 @@ export class SchemaViewerStore {
   private selectedNodeId: string | null = null;
   private showInlineDocs = true;
   private showAttributes = true;
+  private hiddenToolbarButtons: string[] = [];
   private diagramTheme: DiagramThemeId = 'auto';
   private zoom = 1;
   private searchQuery = '';
@@ -152,6 +155,7 @@ export class SchemaViewerStore {
       expandedIds: new Set(this.expandedIds),
       showInlineDocs: this.showInlineDocs,
       showAttributes: this.showAttributes,
+      hiddenToolbarButtons: this.hiddenToolbarButtons,
       diagramTheme: this.diagramTheme,
       zoom: this.zoom,
       searchQuery: this.searchQuery,
@@ -175,6 +179,14 @@ export class SchemaViewerStore {
 
     if (msg.type === 'setViewMode') { this.setViewMode(msg.mode); return; }
     if (msg.type === 'setDiagramTheme') { this.diagramTheme = msg.theme; this.notify(); return; }
+    if (msg.type === 'uiConfig') {
+      this.hiddenToolbarButtons = msg.hiddenToolbarButtons;
+      this.showInlineDocs = msg.showInlineDocs;
+      this.showAttributes = msg.showAttributes;
+      this.reindex();
+      this.notify();
+      return;
+    }
 
     if (msg.type === 'loadSchema') {
       this.emptyMessage = null;
@@ -449,31 +461,15 @@ export class SchemaViewerStore {
 
   switchToTextView(node?: SchemaElementNode | null): void {
     const resolved = node ?? this.resolveElementForNavId(this.selectedNodeId);
-    this.transport.postMessage({
-      type: 'switchToTextView',
-      file: resolved?.source?.file,
-      line: resolved?.source?.line,
-      fullPath: resolved?.source?.fullPath,
-    });
+    this.transport.postMessage({ type: 'switchToTextView', file: resolved?.source?.file, line: resolved?.source?.line, fullPath: resolved?.source?.fullPath });
   }
-
   switchXsdView(targetView: 'diagram' | 'list' | 'grid' | 'text', line?: number): void {
     const resolved = this.resolveElementForNavId(this.selectedNodeId);
-    this.transport.postMessage({
-      type: 'switchXsdView',
-      targetView,
-      symbolName: resolved?.name,
-      line: line ?? resolved?.source?.line,
-    });
+    this.transport.postMessage({ type: 'switchXsdView', targetView, symbolName: resolved?.name, line: line ?? resolved?.source?.line });
   }
-
-  requestLoadSchema(): void {
-    this.transport.postMessage({ type: 'requestLoadSchema' });
-  }
-
+  requestLoadSchema(): void { this.transport.postMessage({ type: 'requestLoadSchema' }); }
   exportSvg(svgContent: string): void {
-    const name = this.rootNode ? `${this.rootNode.name}.svg` : 'schema.svg';
-    this.transport.postMessage({ type: 'exportSvg', svgContent, suggestedFilename: name });
+    this.transport.postMessage({ type: 'exportSvg', svgContent, suggestedFilename: this.rootNode ? `${this.rootNode.name}.svg` : 'schema.svg' });
   }
   exportHtmlDocs(): void { this.transport.postMessage({ type: 'exportHtmlDocs' }); }
   setDiagramTheme(theme: DiagramThemeId): void {
@@ -481,13 +477,9 @@ export class SchemaViewerStore {
     this.transport.postMessage({ type: 'setDiagramTheme', theme });
     this.notify();
   }
-  generateSampleXml(rootElement?: string): void {
-    this.transport.postMessage({ type: 'generateSampleXml', rootElement });
-  }
-
-  findElement(id: string): SchemaElementNode | undefined {
-    return this.resolveElementForNavId(id) ?? undefined;
-  }
+  generateSampleXml(rootElement?: string): void { this.transport.postMessage({ type: 'generateSampleXml', rootElement }); }
+  disableFeature(payload: DisableFeaturePayload): void { this.transport.postMessage({ type: 'disableFeature', payload }); }
+  openSettings(query?: string): void { this.transport.postMessage({ type: 'openSettings', query }); }
+  findElement(id: string): SchemaElementNode | undefined { return this.resolveElementForNavId(id) ?? undefined; }
 }
-
 export type { SchemaChildItem };

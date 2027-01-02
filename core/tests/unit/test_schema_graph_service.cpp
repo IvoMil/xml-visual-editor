@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_fixture_helpers.h"
 #include "xmlvisualeditor/jsonrpc/jsonrpc_server.h"
 #include "xmlvisualeditor/jsonrpc/jsonrpc_types.h"
 #include "xmlvisualeditor/jsonrpc/method_handlers.h"
@@ -170,12 +169,49 @@ TEST_CASE("SchemaParser resolves recursive multi-file xs:include/xs:import with 
     std::filesystem::remove_all(tmp_dir);
 }
 
-TEST_CASE("SchemaGraphService handles real Delft-FEWS modifierDisplay.xsd + sharedTypes.xsd via JSON-RPC",
+TEST_CASE("SchemaGraphService handles multi-file included schemas via JSON-RPC",
           "[schema-graph]") {
-    auto xsd_path = xve::test::FindFixture("resources/Delft_FEWS_schemas/modifierDisplay.xsd");
-    if (xsd_path.empty()) {
-        WARN("Skipping modifierDisplay.xsd integration test (fixture not reachable)");
-        return;
+    auto tmp_dir = std::filesystem::temp_directory_path() / "xve_test_multifile_graph";
+    std::filesystem::remove_all(tmp_dir);
+    std::filesystem::create_directories(tmp_dir);
+
+    auto shared_path = tmp_dir / "sharedTypes.xsd";
+    {
+        std::ofstream out(shared_path);
+        out << R"(<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="https://example.com/app"
+           xmlns:app="https://example.com/app"
+           elementFormDefault="qualified">
+  <xs:simpleType name="OperationType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="add"/>
+      <xs:enumeration value="replace"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>)";
+    }
+    auto main_path = tmp_dir / "appDisplay.xsd";
+    {
+        std::ofstream out(main_path);
+        out << R"(<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="https://example.com/app"
+           xmlns:app="https://example.com/app"
+           elementFormDefault="qualified">
+  <xs:include schemaLocation="sharedTypes.xsd"/>
+  <xs:element name="appDisplay" type="app:AppDisplayComplexType"/>
+  <xs:complexType name="AppDisplayComplexType">
+    <xs:sequence>
+      <xs:element name="panelConfig" type="app:PanelConfigComplexType"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="PanelConfigComplexType">
+    <xs:sequence>
+      <xs:element name="defaultOperation" type="app:OperationType"/>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>)";
     }
 
     xve::ServiceContainer container;
@@ -183,7 +219,7 @@ TEST_CASE("SchemaGraphService handles real Delft-FEWS modifierDisplay.xsd + shar
     xve::JsonRpcServer server(container);
     xve::RegisterSchemaHandlers(server);
 
-    REQUIRE(container.GetSchemaService()->LoadSchemaFromFile("mod", xsd_path.string()));
+    REQUIRE(container.GetSchemaService()->LoadSchemaFromFile("mod", main_path.string()));
 
     // Request overview focused on a deep element path (e.g. from Grid View or Text View)
     xve::JsonRpcRequest req{
@@ -191,17 +227,17 @@ TEST_CASE("SchemaGraphService handles real Delft-FEWS modifierDisplay.xsd + shar
         .method = "schema.getGraphOverview",
         .params =
             {{"schema_id", "mod"},
-             {"element_path", {"modifierDisplay", "timeSeriesModifiersDisplayConfig", "defaultOperationType"}}},
+             {"element_path", {"appDisplay", "panelConfig", "defaultOperation"}}},
         .id = 1,
     };
     auto resp = server.HandleRequest(req);
     REQUIRE_FALSE(resp.error.has_value());
     REQUIRE(resp.result.has_value());
     const auto& res = *resp.result;
-    REQUIRE(res["overview"]["defaultPrefix"] == "fews");
+    REQUIRE(res["overview"]["defaultPrefix"] == "app");
     REQUIRE(res["overview"]["files"].size() >= 2);
-    REQUIRE(res["selectedNodeId"] == "el:/modifierDisplay/timeSeriesModifiersDisplayConfig/defaultOperationType");
-    REQUIRE(res["initialExpandedIds"].size() >= 4);
+    REQUIRE(res["selectedNodeId"] == "el:/appDisplay/panelConfig/defaultOperation");
+    REQUIRE(res["initialExpandedIds"].size() >= 3);
 
     // XSD Text View cursor target (target_type + target_element) resolves shortest path from root element
     xve::JsonRpcRequest xsd_req{
@@ -209,15 +245,15 @@ TEST_CASE("SchemaGraphService handles real Delft-FEWS modifierDisplay.xsd + shar
         .method = "schema.getGraphOverview",
         .params =
             {{"schema_id", "mod"},
-             {"target_type", "TimeSeriesModifiersDisplayConfigComplexType"},
-             {"target_element", "defaultOperationType"}},
+             {"target_type", "PanelConfigComplexType"},
+             {"target_element", "defaultOperation"}},
         .id = 2,
     };
     auto xsd_resp = server.HandleRequest(xsd_req);
     REQUIRE_FALSE(xsd_resp.error.has_value());
     REQUIRE(xsd_resp.result.has_value());
-    REQUIRE((*xsd_resp.result)["selectedNodeId"] ==
-            "el:/modifierDisplay/timeSeriesModifiersDisplayConfig/defaultOperationType");
+    REQUIRE((*xsd_resp.result)["selectedNodeId"] == "el:/appDisplay/panelConfig/defaultOperation");
+    std::filesystem::remove_all(tmp_dir);
 }
 
 TEST_CASE("SchemaGraphService preserves nested choice/sequence compositors and named group refs", "[schema-graph]") {
@@ -485,38 +521,52 @@ TEST_CASE("SampleXmlGenerator produces valid XML honoring choice strategies, opt
     REQUIRE(xml3.find("<optNote/>") != std::string::npos);
     REQUIRE(xml3.find("reqAttr=\"\"") != std::string::npos);
 
-    // 4. Real Delft-FEWS grids.xsd via JSON-RPC generates 100% XSD-valid XML
-    auto grids_xsd = xve::test::FindFixture("resources/sample_files/grids.xsd");
-    if (!grids_xsd.empty()) {
-        REQUIRE(container.GetSchemaService()->LoadSchemaFromFile("grids_sx", grids_xsd.string()));
-        xve::JsonRpcRequest req{
-            .jsonrpc = "2.0",
-            .method = "schema.generateSampleXml",
-            .params = {{"schema_id", "grids_sx"}, {"options", {{"rootElement", "grids"}, {"choiceStrategy", "first"}}}},
-            .id = 99,
-        };
-        auto resp = server.HandleRequest(req);
-        REQUIRE_FALSE(resp.error.has_value());
-        REQUIRE(resp.result.has_value());
-        const std::string grids_xml = (*resp.result)["xml"].get<std::string>();
-        REQUIRE(grids_xml.find("<grids ") != std::string::npos);
-        REQUIRE(grids_xml.find("<regular locationId=") != std::string::npos);
-        auto diags = container.GetValidationService()->ValidateAgainstSchema(grids_xml, "grids_sx");
-        REQUIRE(diags.empty());
+    // 4. Inline namespaced schema via JSON-RPC generates 100% XSD-valid XML
+    const std::string stations_xsd = R"(<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="https://example.com/stations"
+           xmlns:stn="https://example.com/stations"
+           elementFormDefault="qualified">
+  <xs:element name="stations">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="station" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="id" type="xs:string" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>)";
+    REQUIRE(container.GetSchemaService()->LoadSchemaFromString("stations_sx", stations_xsd));
+    xve::JsonRpcRequest req_s{
+        .jsonrpc = "2.0",
+        .method = "schema.generateSampleXml",
+        .params = {{"schema_id", "stations_sx"}, {"options", {{"rootElement", "stations"}, {"choiceStrategy", "first"}}}},
+        .id = 99,
+    };
+    auto resp_s = server.HandleRequest(req_s);
+    REQUIRE_FALSE(resp_s.error.has_value());
+    REQUIRE(resp_s.result.has_value());
+    const std::string stn_xml = (*resp_s.result)["xml"].get<std::string>();
+    REQUIRE(stn_xml.find("<stations ") != std::string::npos);
+    REQUIRE(stn_xml.find("<station id=") != std::string::npos);
+    auto stn_diags = container.GetValidationService()->ValidateAgainstSchema(stn_xml, "stations_sx");
+    REQUIRE(stn_diags.empty());
 
-        xve::JsonRpcRequest init_req{
-            .jsonrpc = "2.0",
-            .method = "schema.getSampleXmlInitData",
-            .params = {{"schema_id", "grids_sx"}},
-            .id = 100,
-        };
-        auto init_resp = server.HandleRequest(init_req);
-        REQUIRE_FALSE(init_resp.error.has_value());
-        REQUIRE(init_resp.result.has_value());
-        REQUIRE((*init_resp.result)["targetNamespace"] == "http://www.wldelft.nl/fews");
-        REQUIRE((*init_resp.result)["rootElements"].size() == 1);
-        REQUIRE((*init_resp.result)["rootElements"][0] == "grids");
-    }
+    xve::JsonRpcRequest init_req{
+        .jsonrpc = "2.0",
+        .method = "schema.getSampleXmlInitData",
+        .params = {{"schema_id", "stations_sx"}},
+        .id = 100,
+    };
+    auto init_resp = server.HandleRequest(init_req);
+    REQUIRE_FALSE(init_resp.error.has_value());
+    REQUIRE(init_resp.result.has_value());
+    REQUIRE((*init_resp.result)["targetNamespace"] == "https://example.com/stations");
+    REQUIRE((*init_resp.result)["rootElements"].size() == 1);
+    REQUIRE((*init_resp.result)["rootElements"][0] == "stations");
 
     // 5. In-memory LoadSchemaFromString with leading comment uses cached SchemaDocView for listEntries & group pills
     const std::string mem_xsd = R"(<?xml version="1.0"?>

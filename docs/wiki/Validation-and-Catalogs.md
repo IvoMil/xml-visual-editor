@@ -32,24 +32,24 @@ When `xmlVisualEditor.validation.showFixSuggestions` is enabled (default `true`)
 
 ### ISO Schematron Business Rules (`.sch`)
 
-Validate naming conventions, cross-element invariants, and domain-specific rules (such as Delft-FEWS configuration checks) using standard **ISO Schematron** with full **XPath 2.0 / 3.1** expressions (`matches()`, `number()`, `<sch:let>`, `<sch:phase>`, `<sch:include>` with cycle guard, abstract rules, `<sch:name/>`, and `<sch:value-of/>`):
+Validate naming conventions, cross-element invariants, and domain-specific rules using standard **ISO Schematron** with full **XPath 2.0 / 3.1** expressions (`matches()`, `number()`, `<sch:let>`, `<sch:phase>`, `<sch:include>` with cycle guard, abstract rules, `<sch:name/>`, and `<sch:value-of/>`):
 
 - **Automatic via `<?xml-model?>`**:
   ```xml
-  <?xml-model href="fews_rules.sch" schematypens="http://purl.oclc.org/dsdl/schematron"?>
+  <?xml-model href="business_rules.sch" schematypens="http://purl.oclc.org/dsdl/schematron"?>
   ```
 - **Automatic via Workspace Setting (`xmlVisualEditor.schematron.mappings`)**:
   ```json
   {
     "xmlVisualEditor.schematron.mappings": {
-      "**/RegionConfigFiles/*.xml": "${workspaceFolder}/rules/fews_rules.sch"
+      "**/configs/*.xml": "${workspaceFolder}/rules/business_rules.sch"
     }
   }
   ```
 - **On Demand**: Run **`XVE: Validate Against Schematron (.sch)...`** from **XML Visual Editor Tools → Validation & Standards** or Explorer right-click → **XML Visual Editor → Standards & Convert**.
 - **Severity Mapping**: `role="fatal"|"error"` → Error, `role="warn"|"warning"` → Warning, `role="info"|"advice"` → Information. Diagnostics appear directly in **Problems**, **Text View**, **Grid Editor** (top banner + inline badges), and **Batch Validation** CSV reports:
 
-![Grid Editor displaying ISO Schematron errors and advisory warnings from fews_rules.sch](../../vscode-extension/resources/screenshots/schematron-grid-diagnostics-light.png)
+![Grid Editor displaying ISO Schematron errors and advisory warnings](../../vscode-extension/resources/screenshots/schematron-grid-diagnostics-light.png)
 
 ### Targeted XSD 1.1 Support
 
@@ -95,8 +95,8 @@ Map exact schema URIs, URI prefixes, target namespaces, or filename globs direct
 ```json
 {
   "xmlVisualEditor.schemaMappings": {
-    "http://fews.wldelft.nl/schemas/version1.0/": "${workspaceFolder}/schemas/",
-    "**/Grids*.xml": "${workspaceFolder}/schemas/grids.xsd"
+    "https://example.com/schemas/v1/": "${workspaceFolder}/schemas/",
+    "**/stations*.xml": "${workspaceFolder}/schemas/stations.xsd"
   }
 }
 ```

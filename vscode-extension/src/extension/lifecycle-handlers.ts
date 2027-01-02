@@ -16,6 +16,7 @@ import { XPathHighlightService } from '../xpath/xpath-highlight-service';
 import { XPathPanelProvider } from '../xpath/xpath-panel-provider';
 import { syncXsdDefaultViewAssociation } from '../schema-viewer/schema-viewer-providers';
 import { ActiveElementTracker } from '../services/active-element-tracker';
+import { syncUnhiddenButtonsOnSettingEnable } from '../services/toolbar-settings-handler';
 import { resolveThemeColors, invalidateThemeColorCache } from '../shared/panel-utils';
 import { handleDocumentOpen, type DocumentHandlerDeps } from './document-handlers';
 import { isXsdDocumentUri, syncXsdHelperPanels } from './xsd-helper-sync';
@@ -106,6 +107,7 @@ export function registerWorkspaceEventHandlers(
     editorOps,
     activeElementTracker,
     gridViewProvider,
+    schemaViewerProvider,
     xpathHighlightService,
     xpathPanelProvider,
     docHandlerDeps,
@@ -155,6 +157,15 @@ export function registerWorkspaceEventHandlers(
         void vscode.commands.executeCommand('setContext', 'xmlvisualeditor.xpathEnabled', xpathOn);
         if (!xpathOn) xpathPanelProvider.clearAllHighlights();
       }
+      if (
+        e.affectsConfiguration('xmlVisualEditor.ui.hiddenToolbarButtons') ||
+        e.affectsConfiguration('xmlVisualEditor.schemaViewer.showInlineDocs') ||
+        e.affectsConfiguration('xmlVisualEditor.schemaViewer.showAttributes')
+      ) {
+        schemaViewerProvider.syncUiConfig();
+        xpathPanelProvider.pushConfig();
+      }
+      void syncUnhiddenButtonsOnSettingEnable(e);
       if (e.affectsConfiguration('xmlVisualEditor.autoCloseTag')) {
         const enabled = vscode.workspace
           .getConfiguration('xmlVisualEditor', vscode.window.activeTextEditor?.document.uri)

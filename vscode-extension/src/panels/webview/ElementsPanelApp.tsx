@@ -7,6 +7,7 @@ import {
 } from '../../shared-protocol/helper-panels-protocol';
 import { VsCodeWebviewApi, WebviewTransport } from '../../shared-protocol/webview-transport';
 import { DocTooltip, useDocTooltip } from './DocTooltip';
+import { ToolbarContextMenu, buildToolbarDisableTarget, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
 import { ElementsStatusStrip } from './ElementsStatusStrip';
 import {
   ElementsTreeGuides,
@@ -47,6 +48,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
   const [panelStatus, setPanelStatus] = useState<ElementsPanelStatus | null>(null);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
   const [view, setView] = useState<ViewMode>({
     kind: 'status',
     statusKind: 'empty',
@@ -171,7 +173,23 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
   const runStatusCommand = (command: string): void => {
     transport.postMessage({ type: 'runCommand', command });
   };
-  const statusStrip = <ElementsStatusStrip status={panelStatus} onRunCommand={runStatusCommand} />;
+  const statusStrip = (
+    <div
+      onContextMenu={(ev) =>
+        setToolbarMenu(buildToolbarDisableTarget(ev, 'Elements Panel', 'xmlVisualEditor.panels.showElements', 'disableSetting'))
+      }
+    >
+      <ElementsStatusStrip status={panelStatus} onRunCommand={runStatusCommand} />
+    </div>
+  );
+  const tbMenu = (
+    <ToolbarContextMenu
+      target={toolbarMenu}
+      onDisable={(payload) => transport.postMessage({ type: 'disableFeature', payload })}
+      onOpenSettings={(query) => transport.postMessage({ type: 'openSettings', query })}
+      onClose={() => setToolbarMenu(null)}
+    />
+  );
 
   if (view.kind === 'status') {
     return (
@@ -467,6 +485,7 @@ export function ElementsPanelApp({ transport, vscodeApi }: Props): JSX.Element {
         </table>
       </div>
       <DocTooltip state={tip.tooltip} />
+      {tbMenu}
     </>
   );
 }

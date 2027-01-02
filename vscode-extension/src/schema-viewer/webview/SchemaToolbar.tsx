@@ -5,13 +5,14 @@ import {
   SchemaOverview,
   SchemaViewMode,
 } from '../../shared-protocol/schema-viewer-protocol';
-import { DiagramViewIcon, GridViewIcon, ListViewIcon } from '../../shared-protocol/view-icons';
+import { DiagramViewIcon, GridViewIcon, ListViewIcon, TextViewIcon } from '../../shared-protocol/view-icons';
 import {
   ExportSvgIcon,
   HtmlDocsIcon,
   SampleXmlIcon,
   ShortcutsIcon,
 } from '../../shared-ui/action-icons';
+import { buildToolbarDisableTarget, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
 import { SchemaSearchHit } from '../model/schema-store';
 import {
   DIAGRAM_THEME_CHOICES,
@@ -25,11 +26,13 @@ interface SchemaToolbarProps {
   breadcrumb: SchemaElementNode[];
   showInlineDocs: boolean;
   showAttributes: boolean;
+  hiddenToolbarButtons?: readonly string[];
   zoom: number;
   searchQuery: string;
   searchHits: SchemaSearchHit[];
   onSetViewMode: (mode: SchemaViewMode) => void;
   onSwitchToGridView: () => void;
+  onSwitchToTextView: () => void;
   onSelectRootSymbol: (symbolId: string, kind: SchemaGlobalSymbol['kind']) => void;
   onSelectBreadcrumb: (nodeId: string) => void;
   onToggleDocs: () => void;
@@ -44,10 +47,21 @@ interface SchemaToolbarProps {
   onChangeDiagramTheme?: (theme: DiagramThemeId) => void;
   onGenerateSampleXml: () => void;
   onOpenShortcuts?: () => void;
+  onOpenToolbarMenu?: (target: ToolbarMenuTarget) => void;
 }
 
 export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
   const { overview, rootNode, viewMode, breadcrumb, searchHits } = props;
+  const hidden = new Set(props.hiddenToolbarButtons ?? []);
+  const menuFor = (
+    label: string,
+    settingKey: string,
+    actionKind: 'disableSetting' | 'hideButton',
+    buttonId?: string,
+  ) => (ev: MouseEvent): void => {
+    if (!props.onOpenToolbarMenu) return;
+    props.onOpenToolbarMenu(buildToolbarDisableTarget(ev, label, settingKey, actionKind, buttonId));
+  };
 
   const currentSelectValue = rootNode
     ? rootNode.id.startsWith('ct:')
@@ -63,16 +77,6 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
         <div class="sv-toolbar-group sv-mode-switcher" role="group" aria-label="Schema View Mode">
           <button
             type="button"
-            class={`sv-btn sv-icon-btn${viewMode === 'diagram' ? ' active' : ''}`}
-            data-view-mode="diagram"
-            aria-pressed={viewMode === 'diagram'}
-            title="XSD Diagram View"
-            onClick={() => props.onSetViewMode('diagram')}
-          >
-            <DiagramViewIcon size={13} /> Diagram
-          </button>
-          <button
-            type="button"
             class={`sv-btn sv-icon-btn${viewMode === 'list' ? ' active' : ''}`}
             data-view-mode="list"
             aria-pressed={viewMode === 'list'}
@@ -83,12 +87,31 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
           </button>
           <button
             type="button"
+            class={`sv-btn sv-icon-btn${viewMode === 'diagram' ? ' active' : ''}`}
+            data-view-mode="diagram"
+            aria-pressed={viewMode === 'diagram'}
+            title="XSD Diagram View"
+            onClick={() => props.onSetViewMode('diagram')}
+          >
+            <DiagramViewIcon size={13} /> Diagram
+          </button>
+          <button
+            type="button"
             class="sv-btn sv-icon-btn"
             data-view-mode="grid"
             title="XSD Grid View"
             onClick={() => props.onSwitchToGridView()}
           >
             <GridViewIcon size={13} /> Grid
+          </button>
+          <button
+            type="button"
+            class="sv-btn sv-icon-btn"
+            data-view-mode="text"
+            title="XSD Text View"
+            onClick={() => props.onSwitchToTextView()}
+          >
+            <TextViewIcon size={13} /> Text
           </button>
         </div>
 
@@ -185,16 +208,19 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
         <div class="sv-toolbar-sep" />
 
         <div class="sv-toolbar-group">
-          <button
-            type="button"
-            class="sv-btn sv-icon-btn"
-            data-action="generate-sample-xml"
-            title="Generate Sample XML File from Schema"
-            onClick={props.onGenerateSampleXml}
-          >
-            <SampleXmlIcon size={14} /> Sample XML
-          </button>
-          {props.onOpenShortcuts ? (
+          {!hidden.has('schemaViewer.sampleXml') ? (
+            <button
+              type="button"
+              class="sv-btn sv-icon-btn"
+              data-action="generate-sample-xml"
+              title="Generate Sample XML File from Schema"
+              onClick={props.onGenerateSampleXml}
+              onContextMenu={menuFor('Sample XML Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'schemaViewer.sampleXml')}
+            >
+              <SampleXmlIcon size={14} /> Sample XML
+            </button>
+          ) : null}
+          {props.onOpenShortcuts && !hidden.has('schemaViewer.shortcuts') ? (
             <button
               type="button"
               class="sv-btn sv-icon-btn"
@@ -202,6 +228,7 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
               aria-label="Keyboard Shortcuts"
               title="Keyboard Shortcuts (?)"
               onClick={props.onOpenShortcuts}
+              onContextMenu={menuFor('Shortcuts Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'schemaViewer.shortcuts')}
             >
               <ShortcutsIcon size={14} />
             </button>
@@ -213,22 +240,30 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
             <div class="sv-toolbar-sep" />
 
             <div class="sv-toolbar-group">
-              <button
-                type="button"
-                class={`sv-btn${props.showInlineDocs ? ' active' : ''}`}
-                onClick={props.onToggleDocs}
-                aria-pressed={props.showInlineDocs}
-              >
-                Docs
-              </button>
-              <button
-                type="button"
-                class={`sv-btn${props.showAttributes ? ' active' : ''}`}
-                onClick={props.onToggleAttrs}
-                aria-pressed={props.showAttributes}
-              >
-                Attrs
-              </button>
+              {!hidden.has('schemaViewer.docs') ? (
+                <button
+                  type="button"
+                  class={`sv-btn${props.showInlineDocs ? ' active' : ''}`}
+                  data-sv-action="toggle-docs"
+                  onClick={props.onToggleDocs}
+                  onContextMenu={menuFor('Schema Inline Docs', 'xmlVisualEditor.schemaViewer.showInlineDocs', 'disableSetting', 'schemaViewer.docs')}
+                  aria-pressed={props.showInlineDocs}
+                >
+                  Docs
+                </button>
+              ) : null}
+              {!hidden.has('schemaViewer.attrs') ? (
+                <button
+                  type="button"
+                  class={`sv-btn${props.showAttributes ? ' active' : ''}`}
+                  data-sv-action="toggle-attrs"
+                  onClick={props.onToggleAttrs}
+                  onContextMenu={menuFor('Schema Attributes Box', 'xmlVisualEditor.schemaViewer.showAttributes', 'disableSetting', 'schemaViewer.attrs')}
+                  aria-pressed={props.showAttributes}
+                >
+                  Attrs
+                </button>
+              ) : null}
             </div>
 
             <div class="sv-toolbar-sep" />
@@ -261,30 +296,45 @@ export function SchemaToolbar(props: SchemaToolbarProps): JSX.Element {
               </button>
               <button
                 type="button"
-                class="sv-btn sv-icon-btn"
-                onClick={props.onExportSvg}
-                title="Export SVG diagram"
+                class={`sv-btn${Math.round(props.zoom * 100) === 100 ? ' active' : ''}`}
+                data-sv-action="zoom-reset"
+                onClick={() => props.onZoomChange(1)}
+                title="Reset zoom to 100%"
               >
-                <ExportSvgIcon size={14} /> SVG
+                100%
               </button>
-              {props.onExportHtmlDocs ? (
+              {!hidden.has('schemaViewer.exportSvg') ? (
+                <button
+                  type="button"
+                  class="sv-btn sv-icon-btn"
+                  data-sv-action="export-svg"
+                  onClick={props.onExportSvg}
+                  onContextMenu={menuFor('SVG Export Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'schemaViewer.exportSvg')}
+                  title="Export SVG diagram"
+                >
+                  <ExportSvgIcon size={14} /> SVG
+                </button>
+              ) : null}
+              {props.onExportHtmlDocs && !hidden.has('schemaViewer.exportHtmlDocs') ? (
                 <button
                   type="button"
                   class="sv-btn sv-icon-btn"
                   data-sv-action="export-html-docs"
                   onClick={props.onExportHtmlDocs}
+                  onContextMenu={menuFor('HTML Docs Export Button', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'schemaViewer.exportHtmlDocs')}
                   title="Export standalone offline HTML schema documentation"
                 >
                   <HtmlDocsIcon size={14} /> HTML Docs
                 </button>
               ) : null}
-              {props.onChangeDiagramTheme ? (
+              {props.onChangeDiagramTheme && !hidden.has('schemaViewer.diagramTheme') ? (
                 <select
                   class="sv-select sv-theme-select"
                   data-sv-action="diagram-theme"
                   aria-label="Diagram Color Theme"
                   title="Diagram View Color Theme (linked to VS Code Select Color Theme when set to Auto)"
                   value={props.diagramTheme ?? 'auto'}
+                  onContextMenu={menuFor('Diagram Theme Selector', 'xmlVisualEditor.ui.hiddenToolbarButtons', 'hideButton', 'schemaViewer.diagramTheme')}
                   onChange={(ev) =>
                     props.onChangeDiagramTheme?.(ev.currentTarget.value as DiagramThemeId)
                   }

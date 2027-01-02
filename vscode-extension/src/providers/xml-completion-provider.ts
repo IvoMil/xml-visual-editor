@@ -9,6 +9,8 @@ import {
   type ResolveData,
 } from './xml-completion-types';
 import { resolveCompletionItemData } from './completion-resolve';
+import { buildDoubleClickCompletionList } from './double-click-completion';
+import type { DoubleClickXmlTarget } from './xml-double-click-suggest';
 import {
   stripPathIndex,
   flattenContentModel,
@@ -21,6 +23,11 @@ import {
 
 export class XmlCompletionProvider implements vscode.CompletionItemProvider {
   private resolveDataMap = new Map<string, ResolveData>();
+  private pendingDoubleClick?: { uri: string; target: DoubleClickXmlTarget; expiresAt: number };
+
+  setPendingDoubleClickTarget(uri: string, target: DoubleClickXmlTarget): void {
+    this.pendingDoubleClick = { uri, target, expiresAt: Date.now() + 1500 };
+  }
 
   constructor(
     private readonly engineClient: EngineClient,
@@ -50,6 +57,18 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
     const schemaId = this.schemaService.getSchemaIdForDocument(document.uri.toString());
     if (!schemaId) {
       return null;
+    }
+
+    const pending = this.pendingDoubleClick;
+    if (pending && pending.uri === document.uri.toString()) {
+      this.pendingDoubleClick = undefined;
+      if (Date.now() <= pending.expiresAt && pending.target.range.contains(position)) {
+        try {
+          await this.engineClient.sendRequest('document.update', { doc_id: docId, content: document.getText() });
+        } catch { /* ignore sync errors */ }
+        if (token.isCancellationRequested) return null;
+        return buildDoubleClickCompletionList(this.engineClient, docId, schemaId, document, pending.target, token);
+      }
     }
 
     // Strip any partial element tag at cursor to give the engine clean XML for parsing.
@@ -361,14 +380,18 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
     }
 
     const attr = result?.attributes?.find((a) => a.name === attributeName);
-    if (!attr?.enum_values || attr.enum_values.length === 0) {
+    let values = attr?.enum_values ?? [];
+    if (values.length === 0 && attr?.type_name && (attr.type_name === 'boolean' || attr.type_name.endsWith(':boolean'))) {
+      values = ['true', 'false'];
+    }
+    if (values.length === 0) {
       return null;
     }
 
     const replaceRange = detectAttributeValueRange(document, position);
     const currentValue = replaceRange ? document.getText(replaceRange) : '';
 
-    const items = attr.enum_values.map((value, idx) => {
+    const items = values.map((value, idx) => {
       const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.EnumMember);
       item.sortText = String(idx).padStart(5, '0');
       if (replaceRange) item.range = replaceRange;
@@ -422,10 +445,12 @@ export class XmlCompletionProvider implements vscode.CompletionItemProvider {
     }
 
     const replaceRange = detectTextContentRange(document, position);
+    const currentValue = replaceRange ? document.getText(replaceRange).trim() : '';
     const items = values.map((value, idx) => {
       const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.EnumMember);
       item.sortText = String(idx).padStart(5, '0');
       if (replaceRange) item.range = replaceRange;
+      if (value === currentValue) item.preselect = true;
       return item;
     });
 

@@ -29,6 +29,7 @@ export interface GridContextMenuState {
   cell: GridFocusedCell;
   inTableRow?: boolean;
   tableParentId?: string;
+  tableKey?: string;
   columnId?: string;
   rowTagName?: string;
 }
@@ -424,21 +425,21 @@ export function GridContextMenu({
             type="button"
             class="g-context-item"
             role="menuitem"
-            data-action="open-xsd-diagram"
-            onClick={() => { onOpenXsdView('diagram', menu.cell); onClose(); }}
-          >
-            <span class="g-context-icon"><DiagramViewIcon size={14} /></span>
-            <span>Open in XSD Diagram View</span>
-          </button>
-          <button
-            type="button"
-            class="g-context-item"
-            role="menuitem"
             data-action="open-xsd-list"
             onClick={() => { onOpenXsdView('list', menu.cell); onClose(); }}
           >
             <span class="g-context-icon"><ListViewIcon size={14} /></span>
             <span>Open in XSD List View</span>
+          </button>
+          <button
+            type="button"
+            class="g-context-item"
+            role="menuitem"
+            data-action="open-xsd-diagram"
+            onClick={() => { onOpenXsdView('diagram', menu.cell); onClose(); }}
+          >
+            <span class="g-context-icon"><DiagramViewIcon size={14} /></span>
+            <span>Open in XSD Diagram View</span>
           </button>
           {onGenerateSampleXml ? (
             <button

@@ -31,7 +31,7 @@ Series Auto-Fill automatically extrapolates **integers**, **decimals**, **zero-p
 
 ## XPath Calculated & Batch-Populated Columns
 
-Click **XPath Col** on the toolbar (or right-click any table → **XPath Calculated / Populate Column…**) to evaluate per-row XPath 1.0 expressions such as `rows * columns`, `concat('FEWS_', @id)`, `string-length(notes)`, or `normalize-space(name)`:
+Click **XPath Col** on the toolbar (or right-click any table → **XPath Calculated / Populate Column…**) to evaluate per-row XPath 1.0 expressions such as `rows * columns`, `concat('ITEM_', @id)`, `string-length(notes)`, or `normalize-space(name)`:
 
 ![XPath Calculated and Batch-Populated Column options modal with live preview and summary aggregates](../../vscode-extension/resources/screenshots/grid-xpath-calc-dialog-light.png)
 
@@ -42,7 +42,13 @@ Click **XPath Col** on the toolbar (or right-click any table → **XPath Calcula
 
 ## Copy as Markdown Table
 
-Right-click any **selected cell range**, **selected rows**, **selected columns**, or **full table** → **Copy as Markdown Table** to copy a clean GitHub-Flavored Markdown table to your clipboard, with right-aligned numeric columns and escaped `|` pipe characters.
+![Grid Editor Copy, CSV, MD, and Paste toolbar buttons](../../vscode-extension/resources/screenshots/grid-toolbar-md-button-light.png)
+
+Click **`MD`** on the Grid Editor toolbar (next to **`CSV`**) — or right-click any **selected cell range**, **selected rows**, **selected columns**, **repeated group header**, or **full table** → **Copy as Markdown Table** — to copy a clean GitHub-Flavored Markdown table to your clipboard, with right-aligned numeric columns and escaped `|` pipe characters.
+
+> **Tip**: Right-click any optional toggle or button on the Grid Editor toolbar (such as **Pin Headers**, **Freeze ID**, **Dirty**, **MD**, **XPath Col**, or **`?`**) to turn off & hide it immediately — with a one-click **Open Settings** or **Undo** prompt. Re-enabling a feature setting automatically restores its toolbar icon.
+
+![Right-click toolbar context menu to hide or turn off a control](../../vscode-extension/resources/screenshots/toolbar-right-click-disable-light.png)
 
 ## Regex, Tag-Scoped & Lookup-Table Replace (`Ctrl+H`)
 

@@ -6,6 +6,7 @@ import {
   InfoToHostMessage,
 } from '../../shared-protocol/helper-panels-protocol';
 import { WebviewTransport } from '../../shared-protocol/webview-transport';
+import { ToolbarContextMenu, buildToolbarDisableTarget, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
 
 interface Props {
   transport: WebviewTransport<InfoToHostMessage, HostToInfoMessage>;
@@ -18,6 +19,7 @@ type ViewState =
   | { kind: 'details'; details: InfoNodeDetails; isPreview: boolean };
 
 export function InfoPanelApp({ transport }: Props): JSX.Element {
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
   const [view, setView] = useState<ViewState>({
     kind: 'empty',
     message: 'Move the cursor into an XML element to see schema details.',
@@ -70,7 +72,14 @@ export function InfoPanelApp({ transport }: Props): JSX.Element {
   const ist = d.instance_state;
 
   return (
-    <div id="content">
+    <div
+      id="content"
+      onContextMenu={(ev) => {
+        if ((ev.target as HTMLElement | null)?.closest('h1, h2, summary')) {
+          setToolbarMenu(buildToolbarDisableTarget(ev, 'Info Panel', 'xmlVisualEditor.panels.showInfo', 'disableSetting'));
+        }
+      }}
+    >
       <h1 class={isRequired ? 'required' : ''}>
         {`<${d.name || ''}>`}{' '}
         <span class="badge badge-type">{d.type_name || 'element'}</span>{' '}
@@ -247,6 +256,12 @@ export function InfoPanelApp({ transport }: Props): JSX.Element {
           </div>
         </details>
       )}
+      <ToolbarContextMenu
+        target={toolbarMenu}
+        onDisable={(payload) => transport.postMessage({ type: 'disableFeature', payload })}
+        onOpenSettings={(query) => transport.postMessage({ type: 'openSettings', query })}
+        onClose={() => setToolbarMenu(null)}
+      />
     </div>
   );
 }

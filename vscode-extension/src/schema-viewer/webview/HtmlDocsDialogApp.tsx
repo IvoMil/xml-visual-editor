@@ -4,11 +4,13 @@ import {
   DIAGRAM_THEME_CHOICES,
   DiagramThemeId,
   getDiagramThemePalette,
+  normalizeDiagramThemeId,
   resolveDiagramThemeId,
 } from '../model/diagram-theme-palette';
 import {
   buildSuggestedHtmlFilename,
   HostToHtmlDocsDialogMessage,
+  HtmlDocsDensity,
   HtmlDocsDialogInitData,
   HtmlDocsDialogSelection,
   HtmlDocsDialogToHostMessage,
@@ -25,6 +27,7 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
   const [includeDiagrams, setIncludeDiagrams] = useState(true);
   const [includeChildDiagrams, setIncludeChildDiagrams] = useState(true);
   const [diagramTheme, setDiagramTheme] = useState<DiagramThemeId>('auto');
+  const [layoutDensity, setLayoutDensity] = useState<HtmlDocsDensity>('comfortable');
   const [outputDir, setOutputDir] = useState('');
   const [generateIndex, setGenerateIndex] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,7 +39,8 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
         setScope(msg.data.batchMode ? 'full' : msg.data.defaultScope);
         setIncludeDiagrams(msg.data.defaultIncludeDiagrams);
         setIncludeChildDiagrams(msg.data.defaultIncludeChildDiagrams);
-        setDiagramTheme(msg.data.defaultDiagramTheme);
+        setDiagramTheme(normalizeDiagramThemeId(msg.data.defaultDiagramTheme));
+        setLayoutDensity(msg.data.defaultLayoutDensity === 'compact' ? 'compact' : 'comfortable');
         setOutputDir(msg.data.batchMode?.defaultOutputDir ?? '');
         setGenerateIndex(true);
         setErrorMsg(null);
@@ -88,6 +92,7 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
       includeDiagrams,
       includeChildDiagrams: effectiveChildDiagrams,
       diagramTheme,
+      layoutDensity,
       ...(isBatch ? { outputDir, generateIndex } : {}),
     };
     transport.postMessage({ type: 'submit', selection });
@@ -262,6 +267,38 @@ export function HtmlDocsDialogApp({ transport }: HtmlDocsDialogAppProps): JSX.El
               <span class="hd-option-desc">
                 Render focused structure diagrams for nested complex child elements
               </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="hd-fieldset">
+        <legend>Layout Density</legend>
+        <div class="hd-stack">
+          <label class="hd-radio-row" data-density-choice="comfortable">
+            <input
+              type="radio"
+              name="layoutDensity"
+              value="comfortable"
+              checked={layoutDensity === 'comfortable'}
+              onChange={() => setLayoutDensity('comfortable')}
+            />
+            <span class="hd-option-body">
+              <span class="hd-option-label">Comfortable</span>
+              <span class="hd-option-desc">Generous vertical spacing and padding for long descriptions</span>
+            </span>
+          </label>
+          <label class="hd-radio-row" data-density-choice="compact">
+            <input
+              type="radio"
+              name="layoutDensity"
+              value="compact"
+              checked={layoutDensity === 'compact'}
+              onChange={() => setLayoutDensity('compact')}
+            />
+            <span class="hd-option-body">
+              <span class="hd-option-label">Compact</span>
+              <span class="hd-option-desc">Tighter text, compact schema diagrams with reduced vertical spacing, and minimal borders</span>
             </span>
           </label>
         </div>

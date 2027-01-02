@@ -24,6 +24,7 @@
     "dist",
     "playwright.config.ts",
     "src/**/webview/**",
+    "src/shared-ui/**",
     "src/test/playwright/**"
   ],
   "include": [

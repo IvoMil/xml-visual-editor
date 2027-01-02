@@ -468,18 +468,20 @@ export function buildContextMenuState(
   }
 
   if (!cell) return null;
-  let tableBox = target.closest<HTMLElement>('.g-table-box');
-  if (!tableBox && rowEl?.classList.contains('r-tregion-label')) {
-    tableBox = (rowEl.nextElementSibling as HTMLElement | null)?.querySelector<HTMLElement>('.g-table-box') ?? null;
-  }
-  if (!tableParentId && tableBox) {
-    const firstColId = tableBox
-      .querySelector<HTMLElement>(':scope > .g-row.t-header > [data-column-id]')
-      ?.getAttribute('data-column-id');
-    if (firstColId && firstColId.includes('#col/')) {
-      tableParentId = firstColId.split('#col/')[0];
+  let tableBox: HTMLElement | null = null;
+  if (rowEl?.classList.contains('r-tregion-label')) {
+    tableBox = (rowEl.nextElementSibling as HTMLElement | null)?.querySelector<HTMLElement>(':scope > .g-table-box') ?? null;
+    const firstColId = tableBox?.querySelector<HTMLElement>(':scope > .g-row.t-header > [data-column-id]')?.getAttribute('data-column-id');
+    tableParentId = firstColId?.includes('#col/') ? firstColId.split('#col/')[0] : undefined;
+    colIdForMenu = undefined;
+  } else {
+    tableBox = target.closest<HTMLElement>('.g-table-box');
+    if (!tableParentId && tableBox) {
+      const firstColId = tableBox.querySelector<HTMLElement>(':scope > .g-row.t-header > [data-column-id]')?.getAttribute('data-column-id');
+      if (firstColId?.includes('#col/')) tableParentId = firstColId.split('#col/')[0];
     }
   }
   const rowTagName = tableBox?.getAttribute('data-row-tag') ?? undefined;
-  return { x: e.clientX, y: e.clientY, cell, inTableRow, tableParentId, columnId: colIdForMenu, rowTagName };
+  const tableKey = tableBox?.getAttribute('data-table-key') ?? undefined;
+  return { x: e.clientX, y: e.clientY, cell, inTableRow, tableParentId, tableKey, columnId: colIdForMenu, rowTagName };
 }

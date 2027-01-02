@@ -3,7 +3,8 @@ import { EngineClient } from '../engine/engine-client';
 import { CursorContext } from '../services/cursor-tracking-service';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
-import { HostToInfoMessage, InfoNodeDetails } from '../shared-protocol/helper-panels-protocol';
+import { HostToInfoMessage, InfoNodeDetails, InfoToHostMessage } from '../shared-protocol/helper-panels-protocol';
+import { handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 
 export class InfoPanelProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
@@ -41,7 +42,15 @@ export class InfoPanelProvider implements vscode.WebviewViewProvider {
       });
     }
 
-    webviewView.webview.onDidReceiveMessage((msg: { type?: string }) => {
+    webviewView.webview.onDidReceiveMessage((msg: InfoToHostMessage) => {
+      if (msg?.type === 'disableFeature') {
+        void handleDisableXveFeature(msg.payload);
+        return;
+      }
+      if (msg?.type === 'openSettings') {
+        void openXveSettings(msg.query);
+        return;
+      }
       if (msg?.type === 'ready') {
         this.sendColors();
         if (this.lastMessage) {

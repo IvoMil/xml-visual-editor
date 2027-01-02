@@ -12,18 +12,18 @@ Inspect any `.xsd` file — or jump directly to the schema referenced by an open
 
 Interactive XMLSpy-style SVG diagram supporting multi-file `xs:include`, `xs:import`, and XSD 1.1 `xs:override` schemas, arbitrary-depth nested `sequence`/`choice`/`all` compositors, chamfered `<group ref>` pills, dashed complexType enclosures, attribute drawers, and inline documentation.
 
-### Delft-FEWS / XMLSpy Classic Theme (with Inline Docs & Attributes)
+### XMLSpy Classic Theme (with Inline Docs & Attributes)
 
-![XSD Diagram View in Delft-FEWS Classic theme with inline Docs and Attributes](../../vscode-extension/resources/screenshots/schema-diagram-docs-attrs-classic.png)
+![XSD Diagram View in XMLSpy Classic theme with inline Docs and Attributes](../../vscode-extension/resources/screenshots/schema-diagram-docs-attrs-classic.png)
 
-### Compact Structure View (Delft-FEWS Classic & Theme: VS Code Light)
+### Compact Structure View (XMLSpy Classic & Theme: VS Code Light)
 
-![XSD Diagram View compact structure in Delft-FEWS Classic theme](../../vscode-extension/resources/screenshots/schema-diagram-classic.png)
+![XSD Diagram View compact structure in XMLSpy Classic theme](../../vscode-extension/resources/screenshots/schema-diagram-classic.png)
 
 ![XSD Diagram View in Theme: VS Code Light](../../vscode-extension/resources/screenshots/schema-diagram-vscode-light.png)
 
-- **Navigation**: Click any element, compositor, or attributes drawer; use **Arrow Keys** to traverse the diagram (including collapsed nodes and attributes), and `+` / `-` to expand or collapse at the cursor.
-- **Toolbar**: Switch between `Diagram`, `List`, and `Grid`; choose any global `Component` (elements, complexTypes, groups); search elements/types/docs; toggle `Docs` and `Attrs`; zoom (`-`, `+`, `Fit`); run `Sample XML`, `SVG`, or `HTML Docs`; select the Diagram Color Theme (`Theme: VS Code`, `Delft-FEWS / XMLSpy Classic`, `Light (Visual Studio)`, `Dark (Visual Studio)`, `High Contrast`); navigate via the live path breadcrumb.
+- **Navigation**: Click any element, compositor, or attributes drawer; use **Arrow Keys** to traverse the diagram (including collapsed nodes and attributes), and `+` / `-` to expand or collapse at the cursor (the toggled node stays anchored in view).
+- **Toolbar**: Switch consistently between **`List`**, **`Diagram`**, **`Grid`**, and **`Text`** (matching the Read-Only XSD Grid View and `.xsd` tab icons); choose any global `Component` (elements, complexTypes, groups); search elements/types/docs; toggle `Docs` and `Attrs`; zoom (`-`, `+`, `Fit`, `100%`); run `Sample XML`, `SVG`, or `HTML Docs`; select the Diagram Color Theme (`Theme: VS Code`, `XMLSpy Classic`, `Light (Visual Studio)`, `Dark (Visual Studio)`, `High Contrast`); navigate via the live path breadcrumb. Right-click any optional toolbar button or toggle to hide/disable it and jump to its setting.
 - **Right-Click Context Menu**: Copy XPath, jump to XSD source line in Text View, switch to List/Grid/Text View, Generate Sample XML, or Export HTML Docs.
 
 ## XSD List View
@@ -46,10 +46,13 @@ Click **HTML Docs** in the Schema Viewer toolbar (or right-click any `.xsd` → 
 
 - **Documentation Scope**: Export either the **Selected element subtree** (including Parent Schema XPath and source `file.xsd:line`) or the **Complete schema**.
 - **Structure Diagrams**: Toggle embedded inline SVG structure diagrams and nested child element diagrams.
+- **Layout Density**: Choose **`Comfortable`** (generous vertical spacing) or **`Compact`** (tighter line height, compact inline SVG diagrams with reduced block spacing, and minimal borders for dense reference sheets). The exported HTML page also includes a live **Compact / Comfortable Spacing** toggle button in its toolbar so readers can switch anytime offline. Default configurable via `xmlVisualEditor.schemaViewer.htmlDocsDensity`.
 - **HTML & Diagram Color Theme**: Choose any color theme with live visual swatches (pre-selected to your active Diagram View theme). Styles both the HTML page and all embedded SVGs.
-- **Suggested Filename Preview**: Reflects your selections with an `-xve.html` suffix (e.g., `grids-gridCorners-docs-diagrams-xve.html`).
+- **Suggested Filename Preview**: Reflects your selections with an `-xve.html` suffix (e.g., `schema-element-docs-diagrams-xve.html`). The save dialog remembers your last chosen export directory across sessions (and never defaults to the extension's internal `schema-cache` folder).
 
-![Exported standalone offline HTML documentation in Delft-FEWS Classic theme](../../vscode-extension/resources/screenshots/html-docs-output-classic.png)
+![Exported standalone offline HTML documentation in XMLSpy Classic theme](../../vscode-extension/resources/screenshots/html-docs-output-classic.png)
+
+![Side-by-side comparison of Comfortable versus Compact HTML schema documentation showing tighter SVG diagrams and minimal borders](../../vscode-extension/resources/screenshots/html-docs-comfortable-vs-compact-light.png)
 
 The generated single-file `.html` works 100% offline with zero external dependencies, featuring a sticky left sidebar (**Document Outline** + **Components Overview**), filter box, **Expand All / Collapse All / Expand to Level 2** controls, direct element cross-reference links with highlight-on-jump, and crisp inline SVG diagrams.
 

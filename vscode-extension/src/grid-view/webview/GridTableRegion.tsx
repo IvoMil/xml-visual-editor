@@ -54,7 +54,7 @@ export interface TableRegionProps {
   selection: GridSelectionModel;
   tableRuns?: readonly GridTableRunUnion[];
   /** When true (single non-repeated container toggled into 1-row table mode,
-   *  e.g. <timeSeriesModifiersDisplayConfig>), the ⊟ icon stays flush-left
+   *  e.g. <settings>), the ⊟ icon stays flush-left
    *  in the container's own column (`depth + 1`) and the table box begins at
    *  column `depth + 2` — aligned with its Tree Mode OFF children. */
   externalGutter?: boolean;
@@ -483,6 +483,7 @@ export function GridTableRegion(props: TableRegionProps): JSX.Element | null {
       <div
         class={`g-table-box${sectionSelected ? ' section-selected' : ''}`}
         data-row-tag={rowTagName}
+        data-table-key={iconKey || `${parentNodeId}::${rowTagName}`}
         data-can-freeze={effectiveCols.length >= 3 ? '1' : '0'}
         style={{ gridColumn: `${depth + (externalGutter ? 2 : 1)} / -1`, display: 'grid', gridTemplateColumns: colTracks }}
       >

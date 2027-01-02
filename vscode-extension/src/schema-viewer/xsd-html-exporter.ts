@@ -22,6 +22,7 @@ export interface HtmlDocExportOptions {
   includeChildDiagrams: boolean;
   diagramTheme: ResolvedDiagramThemeId;
   scope: 'full' | 'subtree';
+  layoutDensity?: 'comfortable' | 'compact';
   parentXPath?: string;
   sourceSchemaFile?: string;
   sourceSchemaLine?: number;
@@ -138,7 +139,7 @@ function renderElementSection(
   const typeAnchor = node.typeName ? `type-${slug(node.typeName)}` : '';
   const children = collectDirectChildElements(node);
 
-  // Deduplicate repeated complex types just like DelftFEWSSchemaDocumentation
+  // Deduplicate repeated complex types across the exported tree
   const isComplexNamed =
     Boolean(node.typeName) && !node.isSimpleContent && (children.length > 0 || node.hasChildren);
   const existingDef =
@@ -166,7 +167,7 @@ function renderElementSection(
     (level === 1 || options.includeChildDiagrams);
 
   const diagramHtml = showDiagram
-    ? `<div class="diagram"><div class="diagram-box">${renderStaticSchemaSvg(node, false)}</div><div class="diagram-caption">Structure diagram for ${esc(node.name)}</div></div>`
+    ? `<div class="diagram"><div class="diagram-box">${renderStaticSchemaSvg(node, false, false)}${renderStaticSchemaSvg(node, false, true)}</div><div class="diagram-caption">Structure diagram for ${esc(node.name)}</div></div>`
     : '';
 
   const attrsHtml =
@@ -233,8 +234,8 @@ function renderComponentRow(
 }
 
 /**
- * Pure generator producing a 100% self-contained DelftFEWSSchemaDocumentation-style
- * HTML document with left sticky sidebar (Document Outline first, Components Overview
+ * Pure generator producing a 100% self-contained offline HTML schema documentation
+ * page with left sticky sidebar (Document Outline first, Components Overview
  * below it), Expand All / Collapse All / Expand to Level 2 buttons, optional partial-subtree
  * parent XPath context, and embedded themed SVG diagrams.
  */
@@ -244,6 +245,7 @@ export function renderStandaloneXsdHtml(
   options: HtmlDocExportOptions,
 ): string {
   const palette = getDiagramThemePalette(options.diagramTheme);
+  const density = options.layoutDensity === 'compact' ? 'compact' : 'comfortable';
   const entries = selectComponentsForExport(overview, rootNode, options.scope);
   const generatedAt = new Date().toISOString().slice(0, 10);
   const pageTitle =
@@ -347,11 +349,33 @@ export function renderStandaloneXsdHtml(
   .kind-group, .kind-dot.kind-group { background: #B45309; }
   .footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.85em; }
   .hidden { display: none !important; }
+  body[data-density="compact"] { font-size: 13px; line-height: 1.32; }
+  body[data-density="compact"] aside.sidebar { padding: 10px; }
+  body[data-density="compact"] #toc-filter { padding: 4px 7px; margin-bottom: 8px; }
+  body[data-density="compact"] .sidebar-section { margin-bottom: 10px; }
+  body[data-density="compact"] .toc li { margin: 0; line-height: 1.28; }
+  body[data-density="compact"] .comp-nav-link { padding: 1px 4px; }
+  body[data-density="compact"] main { padding: 12px 18px; }
+  body[data-density="compact"] h1 { font-size: 1.48em; margin: 0 0 6px; }
+  body[data-density="compact"] h2 { font-size: 1.18em; margin: 14px 0 6px; padding-bottom: 3px; }
+  body[data-density="compact"] .schema-info { margin: 4px 0 8px; }
+  body[data-density="compact"] .schema-info td { padding: 1px 10px 1px 0; }
+  body[data-density="compact"] .controls { margin: 6px 0 8px; gap: 6px; }
+  body[data-density="compact"] .controls button { padding: 3px 9px; font-size: 12px; }
+  body[data-density="compact"] .element-item { margin: 3px 0; padding: 4px 8px 4px 10px; }
+  body[data-density="compact"] .element-item details > summary { padding: 0; font-size: 0.98em; }
+  body[data-density="compact"] .meta-line { margin: 1px 0 2px 16px; font-size: 0.82em; }
+  body[data-density="compact"] .doc-text, body[data-density="compact"] .allowed-values { margin: 1px 0 2px 16px; font-size: 0.9em; line-height: 1.3; }
+  body[data-density="compact"] .ref-notice { padding: 3px 8px; margin: 2px 0 2px 16px; }
+  body[data-density="compact"] .attr-section, body[data-density="compact"] .diagram { margin: 3px 0 3px 16px; }
+  body[data-density="compact"] .attr-section-title { margin-bottom: 1px; }
+  body[data-density="compact"] .comp-card { padding: 4px 9px; margin-bottom: 4px; }
+  body[data-density="compact"] .footer { margin-top: 14px; padding-top: 8px; }
   ${buildSvgThemeCss(palette)}
   @media print { aside.sidebar, .controls { display: none; } main { padding: 0; max-width: none; } }
 </style>
 </head>
-<body>
+<body data-density="${density}">
 <aside class="sidebar">
   <input id="toc-filter" type="search" placeholder="Filter outline & components..." />
   <div class="sidebar-section">
@@ -380,6 +404,7 @@ export function renderStandaloneXsdHtml(
     <button type="button" onclick="expandAll()">Expand All</button>
     <button type="button" onclick="collapseAll()">Collapse All</button>
     <button type="button" onclick="expandToLevel(2)">Expand to Level 2</button>
+    <button type="button" id="density-toggle" onclick="toggleDensity()">${density === 'compact' ? 'Comfortable Spacing' : 'Compact Spacing'}</button>
   </div>
   ${bodyTreeHtml}
   ${entries.length > 0 ? `<h2 id="components-overview">Components Overview</h2>${componentsSectionHtml}` : ''}
@@ -390,6 +415,12 @@ export function renderStandaloneXsdHtml(
 <script>
 function expandAll() { document.querySelectorAll('.element-item details').forEach((d) => { d.open = true; }); }
 function collapseAll() { document.querySelectorAll('.element-item details').forEach((d) => { d.open = false; }); }
+function toggleDensity() {
+  const next = document.body.dataset.density === 'compact' ? 'comfortable' : 'compact';
+  document.body.dataset.density = next;
+  const btn = document.getElementById('density-toggle');
+  if (btn) btn.textContent = next === 'compact' ? 'Comfortable Spacing' : 'Compact Spacing';
+}
 function expandToLevel(maxLevel) {
   document.querySelectorAll('.element-item').forEach((el) => {
     const level = parseInt(el.dataset.level || '1', 10);

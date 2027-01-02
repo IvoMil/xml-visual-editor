@@ -4,9 +4,11 @@ import { CursorContext } from '../services/cursor-tracking-service';
 import { getPanelFontCss, getXmlTokenColors } from '../shared/panel-utils';
 import { buildBundledWebviewHtml } from '../shared/webview-html';
 import {
+  AttributesToHostMessage,
   HelperAttributeRow,
   HostToAttributesMessage,
 } from '../shared-protocol/helper-panels-protocol';
+import { handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 
 interface AttributesPanelData {
   element_name: string;
@@ -58,7 +60,15 @@ export class AttributesPanelProvider implements vscode.WebviewViewProvider {
     }
 
     webviewView.webview.onDidReceiveMessage(
-      async (message: { type: string; name?: string; value?: string }) => {
+      async (message: AttributesToHostMessage) => {
+        if (message.type === 'disableFeature') {
+          void handleDisableXveFeature(message.payload);
+          return;
+        }
+        if (message.type === 'openSettings') {
+          void openXveSettings(message.query);
+          return;
+        }
         if (message.type === 'ready') {
           this.sendColors();
           if (this.lastMessage) {

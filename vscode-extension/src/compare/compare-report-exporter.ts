@@ -58,8 +58,12 @@ export function buildCompareCsvReport(
         .join(','),
     );
   }
-  const comment = `# Left: ${meta.leftPath} | Right: ${meta.rightPath} | Generated: ${meta.generatedAtIso}`;
-  return `\uFEFF${comment}\r\n${lines.join('\r\n')}\r\n`;
+  const metaLines = [
+    ['# Left:', meta.leftPath].map(escapeCsv).join(','),
+    ['# Right:', meta.rightPath].map(escapeCsv).join(','),
+    ['# Generated:', meta.generatedAtIso].map(escapeCsv).join(','),
+  ];
+  return `\uFEFF${[...metaLines, ...lines].join('\r\n')}\r\n`;
 }
 
 /** Generates a standalone, offline self-contained HTML semantic diff report with inline char diffs. */

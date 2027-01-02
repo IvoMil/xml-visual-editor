@@ -1,5 +1,5 @@
 import { JSX } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { GridNode } from '../model/grid-node';
 import { GridWebviewStore } from '../model/grid-store';
 import type {
@@ -153,6 +153,7 @@ export function dispatchGridReplace(
 
 export interface GridProStateBundle {
   prefs: GridPreferencesState;
+  hiddenToolbarButtons: string[];
   ctrlHeld: boolean;
   calcScrollNonce: number;
   dirtyKeys: ReadonlySet<string>;
@@ -174,6 +175,7 @@ export function useGridProState(
   onRestoreColumnWidths: (widths: Record<string, number>) => void,
 ): GridProStateBundle {
   const [prefs, setPrefs] = useState<GridPreferencesState>(DEFAULT_PREFS);
+  const [hiddenToolbarButtons, setHiddenToolbarButtons] = useState<string[]>([]);
   const [ctrlHeld, setCtrlHeld] = useState(false);
   const [calcScrollNonce, setCalcScrollNonce] = useState(0);
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(() => new Set());
@@ -205,10 +207,11 @@ export function useGridProState(
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     return store.onHostMessage((msg) => {
       if (msg.type === 'gridPreferences') {
         setPrefs({ ...DEFAULT_PREFS, ...msg.prefs });
+        if (msg.hiddenToolbarButtons) setHiddenToolbarButtons(msg.hiddenToolbarButtons);
         if (msg.dirtyKeys) setDirtyKeys(new Set(msg.dirtyKeys));
         if (msg.columnWidths && Object.keys(msg.columnWidths).length > 0) {
           onRestoreColumnWidths(msg.columnWidths);
@@ -280,6 +283,7 @@ export function useGridProState(
 
   return {
     prefs,
+    hiddenToolbarButtons,
     ctrlHeld,
     calcScrollNonce,
     dirtyKeys,

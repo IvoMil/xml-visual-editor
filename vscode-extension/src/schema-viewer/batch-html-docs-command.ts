@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
@@ -18,10 +19,14 @@ import type {
   SchemaOverview,
 } from '../shared-protocol/schema-viewer-protocol';
 import {
+  normalizeDiagramThemeId,
   resolveDiagramThemeId,
-  type DiagramThemeId,
 } from './model/diagram-theme-palette';
-import { getActiveVsCodeThemeKind } from './xsd-html-export-command';
+import {
+  getActiveVsCodeThemeKind,
+  isExtensionCachePath,
+  LAST_BATCH_HTML_DOCS_DIR_KEY,
+} from './xsd-html-export-command';
 import {
   buildSuggestedHtmlFilename,
   collectDirectChildElements,
@@ -240,6 +245,8 @@ export async function exportBatchXsdHtmlDocumentation(
   schemaService: SchemaService,
   primaryUri?: vscode.Uri,
   selectedUris?: vscode.Uri[],
+  storageState?: vscode.Memento,
+  globalStoragePath?: string,
 ): Promise<void> {
   if (!engineClient.isReady()) {
     void vscode.window.showWarningMessage('XML Visual Editor: Engine is not ready yet.');
@@ -278,11 +285,27 @@ export async function exportBatchXsdHtmlDocumentation(
     return;
   }
 
-  const configuredTheme = vscode.workspace
-    .getConfiguration('xmlVisualEditor', null)
-    .get<DiagramThemeId>('schemaViewer.diagramTheme', 'auto');
+  const configuredTheme = normalizeDiagramThemeId(
+    vscode.workspace
+      .getConfiguration('xmlVisualEditor', null)
+      .get<string>('schemaViewer.diagramTheme', 'auto'),
+  );
   const activeThemeKind = getActiveVsCodeThemeKind();
-  const defaultOutputDir = path.join(discovered.baseDir, 'xve-schema-docs');
+  const cfgDensity = vscode.workspace
+    .getConfiguration('xmlVisualEditor', null)
+    .get<string>('schemaViewer.htmlDocsDensity', 'comfortable');
+  const savedDensity = storageState?.get<string>('xve.htmlDocs.lastDensity');
+  const defaultLayoutDensity: 'comfortable' | 'compact' =
+    (savedDensity ?? cfgDensity) === 'compact' ? 'compact' : 'comfortable';
+  const savedBatchDir = storageState?.get<string>(LAST_BATCH_HTML_DOCS_DIR_KEY);
+  const wsDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const fallbackBase = isExtensionCachePath(discovered.baseDir, globalStoragePath)
+    ? wsDir || os.homedir()
+    : discovered.baseDir;
+  const defaultOutputDir =
+    savedBatchDir && !isExtensionCachePath(savedBatchDir, globalStoragePath) && fs.existsSync(savedBatchDir)
+      ? savedBatchDir
+      : path.join(fallbackBase, 'xve-schema-docs');
 
   const selection = await promptBatchHtmlDocsOptions(extensionUri, {
     schemaFileName: schemas[0].schemaFileName,
@@ -300,11 +323,16 @@ export async function exportBatchXsdHtmlDocumentation(
     defaultScope: 'full',
     defaultIncludeDiagrams: true,
     defaultIncludeChildDiagrams: true,
+    defaultLayoutDensity,
   });
   if (!selection) return;
+  const chosenDensity: 'comfortable' | 'compact' =
+    selection.layoutDensity === 'compact' ? 'compact' : 'comfortable';
+  await storageState?.update('xve.htmlDocs.lastDensity', chosenDensity);
 
   const targetDir = (selection.outputDir || defaultOutputDir).trim();
   await fs.promises.mkdir(targetDir, { recursive: true });
+  await storageState?.update(LAST_BATCH_HTML_DOCS_DIR_KEY, targetDir);
   const resolvedTheme = resolveDiagramThemeId(selection.diagramTheme, activeThemeKind);
 
   const indexEntries: BatchHtmlDocsIndexEntry[] = [];
@@ -347,6 +375,7 @@ export async function exportBatchXsdHtmlDocumentation(
             includeChildDiagrams: selection.includeDiagrams && selection.includeChildDiagrams,
             diagramTheme: resolvedTheme,
             scope: 'full',
+            layoutDensity: chosenDensity,
             sourceSchemaFile: target.schemaFileName,
           };
           const html = renderStandaloneXsdHtml(res.overview, res.rootNode, exportOpts);

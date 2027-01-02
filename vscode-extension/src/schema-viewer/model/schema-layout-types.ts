@@ -8,6 +8,7 @@ export interface LayoutOptions {
   expandedIds: ReadonlySet<string>;
   showInlineDocs: boolean;
   showAttributes: boolean;
+  compact?: boolean;
 }
 
 export interface LayoutBox {

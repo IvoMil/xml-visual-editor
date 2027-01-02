@@ -9,6 +9,7 @@ import { AttributesPanelProvider } from './panels/attributes-panel';
 import { InfoPanelProvider } from './panels/info-panel';
 import { XmlStatusBarController } from './services/xml-status-bar';
 import { XmlCompletionProvider } from './providers/xml-completion-provider';
+import { XmlDoubleClickSuggestController } from './providers/xml-double-click-suggest';
 import { GutterDecorationService } from './services/gutter-decoration-service';
 import { XmlFixProvider } from './providers/xml-fix-provider';
 import { XmlHoverProvider } from './providers/xml-hover-provider';
@@ -168,6 +169,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     { language: 'xml', scheme: 'untitled' },
   ];
   const retain = { webviewOptions: { retainContextWhenHidden: true } };
+  const completionProvider = new XmlCompletionProvider(engineClient, schemaService, (uri) => uri, () => state.insertRequiredMode);
+  const doubleClickSuggest = new XmlDoubleClickSuggestController(engineClient, schemaService, completionProvider);
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
       xmlDocSelector,
@@ -200,9 +203,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerWebviewViewProvider(XPathPanelProvider.viewType, xpathPanelProvider, retain),
     vscode.workspace.registerTextDocumentContentProvider(CANONICAL_DIFF_SCHEME, canonicalDiffProvider),
     vscode.workspace.registerTextDocumentContentProvider(XINCLUDE_PREVIEW_SCHEME, xincludePreviewProvider),
+    doubleClickSuggest,
     vscode.languages.registerCompletionItemProvider(
       xmlDocSelector,
-      new XmlCompletionProvider(engineClient, schemaService, (uri) => uri, () => state.insertRequiredMode),
+      completionProvider,
       '<',
       ' ',
       '"',
@@ -368,7 +372,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       splitViewSync.openSplitView(argUri),
     ),
     vscode.commands.registerCommand('xmlVisualEditor.exportXsdHtmlDocs', (argUri?: vscode.Uri) =>
-      exportXsdHtmlDocumentation(context.extensionUri, engineClient, schemaService, argUri),
+      exportXsdHtmlDocumentation(context.extensionUri, engineClient, schemaService, argUri, undefined, undefined, undefined, context.globalState, context.globalStorageUri.fsPath),
     ),
     vscode.commands.registerCommand('xmlVisualEditor.openSettings', () => {
       state.suppressAutoReveal = true;

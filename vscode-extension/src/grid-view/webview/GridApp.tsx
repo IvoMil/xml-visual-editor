@@ -2,48 +2,25 @@ import { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { computeGridCols } from '../model/compute-grid-cols';
 import { GridWebviewStore } from '../model/grid-store';
-import {
-  collectOrderedColumnIds,
-  collectTableMatrix,
-  handleGridKeyDown,
-} from './grid-keyboard';
+import { collectOrderedColumnIds, collectTableMatrix, handleGridKeyDown } from './grid-keyboard';
 import { applyFillHandleToBottom, applySearchHighlights, startColumnBorderResize } from './grid-drag-fill';
-import {
-  beginCellPointerDrag,
-  buildContextMenuState,
-  buildDoubleClickEditSession,
-  buildInlineValueEditSession,
-  handleGridClickEvent,
-} from './grid-app-handlers';
+import { beginCellPointerDrag, buildContextMenuState, buildDoubleClickEditSession, buildInlineValueEditSession, handleGridClickEvent } from './grid-app-handlers';
 import { runGridShortcutAction } from './grid-shortcut-actions';
-import { extractTableCsvFromDom, extractTableMarkdownFromDom } from './grid-table-csv';
+import { extractTableCsvFromDom, extractTableMarkdownFromDom, resolveActiveTableMarkdownFromDom } from './grid-table-csv';
 import { GridContextMenu, GridContextMenuState } from './GridContextMenu';
+import { GridEmptyState } from './GridEmptyState';
+import { ToolbarContextMenu, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
+import { resolveGridElementPath } from '../model/grid-cell-path';
 import { ActiveColumnFilterPopover, GridColumnFilterPopover } from './GridColumnFilterPopover';
 import { GridInlineEditor, InlineEditSession } from './GridInlineEditor';
 import { GridReplaceBar, GridReplaceScope } from './GridReplaceBar';
 import { GridToolbar } from './GridToolbar';
 import { GridDiagnosticsOverlay, type SmartFixAnchor } from './grid-diagnostics-ui';
-import {
-  GridProModals,
-  collectDocumentTagsAndAttrs,
-  dispatchGridReplace,
-  resolveXPathTableTarget,
-  useGridProState,
-} from './GridProOverlays';
+import { GridProModals, collectDocumentTagsAndAttrs, dispatchGridReplace, resolveXPathTableTarget, useGridProState } from './GridProOverlays';
 import { renderCommentRow, renderTreeNode } from './GridTreeView';
 import { collectDomReplaceTargets, syncGridFocusDecorations } from './grid-focus-dom';
-import {
-  GridColumnFilter,
-  clearTableFiltersForKey,
-  countActiveColumnFilters,
-  updateTableFilterMap,
-} from '../model/grid-column-filter';
-import {
-  type GridSortColumnSpec,
-  cycleTableSortSpecs,
-  setColumnSortSpec,
-  tableSortKey,
-} from './grid-table-shared';
+import { GridColumnFilter, clearTableFiltersForKey, countActiveColumnFilters, updateTableFilterMap } from '../model/grid-column-filter';
+import { type GridSortColumnSpec, cycleTableSortSpecs, setColumnSortSpec, tableSortKey } from './grid-table-shared';
 
 export interface GridAppProps {
   store: GridWebviewStore;
@@ -69,6 +46,7 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   const [tagAttrTarget, setTagAttrTarget] = useState('');
   const [smartFixAnchor, setSmartFixAnchor] = useState<SmartFixAnchor | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
   const pro = useGridProState(store, (widths) => setColumnWidths(new Map(Object.entries(widths))));
 
   const editSessionRef = useRef<InlineEditSession | null>(null);
@@ -192,9 +170,9 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
   const root = store.model.getRoot();
   if (!root) {
     return (
-      <div id="grid-container" ref={containerRef}>
-        <div class="grid-empty">No XML data to display</div>
-      </div>
+      <div class="g-shell"><div id="grid-container" ref={containerRef}>
+        <GridEmptyState store={store} readOnly={store.isReadOnly()} emptyState={store.getEmptyState()} />
+      </div></div>
     );
   }
 
@@ -307,7 +285,8 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         canAddChild={Boolean(activeRowId)} hasSelection={hasSelection} hasCustomWidths={columnWidths.size > 0}
         stickyHeaders={pro.prefs.stickyHeaders} freezeFirstColumn={pro.prefs.freezeFirstColumn}
         showDirtyMarkers={pro.prefs.showDirtyMarkers} dirtyCount={pro.dirtyKeys.size}
-        rowDensity={pro.prefs.rowDensity} errorCount={errorCount} warningCount={warningCount}
+        rowDensity={pro.prefs.rowDensity} hiddenToolbarButtons={pro.hiddenToolbarButtons}
+        errorCount={errorCount} warningCount={warningCount}
         onSearchChange={(q) => { setSearchQuery(q); setActiveMatchIndex(0); }}
         onSearchStep={(delta) => setActiveMatchIndex((i) => i + delta)}
         onToggleReplace={() => setReplaceOpen((prev) => { if (!prev) setTimeout(() => replaceInputRef.current?.focus(), 0); return !prev; })}
@@ -321,12 +300,25 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
         onAddChild={() => runAction('addChild')} onDeleteSelection={() => store.deleteSelection()}
         onCopyXml={() => { const text = store.copySelection('xml'); if (text) void navigator.clipboard?.writeText(text).catch(() => {}); }}
         onCopyValues={() => { const text = store.copySelection('values'); if (text) void navigator.clipboard?.writeText(text).catch(() => {}); }}
+        onCopyMarkdown={() => {
+          if (!containerRef.current) return;
+          const res = resolveActiveTableMarkdownFromDom(containerRef.current, store);
+          if (!res) return;
+          store.postHostMessage({ type: 'copyToClipboard', mode: 'markdown', text: res.markdown });
+          void navigator.clipboard?.writeText(res.markdown).catch(() => {});
+        }}
         onPaste={triggerPasteFromClipboard}
         onExpandFully={() => store.expandFully()} onCollapseUnselected={() => store.collapseUnselected()}
         onOptimalWidths={() => { const empty = new Map<string, number>(); setColumnWidths(empty); persistWidths(empty); }}
         onValidate={() => store.requestValidate()}
         onGenerateSampleXml={store.isReadOnly() ? (): void => store.requestGenerateSampleXml() : undefined}
+        onSwitchXsdView={store.isReadOnly() ? (v): void => {
+          const fc = snap.focusedCell ?? resolveGridElementPath(root.nodeId);
+          if (v === 'text') store.requestSwitchToTextView(fc);
+          else store.requestOpenXsdView(v, fc);
+        } : undefined}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenToolbarMenu={(t) => { setContextMenu(null); setToolbarMenu(t); }}
       />
       <GridDiagnosticsOverlay
         store={store} containerRef={containerRef} anchor={smartFixAnchor}
@@ -433,15 +425,18 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
           onCopyValues={() => { const t = store.copySelection('values'); if (t) void navigator.clipboard?.writeText(t).catch(() => {}); }}
           onExportTableCsv={() => {
             if (!containerRef.current || !contextMenu.tableParentId) return;
-            const res = extractTableCsvFromDom(containerRef.current, contextMenu.tableParentId, contextMenu.rowTagName);
+            const res = extractTableCsvFromDom(containerRef.current, contextMenu.tableParentId, contextMenu.rowTagName, contextMenu.tableKey);
             if (res) store.requestExportTableCsv(res.tableName, res.csvContent);
           }}
           onCopyTableMarkdown={() => {
             if (!containerRef.current || !contextMenu.tableParentId) return;
             const res = extractTableMarkdownFromDom(containerRef.current, contextMenu.tableParentId, contextMenu.rowTagName, {
               rowNodeIds: snap.nodeIds, columnIds: snap.columnIds, cellRange: snap.cellRange,
-            });
-            if (res) void navigator.clipboard?.writeText(res.markdown).catch(() => {});
+            }, contextMenu.tableKey);
+            if (res) {
+              store.postHostMessage({ type: 'copyToClipboard', mode: 'markdown', text: res.markdown });
+              void navigator.clipboard?.writeText(res.markdown).catch(() => {});
+            }
           }}
           onOpenXPathColumn={() => openXPathModal(contextMenu.tableParentId, contextMenu.rowTagName, contextMenu.columnId)}
           onPaste={(pos) => triggerPasteFromClipboard(pos)} onEditCell={() => startInlineEdit()}
@@ -486,6 +481,12 @@ export function GridApp({ store }: GridAppProps): JSX.Element {
       ) : null}
       </div>
       <GridProModals store={store} state={pro} availableTags={availableTags} availableAttrs={availableAttrs} />
+      <ToolbarContextMenu
+        target={toolbarMenu}
+        onDisable={(payload) => store.postHostMessage({ type: 'disableFeature', payload })}
+        onOpenSettings={(query) => store.postHostMessage({ type: 'openSettings', query })}
+        onClose={() => setToolbarMenu(null)}
+      />
     </div>
   );
 }

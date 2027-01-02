@@ -32,7 +32,7 @@ export function mountGridView(
         store.setTreeData(message.tree, message.documentUri, message.readOnly);
         break;
       case 'clearTree':
-        store.clearTree();
+        store.clearTree(message.reason, message.message, message.readOnly);
         break;
       case 'selectNode':
         store.focusNodeById(message.nodeId);

@@ -231,7 +231,7 @@ describe('Batch Formatting, Batch XSD HTML Docs & Smart Well-Formedness Fixes', 
             sourceXmlCount: 0,
           },
         ],
-        'delftFewsClassic',
+        'xmlspyClassic',
       );
       assert.ok(html.includes('id="schemaFilter"'));
       assert.ok(html.includes('Grids &lt;v1&gt;'));

@@ -200,10 +200,50 @@ export class GridViewEditController {
     });
   }
 
+  async handleCreateRootElement(
+    document: vscode.TextDocument,
+    rootName: string,
+    includeXmlDecl = true,
+  ): Promise<boolean> {
+    const clean = rootName.trim();
+    if (!/^[A-Za-z_][\w:.-]*$/.test(clean)) {
+      void vscode.window.showWarningMessage(`Grid Editor: Invalid root element name "${clean}".`);
+      return false;
+    }
+    const existing = document.getText().trim();
+    const xmlDecl = existing.match(/^<\?xml[^?]*\?>/)?.[0] ?? (includeXmlDecl ? '<?xml version="1.0" encoding="UTF-8"?>' : '');
+    const content = xmlDecl ? `${xmlDecl}\n<${clean}>\n</${clean}>\n` : `<${clean}>\n</${clean}>\n`;
+    return this.applyAtomicXmlUpdate(document, content);
+  }
+
   async handlePasteRequest(
     document: vscode.TextDocument,
     msg: Extract<GridToHostMessage, { type: 'pasteRequest' }>,
   ): Promise<boolean> {
+    const rawTrimmed = msg.text.trim();
+    if (document.getText().trim().length === 0 && rawTrimmed.length > 0) {
+      if (rawTrimmed.startsWith('<')) {
+        return this.applyAtomicXmlUpdate(document, msg.text);
+      }
+      if (/^[A-Za-z_][\w:.-]*$/.test(rawTrimmed)) {
+        return this.handleCreateRootElement(document, rawTrimmed, true);
+      }
+      const escXml = (s: string): string =>
+        s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (/[\t\r\n]/.test(rawTrimmed)) {
+        const rows = rawTrimmed
+          .split(/\r?\n/)
+          .filter((l) => l.length > 0)
+          .map((line) => {
+            const cells = line.split('\t').map((c, i) => `    <col${i + 1}>${escXml(c.trim())}</col${i + 1}>`).join('\n');
+            return `  <row>\n${cells}\n  </row>`;
+          })
+          .join('\n');
+        return this.applyAtomicXmlUpdate(document, `<?xml version="1.0" encoding="UTF-8"?>\n<root>\n${rows}\n</root>\n`);
+      }
+      return this.applyAtomicXmlUpdate(document, `<?xml version="1.0" encoding="UTF-8"?>\n<root>${escXml(rawTrimmed)}</root>\n`);
+    }
+
     const position = msg.position ?? 'before';
     const targetRow = msg.target.rowNodeId ?? msg.target.rowNodeIds[0] ?? '';
     const targetCol = msg.target.columnId ?? msg.target.columnIds[0] ?? '';

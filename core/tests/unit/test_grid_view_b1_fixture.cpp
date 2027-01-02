@@ -1,11 +1,7 @@
-// Engine integration tests against resources/sample_files/grid_b1_hybrid_tables.xml.
-//
-// Validates is_hybrid_table_candidate and is_table_candidate on every
-// section in the fixture: pure scalar, one-chevron, all-chevron, nested
-// hybrid, differing attrs (reject), differing children (reject), single
-// child (reject), and multi-run (per-run candidacy).
+// Engine integration tests for hybrid table candidacy across pure scalar,
+// chevron-bearing, nested hybrid, differing attribute/child union, and multi-run
+// sections using a self-contained inline XML document.
 
-#include "test_fixture_helpers.h"
 #include "xmlvisualeditor/services/document_service.h"
 #include "xmlvisualeditor/services/grid_view_service.h"
 #include "xmlvisualeditor/services/service_container.h"
@@ -26,25 +22,59 @@ auto FindChildByName(const GridTreeNode& parent, const std::string& name) -> con
     return nullptr;
 }
 
+constexpr const char* kMultiSectionXml = R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<root>
+  <pureScalar>
+    <row id="1"><name>a</name></row>
+    <row id="2"><name>b</name></row>
+    <row id="3"><name>c</name></row>
+  </pureScalar>
+  <oneChevron>
+    <item id="1"><name>a</name><meta><k>v1</k></meta></item>
+    <item id="2"><name>b</name><meta><k>v2</k></meta></item>
+    <item id="3"><name>c</name><meta><k>v3</k></meta></item>
+  </oneChevron>
+  <allChevron>
+    <entry><a1><x>1</x></a1><b1><y>2</y></b1></entry>
+    <entry><a1><x>3</x></a1><b1><y>4</y></b1></entry>
+    <entry><a1><x>5</x></a1><b1><y>6</y></b1></entry>
+  </allChevron>
+  <nestedHybrid>
+    <item id="1" kind="p"><name>n1</name><meta><sub><v>1</v></sub><sub><v>2</v></sub></meta></item>
+    <item id="2" kind="p"><name>n2</name><meta><sub><v>3</v></sub><sub><v>4</v></sub></meta></item>
+    <item id="3" kind="p"><name>n3</name><meta><sub><v>5</v></sub><sub><v>6</v></sub></meta></item>
+  </nestedHybrid>
+  <diffAttrs>
+    <item id="1" kind="a"><name>x</name><nested><v>1</v></nested></item>
+    <item id="2" kind="b" priority="high"><name>y</name><nested><v>2</v></nested></item>
+    <item id="3" kind="c"><name>z</name><nested><v>3</v></nested></item>
+  </diffAttrs>
+  <diffChildren>
+    <item id="1"><name>x</name><nested><v>1</v></nested></item>
+    <item id="2"><name>y</name><nested><v>2</v></nested></item>
+    <item id="3"><name>z</name><nested><v>3</v></nested><extra>e</extra></item>
+  </diffChildren>
+  <singleChild>
+    <only id="1"><name>solo</name></only>
+  </singleChild>
+  <multiRun>
+    <alpha id="a1" color="red"><data>1</data></alpha>
+    <alpha id="a2" color="blue"><data>2</data></alpha>
+    <beta id="b1" size="10"><info>i1</info></beta>
+    <beta id="b2" size="20"><info>i2</info></beta>
+  </multiRun>
+</root>)xml";
+
 }  // namespace
 
 TEST_CASE("GridViewService hybrid candidacy on multi-section fixture file",
           "[grid_view][hybrid_candidacy][fixture]") {
-    auto fixture = xve::test::FindFixture("resources/sample_files/grid_b1_hybrid_tables.xml");
-    if (fixture.empty()) {
-        WARN("grid_b1_hybrid_tables.xml fixture not found — skipping "
-             "(private-only fixture, excluded from public repo by .publicignore)");
-        return;
-    }
-
     ServiceContainer container;
     container.Initialize();
     auto* doc_service = container.GetDocumentService();
     auto* grid_service = container.GetGridViewService();
 
-    auto xml = xve::test::ReadFileToString(fixture);
-    REQUIRE_FALSE(xml.empty());
-    auto doc_id = doc_service->OpenDocumentFromString(xml);
+    auto doc_id = doc_service->OpenDocumentFromString(kMultiSectionXml);
     REQUIRE_FALSE(doc_id.empty());
 
     auto tree = grid_service->GetTreeData(doc_id);

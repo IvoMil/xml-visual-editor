@@ -1,5 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useScrollInputToEnd } from '../../shared-ui/use-scroll-end';
 import type { CompareViewMode, CompareWhitespaceMode } from '../../shared-protocol/compare-protocol';
 import type {
   FolderCompareEntry,
@@ -56,6 +57,10 @@ export function FolderCompareApp({ transport }: { transport: FolderCompareTransp
   });
   const [selectedRels, setSelectedRels] = useState<Set<string>>(() => new Set());
   const anchorRelRef = useRef<string | null>(null);
+  const leftDirRef = useRef<HTMLInputElement>(null);
+  const rightDirRef = useRef<HTMLInputElement>(null);
+  useScrollInputToEnd(leftDirRef, leftInput);
+  useScrollInputToEnd(rightDirRef, rightInput);
   const [markOverrides, setMarkOverrides] = useState<Map<string, FolderSyncMark>>(() => new Map());
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; entry: FolderCompareEntry } | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -88,10 +93,7 @@ export function FolderCompareApp({ transport }: { transport: FolderCompareTransp
     transport.postMessage({ type: 'updateOptions', options: next });
   };
 
-  const visibleEntries = useMemo(
-    () => state.entries.filter((e) => showFilters[e.status]),
-    [state.entries, showFilters],
-  );
+  const visibleEntries = useMemo(() => state.entries.filter((e) => showFilters[e.status]), [state.entries, showFilters]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, FolderCompareEntry[]>();
@@ -113,10 +115,7 @@ export function FolderCompareApp({ transport }: { transport: FolderCompareTransp
   const getMark = (entry: FolderCompareEntry): FolderSyncMark =>
     markOverrides.get(entry.relPath) ?? defaultMarkForEntry(entry, opts.asymmetric);
 
-  const selectedEntries = useMemo(
-    () => visibleEntries.filter((e) => selectedRels.has(e.relPath)),
-    [visibleEntries, selectedRels],
-  );
+  const selectedEntries = useMemo(() => visibleEntries.filter((e) => selectedRels.has(e.relPath)), [visibleEntries, selectedRels]);
 
   const applyMark = (
     targets: FolderCompareEntry[],
@@ -237,10 +236,12 @@ export function FolderCompareApp({ transport }: { transport: FolderCompareTransp
       <div class="fc-header">
         <div class="fc-path-row">
           <input
+            ref={leftDirRef}
             type="text"
             class="fc-dir-input"
             data-testid="fc-left-dir"
             value={leftInput}
+            title={leftInput}
             placeholder="Left folder path…"
             onInput={(e) => setLeftInput(e.currentTarget.value)}
           />
@@ -259,10 +260,12 @@ export function FolderCompareApp({ transport }: { transport: FolderCompareTransp
             <SwapSidesIcon size={14} />
           </button>
           <input
+            ref={rightDirRef}
             type="text"
             class="fc-dir-input"
             data-testid="fc-right-dir"
             value={rightInput}
+            title={rightInput}
             placeholder="Right folder path…"
             onInput={(e) => setRightInput(e.currentTarget.value)}
           />

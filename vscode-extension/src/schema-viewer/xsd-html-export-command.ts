@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { EngineClient } from '../engine/engine-client';
@@ -17,8 +18,8 @@ import type {
   SchemaOverview,
 } from '../shared-protocol/schema-viewer-protocol';
 import {
+  normalizeDiagramThemeId,
   resolveDiagramThemeId,
-  type DiagramThemeId,
 } from './model/diagram-theme-palette';
 import {
   buildSuggestedHtmlFilename,
@@ -142,6 +143,40 @@ function promptHtmlDocsExportOptions(
   });
 }
 
+export const LAST_HTML_DOCS_DIR_KEY = 'xve.htmlDocs.lastExportDir';
+export const LAST_BATCH_HTML_DOCS_DIR_KEY = 'xve.htmlDocs.lastBatchExportDir';
+export const LAST_HTML_DOCS_DENSITY_KEY = 'xve.htmlDocs.lastDensity';
+
+/** Returns true when `targetPath` points inside VS Code extension storage or a `schema-cache` folder. */
+export function isExtensionCachePath(targetPath: string, globalStoragePath?: string): boolean {
+  if (!targetPath) return false;
+  const norm = path.resolve(targetPath).toLowerCase();
+  if (globalStoragePath) {
+    const storageNorm = path.resolve(globalStoragePath).toLowerCase();
+    if (norm === storageNorm || norm.startsWith(storageNorm + path.sep)) return true;
+  }
+  return norm.split(path.sep).includes('schema-cache');
+}
+
+/** Resolves the default directory for HTML/SVG export, remembering the last user choice and skipping cache dirs. */
+export function resolveDefaultHtmlDocsDir(
+  state?: vscode.Memento,
+  schemaPath?: string,
+  workspaceFallbackDir?: string,
+  globalStoragePath?: string,
+  storageKey = LAST_HTML_DOCS_DIR_KEY,
+): string | undefined {
+  const saved = state?.get<string>(storageKey);
+  if (saved && !isExtensionCachePath(saved, globalStoragePath) && fs.existsSync(saved)) {
+    return saved;
+  }
+  if (schemaPath) {
+    const schemaDir = path.dirname(schemaPath);
+    if (!isExtensionCachePath(schemaDir, globalStoragePath)) return schemaDir;
+  }
+  return workspaceFallbackDir || os.homedir();
+}
+
 export async function exportXsdHtmlDocumentation(
   extensionUri: vscode.Uri,
   engineClient: EngineClient,
@@ -150,6 +185,8 @@ export async function exportXsdHtmlDocumentation(
   knownSchemaId?: string,
   knownSchemaPath?: string,
   partialContext?: PartialExportContext,
+  storageState?: vscode.Memento,
+  globalStoragePath?: string,
 ): Promise<void> {
   if (!engineClient.isReady()) {
     void vscode.window.showWarningMessage('XML engine is not ready yet.');
@@ -183,11 +220,19 @@ export async function exportXsdHtmlDocumentation(
 
   const schemaFileName = schemaPath ? path.basename(schemaPath) : 'schema.xsd';
   const baseName = schemaPath ? path.basename(schemaPath, path.extname(schemaPath)) : 'schema';
-  const configuredTheme = vscode.workspace
-    .getConfiguration('xmlVisualEditor', null)
-    .get<DiagramThemeId>('schemaViewer.diagramTheme', 'auto');
+  const configuredTheme = normalizeDiagramThemeId(
+    vscode.workspace
+      .getConfiguration('xmlVisualEditor', null)
+      .get<string>('schemaViewer.diagramTheme', 'auto'),
+  );
   const activeThemeKind = getActiveVsCodeThemeKind();
   const hasSubtree = Boolean(partialContext && partialContext.elementPath.length > 1);
+  const cfgDensity = vscode.workspace
+    .getConfiguration('xmlVisualEditor', null)
+    .get<string>('schemaViewer.htmlDocsDensity', 'comfortable');
+  const savedDensity = storageState?.get<string>(LAST_HTML_DOCS_DENSITY_KEY);
+  const defaultLayoutDensity: 'comfortable' | 'compact' =
+    (savedDensity ?? cfgDensity) === 'compact' ? 'compact' : 'comfortable';
 
   const selection = await promptHtmlDocsExportOptions(extensionUri, {
     schemaFileName,
@@ -199,8 +244,12 @@ export async function exportXsdHtmlDocumentation(
     defaultScope: hasSubtree ? 'subtree' : 'full',
     defaultIncludeDiagrams: true,
     defaultIncludeChildDiagrams: true,
+    defaultLayoutDensity,
   });
   if (!selection) return;
+  const chosenDensity: 'comfortable' | 'compact' =
+    selection.layoutDensity === 'compact' ? 'compact' : 'comfortable';
+  await storageState?.update(LAST_HTML_DOCS_DENSITY_KEY, chosenDensity);
 
   const resolvedTheme = resolveDiagramThemeId(selection.diagramTheme, activeThemeKind);
   const scope = hasSubtree ? selection.scope : 'full';
@@ -234,6 +283,7 @@ export async function exportXsdHtmlDocumentation(
     includeChildDiagrams: selection.includeDiagrams && selection.includeChildDiagrams,
     diagramTheme: resolvedTheme,
     scope,
+    layoutDensity: chosenDensity,
     parentXPath: scope === 'subtree' && partialContext ? `/${partialContext.elementPath.join('/')}` : undefined,
     sourceSchemaFile:
       (scope === 'subtree' ? partialContext?.sourceFile ?? docRoot.source?.file : undefined) ??
@@ -243,7 +293,14 @@ export async function exportXsdHtmlDocumentation(
 
   const html = renderStandaloneXsdHtml(res.overview, docRoot, exportOpts);
   const defaultFileName = buildSuggestedHtmlFilename(baseName, exportOpts, docRoot.name);
-  const defaultDir = schemaPath ? path.dirname(schemaPath) : undefined;
+  const wsDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const defaultDir = resolveDefaultHtmlDocsDir(
+    storageState,
+    schemaPath,
+    wsDir,
+    globalStoragePath,
+    LAST_HTML_DOCS_DIR_KEY,
+  );
   const htmlFilters: Record<string, string[]> = {};
   htmlFilters['HTML Documentation'] = ['html', 'htm'];
 
@@ -256,6 +313,7 @@ export async function exportXsdHtmlDocumentation(
   if (!target) return;
 
   await fs.promises.writeFile(target.fsPath, html, 'utf8');
+  await storageState?.update(LAST_HTML_DOCS_DIR_KEY, path.dirname(target.fsPath));
   const choice = await vscode.window.showInformationMessage(
     `Exported standalone XSD documentation to ${path.basename(target.fsPath)}.`,
     'Open in Browser',

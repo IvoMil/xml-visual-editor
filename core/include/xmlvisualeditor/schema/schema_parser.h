@@ -66,7 +66,7 @@ public:
     /// Returns the schema's targetNamespace (empty string if none declared).
     auto GetTargetNamespace() const -> std::string;
 
-    /// Returns the namespace prefix bound to targetNamespace on the root schema element (e.g. "fews").
+    /// Returns the namespace prefix bound to targetNamespace on the root schema element (e.g. "app").
     auto GetDefaultPrefix() const -> std::string;
 
     /// Returns all loaded XSD file paths (root schema first, followed by included/imported files).

@@ -16,11 +16,9 @@ import {
 import { XPathHighlightService } from './xpath-highlight-service';
 import { evaluateXPath31, looksLikeXPath31 } from './xpath3-evaluator';
 import { collectXmlFilesForQuery, FolderQueryTarget, runMultiFileXPathQuery } from './xpath-folder-runner';
+import { getHiddenToolbarButtons, handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 import {
-  parseSavedQueriesJson,
-  removeSavedQuery,
-  serializeSavedQueriesJson,
-  upsertSavedQuery,
+  parseSavedQueriesJson, removeSavedQuery, serializeSavedQueriesJson, upsertSavedQuery,
 } from './xpath-query-library';
 
 const HISTORY_STATE_KEY = 'xmlVisualEditor.xpathHistory';
@@ -107,12 +105,12 @@ export class XPathPanelProvider implements vscode.WebviewViewProvider, vscode.Di
   async promptSaveCurrentQuery(): Promise<void> {
     const expr = this.lastExpression.trim() || (await vscode.window.showInputBox({
       prompt: 'XPath 1.0 / 3.1 expression to save',
-      placeHolder: '//regular[matches(@locationId, "^[A-Z]+")]',
+      placeHolder: '//station[matches(@id, "^[A-Z]+")]',
     }))?.trim();
     if (!expr) return;
     const name = (await vscode.window.showInputBox({
       prompt: 'Name for saved XPath query',
-      placeHolder: 'Uppercase grid IDs',
+      placeHolder: 'Uppercase station IDs',
     }))?.trim();
     if (!name) return;
     const pick = await vscode.window.showQuickPick(
@@ -180,13 +178,11 @@ export class XPathPanelProvider implements vscode.WebviewViewProvider, vscode.Di
     if (this.view) void this.view.webview.postMessage(msg);
   }
 
-  private pushConfig(): void {
+  pushConfig(): void {
     this.post({
-      type: 'config',
-      engine: this.engineMode,
-      scope: this.scopeMode,
-      folderPath: this.folderPath,
-      folderGlob: this.folderGlob,
+      type: 'config', engine: this.engineMode, scope: this.scopeMode,
+      folderPath: this.folderPath, folderGlob: this.folderGlob,
+      hiddenToolbarButtons: getHiddenToolbarButtons(),
     });
   }
 
@@ -357,6 +353,8 @@ export class XPathPanelProvider implements vscode.WebviewViewProvider, vscode.Di
         if (saveUri) await fs.promises.writeFile(saveUri.fsPath, msg.text, 'utf-8');
         break;
       }
+      case 'disableFeature': void handleDisableXveFeature(msg.payload); break;
+      case 'openSettings': void openXveSettings(msg.query); break;
     }
   }
 

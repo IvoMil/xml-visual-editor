@@ -1,9 +1,7 @@
 // Performance regression test — asserts gridView.getTreeData (build +
-// direct-to-string serialisation) on SpatialDisplay.xml completes within a
-// generous Debug-build threshold. Tagged [perf] so it can be filtered out of
-// normal CI runs if desired.
+// direct-to-string serialisation) on a large synthetic multi-section XML
+// completes within a generous Debug-build threshold.
 
-#include "test_fixture_helpers.h"
 #include "xmlvisualeditor/services/document_service.h"
 #include "xmlvisualeditor/services/grid_view_service.h"
 #include "xmlvisualeditor/services/service_container.h"
@@ -17,14 +15,29 @@
 
 using namespace xve;
 
-TEST_CASE("GridViewService getTreeData perf on SpatialDisplay.xml", "[gridview][perf]") {
-    auto fixture = xve::test::FindFixture("resources/sample_files/SpatialDisplay.xml");
-    if (fixture.empty()) {
-        WARN("SpatialDisplay.xml fixture not found — skipping perf test");
-        return;
-    }
+namespace {
 
-    const std::string xml = xve::test::ReadFileToString(fixture);
+auto BuildLargeSyntheticXml(int group_count, int items_per_group) -> std::string {
+    std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workspace>\n";
+    xml.reserve(static_cast<std::size_t>(group_count) * static_cast<std::size_t>(items_per_group) * 140U);
+    for (int g = 0; g < group_count; ++g) {
+        xml += "  <group id=\"G" + std::to_string(g) + "\">\n";
+        for (int i = 0; i < items_per_group; ++i) {
+            xml += "    <item id=\"I" + std::to_string(i) + "\" kind=\"layer\">\n"
+                   "      <name>Layer " + std::to_string(g) + "_" + std::to_string(i) + "</name>\n"
+                   "      <value>" + std::to_string(g * 100 + i) + "</value>\n"
+                   "    </item>\n";
+        }
+        xml += "  </group>\n";
+    }
+    xml += "</workspace>\n";
+    return xml;
+}
+
+}  // namespace
+
+TEST_CASE("GridViewService getTreeData perf on large synthetic XML", "[gridview][perf]") {
+    const std::string xml = BuildLargeSyntheticXml(20, 150);
     REQUIRE(!xml.empty());
 
     ServiceContainer container;

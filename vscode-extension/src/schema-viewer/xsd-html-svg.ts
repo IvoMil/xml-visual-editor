@@ -1,4 +1,5 @@
 import type {
+  SchemaAttributeInfo,
   SchemaCompositorNode,
   SchemaElementNode,
 } from '../shared-protocol/schema-viewer-protocol';
@@ -18,10 +19,37 @@ function esc(text: string | undefined): string {
     .replace(/"/g, '&quot;');
 }
 
-function truncateText(text: string, maxWidthPx: number): string {
-  const maxChars = Math.max(8, Math.floor((maxWidthPx - 20) / 6.7));
+function truncateText(text: string, maxWidthPx: number, charWidth = 6.7): string {
+  const maxChars = Math.max(8, Math.floor((maxWidthPx - 20) / charWidth));
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars - 1)}\u2026`;
+}
+
+/** Splits attribute name and type into non-overlapping column budgets inside an attribute box. */
+export function formatAttrColumns(
+  attr: SchemaAttributeInfo,
+  boxWidth: number,
+  compact = false,
+): { nameText: string; typeText: string } {
+  const charW = compact ? 5.9 : 6.4;
+  const availablePx = Math.max(80, boxWidth - 28);
+  const maxTotalChars = Math.max(12, Math.floor(availablePx / charW));
+  const rawName = `@${attr.name}`;
+  const rawType = attr.type || 'string';
+  const minGapChars = 2;
+
+  if (rawName.length + minGapChars + rawType.length <= maxTotalChars) {
+    return { nameText: rawName, typeText: rawType };
+  }
+
+  const budget = Math.max(10, maxTotalChars - minGapChars);
+  const maxNameChars = Math.max(6, Math.min(rawName.length, Math.ceil(budget * 0.56)));
+  const maxTypeChars = Math.max(4, budget - maxNameChars);
+  const nameText =
+    rawName.length > maxNameChars ? `${rawName.slice(0, maxNameChars - 1)}\u2026` : rawName;
+  const typeText =
+    rawType.length > maxTypeChars ? `${rawType.slice(0, maxTypeChars - 1)}\u2026` : rawType;
+  return { nameText, typeText };
 }
 
 function octagonPoints(x: number, y: number, w: number, h: number, c = 4.5): string {
@@ -104,42 +132,51 @@ function renderCompositorSvg(c: CompositorLayoutNode): string {
   );
 }
 
-function renderAttrBoxSvg(box: AttributesLayoutNode): string {
-  const visible = box.attributes.slice(0, 12);
+function renderAttrBoxSvg(box: AttributesLayoutNode, compact = false): string {
+  const headH = compact ? 15 : 18;
+  const rowH = compact ? 13 : 16;
+  const visible = box.attributes.slice(0, 10);
+  const extra = box.attributes.length - visible.length;
   const rows = visible
     .map((attr, idx) => {
-      const rowY = box.y + 18 + idx * 16 + 12;
+      const rowY = box.y + headH + idx * rowH + (compact ? 10 : 12);
       const isReq = attr.use === 'required';
+      const cols = formatAttrColumns(attr, box.width, compact);
       return (
         `<text class="${isReq ? 'svg-dot-req' : 'svg-dot-opt'}" x="${box.x + 6}" y="${rowY}">${isReq ? '\u25cf' : '\u25cb'}</text>` +
-        `<text class="svg-attr-name" x="${box.x + 17}" y="${rowY}">@${esc(attr.name)}</text>` +
-        `<text class="svg-attr-type" x="${box.x + box.width - 6}" y="${rowY}" text-anchor="end">${esc(truncateText(attr.type || 'string', 110))}</text>`
+        `<text class="svg-attr-name" x="${box.x + 16}" y="${rowY}">${esc(cols.nameText)}</text>` +
+        `<text class="svg-attr-type" x="${box.x + box.width - 6}" y="${rowY}" text-anchor="end">${esc(cols.typeText)}</text>`
       );
     })
     .join('');
+  const moreRow =
+    extra > 0
+      ? `<text class="svg-attr-type" x="${box.x + 16}" y="${box.y + box.height - (compact ? 3.5 : 5)}">+${extra} more...</text>`
+      : '';
 
   return (
     `<g>` +
     `<rect class="svg-shadow" x="${box.x + 2}" y="${box.y + 2}" width="${box.width}" height="${box.height}"/>` +
     `<rect class="svg-attr-rect" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}"/>` +
-    `<rect class="svg-attr-head-bg" x="${box.x + 0.5}" y="${box.y + 0.5}" width="${box.width - 1}" height="17"/>` +
-    `<text class="svg-attr-head-txt" x="${box.x + 6}" y="${box.y + 12}">attributes (${box.attributes.length})</text>` +
+    `<rect class="svg-attr-head-bg" x="${box.x + 0.5}" y="${box.y + 0.5}" width="${box.width - 1}" height="${headH - 1}"/>` +
+    `<text class="svg-attr-head-txt" x="${box.x + 6}" y="${box.y + (compact ? 10.5 : 12)}">attributes (${box.attributes.length})</text>` +
     rows +
+    moreRow +
     `</g>`
   );
 }
 
-function renderElementSvg(el: ElementLayoutNode): string {
+function renderElementSvg(el: ElementLayoutNode, compact = false): string {
   const { node } = el;
   const dash = el.isOptional ? ' stroke-dasharray="3.5 2.5"' : '';
   const canToggle = node.hasChildren && !node.isRecursive;
   const prefix = node.prefix ? `${node.prefix}:` : '';
   const full = `${prefix}${node.name}`;
-  const display = truncateText(full, el.width - (node.isSimpleContent ? 8 : 0));
+  const display = truncateText(full, el.width - (node.isSimpleContent ? 8 : 0), compact ? 6.1 : 6.7);
   const showPrefix = Boolean(prefix && display.startsWith(prefix));
   const local = showPrefix ? display.slice(prefix.length) : display;
-  const textX = el.x + (node.isSimpleContent ? 12 : 8);
-  const textY = el.y + 15.5;
+  const textX = el.x + (node.isSimpleContent ? 12 : compact ? 6 : 8);
+  const textY = el.y + el.height / 2 + (compact ? 3.2 : 3.5);
 
   const simpleGlyph = node.isSimpleContent
     ? `<g class="svg-simple-glyph" transform="translate(${el.x + 3},${el.y + 3})"><line x1="0" y1="0.5" x2="6" y2="0.5"/><line x1="0" y1="2.5" x2="4.5" y2="2.5"/><line x1="0" y1="4.5" x2="5.5" y2="4.5"/></g>`
@@ -149,10 +186,10 @@ function renderElementSvg(el: ElementLayoutNode): string {
     : '';
   const toggle = canToggle ? renderToggleSquare(el.x + el.width - 3, el.anchorY, el.isExpanded) : '';
   const card = el.cardinality
-    ? `<text class="svg-card" x="${el.x + el.width - 4}" y="${el.y + el.height + 11}" text-anchor="end">${esc(el.cardinality)}</text>`
+    ? `<text class="svg-card" x="${el.x + el.width - 4}" y="${el.y + el.height + (compact ? 9 : 11)}" text-anchor="end">${esc(el.cardinality)}</text>`
     : '';
   const docs = el.docLines
-    .map((line, idx) => `<text class="svg-doc" x="${el.x + 2}" y="${el.docY + 10 + idx * 13}">${esc(line)}</text>`)
+    .map((line, idx) => `<text class="svg-doc" x="${el.x + 2}" y="${el.docY + 10 + idx * (compact ? 11 : 13)}">${esc(line)}</text>`)
     .join('');
 
   return (
@@ -174,7 +211,7 @@ function renderElementSvg(el: ElementLayoutNode): string {
 /**
  * Collects expanded IDs for a focused 1-level-deep diagram of `rootNode`
  * (expanding `rootNode` and its direct compositors/groups, while keeping child
- * elements collapsed with `[+]` badges — matching DelftFEWSSchemaDocumentation).
+ * elements collapsed with `[+]` badges).
  */
 function collectOneLevelExpandedIds(rootNode: SchemaElementNode): Set<string> {
   const ids = new Set<string>([rootNode.id]);
@@ -191,24 +228,27 @@ function collectOneLevelExpandedIds(rootNode: SchemaElementNode): Set<string> {
 export function renderStaticSchemaSvg(
   rootNode: SchemaElementNode,
   showInlineDocs = false,
+  compact = false,
 ): string {
   const expandedIds = collectOneLevelExpandedIds(rootNode);
   const layout = computeSchemaLayout(rootNode, {
     expandedIds,
     showInlineDocs,
     showAttributes: true,
+    compact,
   });
 
   const w = Math.ceil(layout.width);
   const h = Math.ceil(layout.height);
+  const svgClass = compact ? 'xve-svg-compact' : 'xve-svg-diagram';
   const parts: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="xve-svg-diagram">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="${svgClass}">`,
   ];
 
   for (const enc of layout.enclosures) {
     parts.push(
       `<rect class="svg-enclosure" x="${enc.x}" y="${enc.y}" width="${enc.width}" height="${enc.height}" stroke-dasharray="7 4"/>` +
-        `<text class="svg-enclosure-label" x="${enc.x + 8}" y="${enc.y + 15}">${esc(enc.label)}</text>`,
+        `<text class="svg-enclosure-label" x="${enc.x + (compact ? 6 : 8)}" y="${enc.y + (compact ? 11.5 : 15)}">${esc(enc.label)}</text>`,
     );
   }
   for (const c of layout.connectors) {
@@ -216,9 +256,9 @@ export function renderStaticSchemaSvg(
       `<line class="svg-connector${c.dashed ? ' svg-dashed' : ''}" x1="${c.x1}" y1="${c.y1}" x2="${c.x2}" y2="${c.y2}"/>`,
     );
   }
-  for (const ab of layout.attributeBoxes) parts.push(renderAttrBoxSvg(ab));
+  for (const ab of layout.attributeBoxes) parts.push(renderAttrBoxSvg(ab, compact));
   for (const comp of layout.compositors) parts.push(renderCompositorSvg(comp));
-  for (const el of layout.elements) parts.push(renderElementSvg(el));
+  for (const el of layout.elements) parts.push(renderElementSvg(el, compact));
 
   parts.push('</svg>');
   return parts.join('\n');
@@ -228,14 +268,31 @@ export function buildSvgThemeCss(p: DiagramThemePalette): string {
   return `
   .diagram-box { display: inline-block; max-width: 100%; overflow-x: auto; background: ${p.canvasBg}; border: 1px solid var(--border-color); border-radius: 4px; padding: 8px; }
   .xve-svg-diagram { display: block; font-family: 'Segoe UI', system-ui, sans-serif; }
+  .xve-svg-compact { display: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body[data-density="compact"] .xve-svg-diagram { display: none; }
+  body[data-density="compact"] .xve-svg-compact { display: block; }
+  body[data-density="compact"] .diagram-box { border: none; border-radius: 0; padding: 0; background: transparent; }
+  body[data-density="compact"] .diagram-caption { margin-top: 1px; font-size: 0.76em; }
+  body[data-density="compact"] .element-item { background: transparent; border-radius: 0; border-left-width: 2px; margin: 2px 0; padding: 2px 4px 2px 8px; }
+  body[data-density="compact"] .element-item.level-2 { margin-left: 8px; }
+  body[data-density="compact"] .element-item.level-3 { margin-left: 16px; }
+  body[data-density="compact"] .element-item.level-4 { margin-left: 24px; }
+  body[data-density="compact"] .element-item.level-5 { margin-left: 32px; }
+  body[data-density="compact"] .comp-card { border: none; border-bottom: 1px solid var(--border-color); border-radius: 0; background: transparent; padding: 3px 4px; margin-bottom: 2px; }
   .svg-shadow { fill: ${p.shadow}; }
+  .xve-svg-compact .svg-shadow { display: none; }
   .svg-enclosure { fill: ${p.enclosureBg}; stroke: ${p.enclosureStroke}; stroke-width: 1; }
+  .xve-svg-compact .svg-enclosure { stroke-opacity: ${p.id === 'highContrast' ? '0.45' : '0'}; rx: 3; }
   .svg-enclosure-label { font-size: 11px; fill: ${p.enclosureLabel}; font-weight: 600; }
+  .xve-svg-compact .svg-enclosure-label { font-size: 10px; }
   .svg-connector { stroke: ${p.connector}; stroke-width: 1.15; fill: none; }
+  .xve-svg-compact .svg-connector { stroke-width: 1; }
   .svg-dashed { stroke-dasharray: 4 3; }
   .svg-elem-rect { fill: ${p.elemBg}; stroke: ${p.elemStroke}; stroke-width: 1.2; }
   .svg-elem-back { fill: ${p.elemBackBg}; stroke: ${p.elemStroke}; stroke-width: 1.1; }
+  .xve-svg-compact .svg-elem-rect, .xve-svg-compact .svg-elem-back, .xve-svg-compact .svg-comp-body, .xve-svg-compact .svg-comp-back, .xve-svg-compact .svg-attr-rect { stroke-width: 0.85; }
   .svg-elem-text { font-size: 12px; font-family: Consolas, 'Segoe UI', monospace; }
+  .xve-svg-compact .svg-elem-text { font-size: 11px; }
   .svg-elem-prefix { fill: ${p.elemPrefix}; }
   .svg-elem-name { fill: ${p.elemText}; font-weight: 600; }
   .svg-simple-glyph line { stroke: ${p.elemPrefix}; stroke-width: 1; }
@@ -249,10 +306,14 @@ export function buildSvgThemeCss(p: DiagramThemePalette): string {
   .svg-attr-rect { fill: ${p.attrBg}; stroke: ${p.attrStroke}; stroke-width: 1; }
   .svg-attr-head-bg { fill: ${p.attrHeaderBg}; }
   .svg-attr-head-txt { font-size: 10.5px; font-weight: 600; fill: ${p.attrHeaderText}; }
+  .xve-svg-compact .svg-attr-head-txt { font-size: 9.5px; }
   .svg-attr-name { font-size: 11px; fill: ${p.attrName}; font-family: Consolas, monospace; font-weight: 600; }
+  .xve-svg-compact .svg-attr-name { font-size: 10px; }
   .svg-attr-type { font-size: 10.5px; fill: ${p.attrType}; font-family: Consolas, monospace; }
+  .xve-svg-compact .svg-attr-type { font-size: 9.5px; }
   .svg-dot-req { font-size: 9px; fill: ${p.reqDot}; }
   .svg-dot-opt { font-size: 9px; fill: ${p.optDot}; }
   .svg-card { font-size: 10px; fill: ${p.cardText}; font-family: Consolas, monospace; }
+  .xve-svg-compact .svg-card { font-size: 9px; }
   .svg-doc { font-size: 10.5px; fill: ${p.docText}; }`;
 }

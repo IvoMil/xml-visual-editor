@@ -102,7 +102,7 @@ export function GridXPathColumnModal({
               style={{ flex: 1, fontFamily: 'var(--vscode-editor-font-family, Consolas, monospace)' }}
               data-testid="xpath-col-expr"
               value={expr}
-              placeholder="e.g. rows * columns  or  concat('FEWS_', @id)"
+              placeholder="e.g. rows * columns  or  concat('ITEM_', @id)"
               onInput={(e) => setExpr(e.currentTarget.value)}
               onKeyDown={(e) => {
                 e.stopPropagation();
@@ -125,7 +125,7 @@ export function GridXPathColumnModal({
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '11px' }}>
             <span style={{ opacity: 0.75 }}>Examples:</span>
-            {['rows * columns', "concat('FEWS_', @id)", 'string-length(notes)', 'normalize-space(name)'].map(
+            {['rows * columns', "concat('ITEM_', @id)", 'string-length(notes)', 'normalize-space(name)'].map(
               (sample) => (
                 <button
                   key={sample}

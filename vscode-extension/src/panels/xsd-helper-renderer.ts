@@ -35,7 +35,7 @@ export function buildXsdAttributesPayload(snapshot: XsdHelperSnapshot): {
     };
   });
 
-  // Also include extra attributes present on the tag (e.g. xmlns:fews on <xs:schema>)
+  // Also include extra attributes present on the tag (e.g. xmlns:app on <xs:schema>)
   for (const [k, v] of Object.entries(currentAttributes)) {
     if (seen.has(k)) continue;
     rows.push({

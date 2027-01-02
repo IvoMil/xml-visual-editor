@@ -83,7 +83,11 @@ describe('Split View Sync Precision, Compare Pro & Folder Semantic Compare', () 
     };
 
     const csv = buildCompareCsvReport(meta, sampleDiffs);
-    assert.ok(csv.startsWith('\uFEFF# Left:'));
+    const csvLines = csv.replace(/^\uFEFF/, '').split('\r\n');
+    assert.strictEqual(csvLines[0], '# Left:,C:\\a\\Grids.xml');
+    assert.strictEqual(csvLines[1], '# Right:,C:\\b\\Grids2.xml');
+    assert.strictEqual(csvLines[2], '# Generated:,2026-12-31T12:00:00Z');
+    assert.ok(csvLines[3].startsWith('Diff#,Kind,NodeKind,XPath'));
     assert.ok(csv.includes('/grids/regular[1]/rows'));
 
     const html = buildCompareHtmlReport(meta, sampleDiffs, 'dark');
@@ -133,6 +137,11 @@ describe('Split View Sync Precision, Compare Pro & Folder Semantic Compare', () 
       assert.strictEqual(byName.get('onlyR.xml')?.status, 'unique-right');
 
       const csv = buildFolderCompareCsvReport(leftDir, rightDir, entries);
+      const fcLines = csv.replace(/^\uFEFF/, '').split('\r\n');
+      assert.ok(fcLines[0].startsWith('# Left:,'));
+      assert.ok(fcLines[1].startsWith('# Right:,'));
+      assert.ok(fcLines[2].startsWith('# Generated:,'));
+      assert.ok(fcLines[3].startsWith('RelativePath,Status,DiffCount'));
       assert.ok(csv.includes('onlyL.xml'));
       const html = buildFolderCompareHtmlReport(leftDir, rightDir, entries, 'light');
       assert.ok(html.includes('Folder Semantic Compare Report'));

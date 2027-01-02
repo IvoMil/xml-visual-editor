@@ -31,6 +31,12 @@ Typing `<`, attribute spaces, or element values opens schema-driven IntelliSense
 - **Visual Hierarchy**: Required elements (`● name`, `1..1 req`), optional elements (`○ name`), already-present elements (muted `✓ name`, still insertable for in-place edits), and compositor headers (`◇ choice`, `▷ sequence`) are rendered with nested tree connectors (`│`, `├`, `└`).
 - **Insert Required Mode**: Toggle the lightning-bolt icon in the tab header to automatically expand newly inserted elements with all mandatory child elements and attributes.
 - **Attribute & Value Completions**: Lists allowed attributes (marking required ones first), XSD enumerations, and `xs:boolean` values with inline documentation.
+- **Double-Click Auto-Suggest**: Double-click an existing element tag name, attribute name, enumerated/boolean attribute value, or enumerated/boolean leaf text value to automatically open schema suggestions with the current value preselected (renaming an element tag updates its matching closing/opening tag automatically; free-text non-enum values stay ready to type with no popup). Toggle via `xmlVisualEditor.editor.suggestOnDoubleClick`.
+
+| Element Tag | Attribute Name | Enum / Boolean Value |
+| :---: | :---: | :---: |
+| ![Double-click element tag auto-suggest](../../vscode-extension/resources/screenshots/text-view-double-click-element-light.png) | ![Double-click attribute name auto-suggest](../../vscode-extension/resources/screenshots/text-view-double-click-attr-light.png) | ![Double-click boolean/enum value auto-suggest](../../vscode-extension/resources/screenshots/text-view-double-click-value-light.png) |
+- **Inspecting Documentation in the Dropdown**: VS Code's IntelliSense popup updates its right-hand documentation panel when navigating with `↑` / `↓` (press `Ctrl+Space` once to keep it expanded automatically). To browse schema docs using mouse hover without inserting, hover items in the **Elements** or **Attributes** sidebar panels.
 - **Font Customization**: Adjust via `xmlVisualEditor.completion.fontSize` and `xmlVisualEditor.completion.fontFamily`.
 
 ## Schema Hover Documentation
@@ -51,6 +57,7 @@ XVE provides native XML document symbols for VS Code's Outline view, top-of-edit
 | **Linked Tag Rename** | `xmlVisualEditor.editor.enableLinkedTagRename` (`true`) |
 | **Go to Schema Definition (`F12` / `Ctrl+Click`)** | `xmlVisualEditor.editor.enableGoToDefinition` (`true`) |
 | **Outline, Breadcrumbs & Folding** | `xmlVisualEditor.editor.enableOutlineAndBreadcrumbs` (`true`) |
+| **Double-Click Auto-Suggest** | `xmlVisualEditor.editor.suggestOnDoubleClick` (`true`) |
 | **Tag Autoclose** | `xmlVisualEditor.autoCloseTag` (`true`) |
 
 ## Context Menu, Formatting & Navigation

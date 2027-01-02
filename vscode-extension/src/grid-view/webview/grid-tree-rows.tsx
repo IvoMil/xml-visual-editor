@@ -14,17 +14,27 @@ export function hasSeparateTextValueRow(node: GridNode): boolean {
 export function IndentCells({
   depth,
   offIconKey,
+  sectionStartDepth,
 }: {
   depth: number;
   offIconKey?: string;
+  sectionStartDepth?: number;
 }): JSX.Element {
   const out: JSX.Element[] = [];
   for (let k = 1; k <= depth; k++) {
     const isOffSlot = offIconKey !== undefined && k === depth;
+    const inSec = sectionStartDepth !== undefined && k > sectionStartDepth;
+    const isLeftEdge = sectionStartDepth !== undefined && k === sectionStartDepth + 1;
+    const cls = [
+      'g-indent',
+      isOffSlot ? 'g-tm-off-gutter' : '',
+      inSec ? 'in-section-selected' : '',
+      isLeftEdge ? 'in-section-left-edge' : '',
+    ].filter(Boolean).join(' ');
     out.push(
       <span
         key={`i-${k}`}
-        class={isOffSlot ? 'g-indent g-tm-off-gutter' : 'g-indent'}
+        class={cls}
         data-ancestor-expanded="1"
         style={{ gridColumn: `${k} / ${k + 1}` }}
       >
@@ -56,6 +66,7 @@ export function renderCommentRow(
   selection: GridSelectionModel,
   key: string,
   ancestorSelected = false,
+  sectionStartDepth?: number,
 ): JSX.Element {
   const isSel = selection.hasRow(comment.nodeId);
   return (
@@ -67,7 +78,7 @@ export function renderCommentRow(
       data-depth={depth}
       style={{ '--depth': depth }}
     >
-      <IndentCells depth={depth} />
+      <IndentCells depth={depth} sectionStartDepth={ancestorSelected ? sectionStartDepth : undefined} />
       <span class="g-cell c-comment g-editable" style={{ gridColumn: `${depth + 1} / -1` }}>
         <span class="expand-spacer" />
         <span class="node-icon comment-icon">{'<!--'}</span>
@@ -100,6 +111,7 @@ export function renderAttributeRows(
   gridPro?: GridProRenderOptions,
   readOnly?: boolean,
   ancestorSelected = false,
+  sectionStartDepth?: number,
 ): JSX.Element[] {
   return node.attributes.map((attr, idx) => {
     const attrId = `${node.nodeId}/@${attr.name}`;
@@ -114,7 +126,11 @@ export function renderAttributeRows(
         data-depth={depth}
         style={{ '--depth': depth } as StyleObj}
       >
-        <IndentCells depth={depth} offIconKey={idx === 0 ? firstRowOffIconKey : undefined} />
+        <IndentCells
+          depth={depth}
+          offIconKey={idx === 0 ? firstRowOffIconKey : undefined}
+          sectionStartDepth={ancestorSelected ? sectionStartDepth : undefined}
+        />
         <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>
           <span class="expand-spacer" />
           <span class="node-icon attribute-icon">=</span>
@@ -141,6 +157,7 @@ export function renderLeafElement(
   onOpenSmartFix?: (anchor: SmartFixAnchor) => void,
   gridPro?: GridProRenderOptions,
   ancestorSelected = false,
+  sectionStartDepth?: number,
 ): JSX.Element {
   const isSel = selection.hasRow(child.nodeId);
   const diag = matchNodeDiagnostics(child, diagnostics);
@@ -154,7 +171,11 @@ export function renderLeafElement(
       data-depth={depth}
       style={{ '--depth': depth }}
     >
-      <IndentCells depth={depth} offIconKey={offIconKey} />
+      <IndentCells
+        depth={depth}
+        offIconKey={offIconKey}
+        sectionStartDepth={ancestorSelected ? sectionStartDepth : undefined}
+      />
       <span
         class={`g-cell c-name${diag.cls}`}
         title={diag.title}
@@ -186,6 +207,7 @@ export function renderTextValueRow(
   depth: number,
   selection: GridSelectionModel,
   ancestorSelected = false,
+  sectionStartDepth?: number,
 ): JSX.Element {
   const textId = `${node.nodeId}/#text`;
   const isTextSel = selection.hasRow(textId);
@@ -198,7 +220,7 @@ export function renderTextValueRow(
       data-depth={depth}
       style={{ '--depth': depth }}
     >
-      <IndentCells depth={depth} />
+      <IndentCells depth={depth} sectionStartDepth={ancestorSelected ? sectionStartDepth : undefined} />
       <span class="g-cell c-name" style={{ gridColumn: `${depth + 1} / ${depth + 2}` }}>
         <span class="expand-spacer" />
         <span class="node-icon text-icon">Abc</span>

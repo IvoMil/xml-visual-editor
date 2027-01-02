@@ -2,7 +2,7 @@ import { GridFocusedCell } from '../../shared-protocol/grid-protocol';
 
 /**
  * Resolve a clicked Grid View row + optional table cell column ID into a clean
- * XML element path (e.g. `['modifierDisplay', 'timeSeriesModifiersDisplayConfig', 'showTablePanel']`)
+ * XML element path (e.g. `['catalog', 'book', 'title']`)
  * for Schema Viewer navigation and Text View sync.
  */
 export function resolveGridElementPath(

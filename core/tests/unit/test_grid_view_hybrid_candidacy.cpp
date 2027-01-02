@@ -4,7 +4,6 @@
 // The parent exposes a per-run union descriptor (attr_union + child_union)
 // via GridTreeNode::table_runs.
 
-#include "test_fixture_helpers.h"
 #include "xmlvisualeditor/services/document_service.h"
 #include "xmlvisualeditor/services/grid_view_service.h"
 #include "xmlvisualeditor/services/service_container.h"
@@ -175,20 +174,47 @@ TEST_CASE("GridViewService hybrid table candidacy - basic shape rules",
 
 TEST_CASE("GridViewService hybrid table candidacy - fixture integration",
           "[grid_view][hybrid_candidacy][fixture]") {
-    auto fixture = xve::test::FindFixture("resources/sample_files/grid_expand_collaps_select.xml");
-    if (fixture.empty()) {
-        WARN("grid_expand_collaps_select.xml fixture not found — skipping "
-             "(private-only fixture, excluded from public repo by .publicignore)");
-        return;
-    }
+    const std::string xml = R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<root>
+  <groupA>
+    <item id="1" kind="a"><name>n1</name><value>1</value><meta k="v"/></item>
+    <item id="2" kind="a"><name>n2</name><value>2</value><meta k="v"/></item>
+    <item id="3" kind="a"><name>n3</name><value>3</value><meta k="v"/></item>
+  </groupA>
+  <groupB>
+    <row id="1"><v>1</v></row>
+    <row id="2"><v>2</v></row>
+  </groupB>
+  <groupC>
+    <series id="s1"><timeStep unit="h"/></series>
+    <series id="s2"><timeStep unit="h"/></series>
+  </groupC>
+  <groupD>
+    <item><v>1</v></item>
+    <!-- split -->
+    <item><v>2</v></item>
+  </groupD>
+  <groupE><only><leaf>1</leaf></only></groupE>
+  <groupF><a>1</a><b>2</b><c>3</c></groupF>
+  <groupG>
+    <pt><x>1</x><y>2</y><z>3</z><row><d>1</d></row></pt>
+    <pt><y>2</y><x>1</x><z>3</z><row><d>2</d></row></pt>
+    <pt><z>3</z><x>1</x><y>2</y><row><d>3</d></row></pt>
+    <pt><x>1</x><z>3</z><y>2</y><row><d>4</d></row></pt>
+    <pt><x>1</x><y>2</y><row><d>5</d></row><z>3</z></pt>
+  </groupG>
+  <groupH>
+    <item><name>a</name><value>1</value><meta><groupH1><x>1</x><x>2</x><x>3</x></groupH1></meta></item>
+    <item><name>b</name><value>2</value><meta><groupH2><x>1</x><x>2</x><x>3</x></groupH2></meta></item>
+    <item><name>c</name><value>3</value><meta><groupH3><x>1</x><x>2</x><x>3</x></groupH3></meta></item>
+  </groupH>
+</root>)xml";
 
     ServiceContainer container;
     container.Initialize();
     auto* doc_service = container.GetDocumentService();
     auto* grid_service = container.GetGridViewService();
 
-    auto xml = xve::test::ReadFileToString(fixture);
-    REQUIRE_FALSE(xml.empty());
     auto doc_id = doc_service->OpenDocumentFromString(xml);
     REQUIRE_FALSE(doc_id.empty());
 

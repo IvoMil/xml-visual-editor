@@ -4,7 +4,7 @@
 
 Query XML documents using **XPath 1.0** (fast C++ engine) or **XPath 2.0 / 3.1** (`fontoxpath` — supporting regex `matches()`, `distinct-values()`, `avg()`, `string-join()`, and `if/then/else`) across the active file, all open XML tabs, or an entire folder.
 
-![XVE XPath running an XPath 3.1 regex query across Grids.xml and Grids2.xml with the Saved Queries drawer open](../../vscode-extension/resources/screenshots/xpath-v230-engine-folder-library-light.png)
+![XVE XPath running an XPath 3.1 regex query across multiple XML files with the Saved Queries drawer open](../../vscode-extension/resources/screenshots/xpath-engine-folder-library-light.png)
 
 ## Engine Selector (`Auto` / `1.0` / `3.1`)
 
@@ -16,22 +16,50 @@ Choose the evaluation engine using the dropdown to the left of the expression ba
 | **`1.0`** | Always runs C++ `pugixml` XPath 1.0 (lowest latency on very large single files). |
 | **`3.1`** | Always runs `fontoxpath` XPath 2.0 / 3.1. |
 
-> Default XML namespaces (such as `xmlns="http://www.wldelft.nl/fews"` in `Grids.xml`) are bound automatically, so you can write `//regular` instead of prefixing every element name.
+> Default XML namespaces (such as `xmlns="https://example.com/stations"`) are bound automatically, so you can write `//station` instead of prefixing every element name.
 
-## Ready-to-Use `Grids.xml` XPath Recipes
+## Ready-to-Use XPath Recipes
 
-If you are new to XPath, copy-paste any expression below into the **XVE XPath** bar:
+If you are new to XPath, expand the self-contained sample XML below, save it as `stations.xml` (or open any XML file of your own), and copy-paste any expression into the **XVE XPath** bar:
+
+<details>
+<summary>Sample XML used in these recipes (<code>stations.xml</code>)</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<stations xmlns="https://example.com/stations" version="1.0">
+  <station id="STN_NORTH" active="true">
+    <name>North Harbor</name>
+    <region>North</region>
+    <elevation>12</elevation>
+  </station>
+  <station id="STN_EAST" active="true">
+    <name>East Bridge</name>
+    <region>East</region>
+    <elevation>45</elevation>
+  </station>
+  <station id="st_west" active="false">
+    <name>West Dock</name>
+    <region>North</region>
+    <elevation>8</elevation>
+  </station>
+</stations>
+```
+
+</details>
 
 | Goal | Expression | Engine |
 |---|---|---|
-| List every `<regular>` grid entry | `//regular` | `1.0` |
-| Find grids with more than 100 rows | `//regular[rows > 100]/@locationId` | `1.0` |
-| Count all regular grids | `count(//regular)` | `1.0` |
-| Find grids whose `locationId` starts with uppercase letters *(regex)* | `//regular[matches(@locationId, '^[A-Z]+')]/@locationId` | `3.1` |
-| List unique coordinate systems (`geoDatum`) | `distinct-values(//geoDatum)` | `3.1` |
-| Compute the average number of rows | `avg(//rows)` | `3.1` |
-| Join all unique `geoDatum` values on one line | `string-join(distinct-values(//geoDatum), ', ')` | `3.1` |
-| Label grids conditionally | `if (count(//regular) > 5) then 'large config' else 'small config'` | `3.1` |
+| List every `<station>` entry | `//station` | `1.0` |
+| Find stations with elevation above 20 | `//station[elevation > 20]/@id` | `1.0` |
+| Count all stations | `count(//station)` | `1.0` |
+| Find stations whose `id` starts with uppercase letters *(regex)* | `//station[matches(@id, '^[A-Z_]+')]/@id` | `3.1` |
+| List unique regions (`region`) | `distinct-values(//region)` | `3.1` |
+| Compute the average elevation | `avg(//elevation)` | `3.1` |
+| Join all unique `region` values on one line | `string-join(distinct-values(//region), ', ')` | `3.1` |
+| Label the file conditionally | `if (count(//station) >= 3) then 'multi-station' else 'small config'` | `3.1` |
+
+![XVE XPath evaluating //station[elevation > 20]/@id on stations.xml in Text View](../../vscode-extension/resources/screenshots/xpath-stations-text-light.png)
 
 ## Query Scopes: Active File, Open Tabs & Folder
 
@@ -50,7 +78,7 @@ Use the scope dropdown next to the input bar:
 ![XVE XPath bottom panel with query history dropdown](../../vscode-extension/resources/screenshots/xpath-history-dropdown-light.png)
 
 - **Saved Query Library (`Library`)**: Click **Library** to open the right-hand drawer, filter saved queries, run any query in one click, or save the current expression (including engine, scope, and glob) to:
-  - **Workspace** (`.vscode/xve-queries.json`, configurable via `xmlVisualEditor.xpath.queriesFile`) — ideal for committing shared team QA checks (for example, Delft-FEWS config audits).
+  - **Workspace** (`.vscode/xve-queries.json`, configurable via `xmlVisualEditor.xpath.queriesFile`) — ideal for committing shared team QA checks.
   - **User** (stored globally across all VS Code workspaces).
 
 ## Results, Live Highlighting & Exports

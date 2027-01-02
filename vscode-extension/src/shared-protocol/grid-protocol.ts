@@ -1,4 +1,5 @@
 import { GridTreeNodeData } from '../grid-view/grid-view-types';
+import type { DisableFeaturePayload } from './toolbar-menu-protocol';
 
 /** Exact focused element/cell inside Grid View (for Schema Viewer & Text View sync). */
 export interface GridFocusedCell {
@@ -112,7 +113,9 @@ export type HostToGridMessage =
     }
   | {
       type: 'clearTree';
-      reason?: string;
+      reason?: 'empty' | 'invalid';
+      message?: string;
+      readOnly?: boolean;
     }
   | {
       type: 'selectNode';
@@ -154,6 +157,7 @@ export type HostToGridMessage =
       prefs: GridPreferencesState;
       columnWidths?: Record<string, number>;
       dirtyKeys?: string[];
+      hiddenToolbarButtons?: string[];
     }
   | {
       type: 'xpathPopulateResult';
@@ -189,7 +193,7 @@ export type GridToHostMessage =
     }
   | {
       type: 'copyToClipboard';
-      mode: 'xml' | 'values';
+      mode: 'xml' | 'values' | 'markdown';
       text: string;
     }
   | {
@@ -373,6 +377,19 @@ export type GridToHostMessage =
   | {
       type: 'saveColumnWidths';
       widths: Record<string, number>;
+    }
+  | {
+      type: 'disableFeature';
+      payload: DisableFeaturePayload;
+    }
+  | {
+      type: 'openSettings';
+      query?: string;
+    }
+  | {
+      type: 'createRootElement';
+      rootName: string;
+      includeXmlDecl?: boolean;
     };
 
 export function createEmptySelectionSnapshot(): GridSelectionSnapshot {

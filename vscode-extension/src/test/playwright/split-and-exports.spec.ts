@@ -97,8 +97,8 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
     const themeSelect = page.locator('[data-sv-action="diagram-theme"]');
     await expect(themeSelect).toBeVisible();
     await page.evaluate(() => document.body.classList.add('vscode-light'));
-    await themeSelect.selectOption('delftFewsClassic');
-    await expect(page.locator('.sv-app')).toHaveAttribute('data-diagram-theme', 'delftFewsClassic');
+    await themeSelect.selectOption('xmlspyClassic');
+    await expect(page.locator('.sv-app')).toHaveAttribute('data-diagram-theme', 'xmlspyClassic');
     const canvasBg = await page.locator('.sv-app').evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(canvasBg).toBe('rgb(254, 253, 224)');
 
@@ -110,7 +110,7 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
       ).__svHarness.getOutgoingMessages(),
     );
     expect(msgs.some((m) => m.type === 'exportHtmlDocs')).toBe(true);
-    expect(msgs.some((m) => m.type === 'setDiagramTheme' && m.theme === 'delftFewsClassic')).toBe(true);
+    expect(msgs.some((m) => m.type === 'setDiagramTheme' && m.theme === 'xmlspyClassic')).toBe(true);
     expect(errors).toEqual([]);
   });
 
@@ -142,7 +142,7 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
           sourceFile: 'grids.xsd',
           sourceLine: 294,
         },
-        defaultDiagramTheme: 'delftFewsClassic',
+        defaultDiagramTheme: 'xmlspyClassic',
         activeVsCodeThemeKind: 'light',
         defaultScope: 'subtree',
         defaultIncludeDiagrams: true,
@@ -154,7 +154,7 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
       'grids-firstCellCenter-docs-diagrams-xve.html',
     );
     await expect(
-      page.locator('input[name="diagramTheme"][value="delftFewsClassic"]'),
+      page.locator('input[name="diagramTheme"][value="xmlspyClassic"]'),
     ).toBeChecked();
 
     await page.locator('input[name="scope"][value="full"]').check();
@@ -200,6 +200,7 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
       includeDiagrams: true,
       includeChildDiagrams: false,
       diagramTheme: 'visualStudioDark',
+      layoutDensity: 'comfortable',
     });
 
     await page.keyboard.press('Escape');
@@ -365,7 +366,7 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
             },
           ],
         },
-        defaultDiagramTheme: 'delftFewsClassic',
+        defaultDiagramTheme: 'xmlspyClassic',
         activeVsCodeThemeKind: 'light',
         defaultScope: 'full',
         defaultIncludeDiagrams: true,
@@ -412,7 +413,8 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
       scope: 'full',
       includeDiagrams: true,
       includeChildDiagrams: true,
-      diagramTheme: 'delftFewsClassic',
+      diagramTheme: 'xmlspyClassic',
+      layoutDensity: 'comfortable',
       outputDir: 'D:/exported-docs',
       generateIndex: true,
     });
@@ -530,6 +532,100 @@ test.describe('One-Click Table CSV Export & XSD HTML Docs Export', () => {
           (m as { fixId?: string }).fixId === 'qf-0',
       ),
     ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('Compact HTML Docs toggles compact borderless SVG diagrams with reduced height', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    const html = renderStandaloneXsdHtml(
+      {
+        schemaId: 's2',
+        title: 'rules.xsd',
+        rootElements: [{ id: 'el:/rules', name: 'rules', kind: 'element' }],
+        complexTypes: [{ id: 'ct:RulesType', name: 'RulesType', kind: 'complexType' }],
+        simpleTypes: [],
+        files: ['rules.xsd'],
+        listEntries: [{ id: 'ct:RulesType', name: 'RulesType', kind: 'complexType' }],
+      },
+      {
+        id: 'el:/rules',
+        name: 'rules',
+        typeName: 'RulesType',
+        minOccurs: 1,
+        maxOccurs: 1,
+        isSimpleContent: false,
+        hasChildren: true,
+        attributes: [
+          { name: 'timeZone', type: 'string', use: 'required' },
+          { name: 'validationRuleSetId', type: 'cfg:stringType', use: 'optional' },
+        ],
+        compositor: {
+          id: 'cmp:r',
+          kind: 'sequence',
+          minOccurs: 1,
+          maxOccurs: 1,
+          children: [
+            {
+              itemKind: 'element',
+              element: {
+                id: 'el:/rules/logLevel',
+                name: 'logLevel',
+                typeName: 'string',
+                minOccurs: 1,
+                maxOccurs: 1,
+                isSimpleContent: true,
+                hasChildren: false,
+                attributes: [],
+              },
+            },
+            {
+              itemKind: 'element',
+              element: {
+                id: 'el:/rules/unit',
+                name: 'unit',
+                typeName: 'string',
+                minOccurs: 1,
+                maxOccurs: 1,
+                isSimpleContent: true,
+                hasChildren: false,
+                attributes: [],
+              },
+            },
+          ],
+        },
+      },
+      {
+        includeDiagrams: true,
+        includeChildDiagrams: true,
+        diagramTheme: 'xmlspyClassic',
+        scope: 'full',
+        layoutDensity: 'compact',
+      },
+    );
+
+    await page.setContent(html);
+    const compactSvg = page.locator('.xve-svg-compact').first();
+    const normalSvg = page.locator('.xve-svg-diagram').first();
+    const diagBox = page.locator('.diagram-box').first();
+
+    await expect(compactSvg).toBeVisible();
+    await expect(normalSvg).toBeHidden();
+    const compactBorder = await diagBox.evaluate((el) => getComputedStyle(el).borderTopWidth);
+    expect(compactBorder).toBe('0px');
+    const compactBox = await compactSvg.boundingBox();
+    expect(compactBox).not.toBeNull();
+
+    // Switch live to Comfortable Spacing
+    await page.locator('#density-toggle').click();
+    await expect(normalSvg).toBeVisible();
+    await expect(compactSvg).toBeHidden();
+    const normalBox = await normalSvg.boundingBox();
+    expect(normalBox).not.toBeNull();
+    expect(compactBox!.height).toBeLessThan(normalBox!.height);
     expect(errors).toEqual([]);
   });
 });

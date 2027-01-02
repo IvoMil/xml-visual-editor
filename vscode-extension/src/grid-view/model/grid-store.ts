@@ -57,6 +57,7 @@ export class GridWebviewStore {
   private lastExpandedNodeId: string | null = null;
   private documentUri = '';
   private readOnly = false;
+  private emptyState: { reason: 'empty' | 'invalid'; message?: string } = { reason: 'empty' };
   private focusedCell: GridFocusedCell | null = null;
   private latestFingerprints = new Map<string, string>();
   private fingerprintsDirty = true;
@@ -78,6 +79,7 @@ export class GridWebviewStore {
   getLastExpandedNodeId(): string | null { return this.lastExpandedNodeId; }
   getDocumentUri(): string { return this.documentUri; }
   isReadOnly(): boolean { return this.readOnly; }
+  getEmptyState(): { reason: 'empty' | 'invalid'; message?: string } { return this.emptyState; }
   getFocusedCell(): GridFocusedCell | null { return this.focusedCell; }
   getDiagnostics(): readonly GridValidationDiagnostic[] { return this.diagnostics; }
   getDiagnosticsForLine(line: number): GridValidationDiagnostic[] { return this.diagnostics.filter((d) => d.line === line); }
@@ -308,7 +310,15 @@ export class GridWebviewStore {
     this.notify();
   }
 
-  clearTree(): void { this.selection.clear(); this.latestFingerprints.clear(); this.fingerprintsDirty = true; this.notify(); }
+  clearTree(reason: 'empty' | 'invalid' = 'empty', message?: string, readOnly?: boolean): void {
+    this.model.clear(); this.selection.clear(); this.cellSelection.clear(); this.focusedCell = null;
+    this.emptyState = { reason, message };
+    if (readOnly !== undefined) this.readOnly = readOnly;
+    this.latestFingerprints.clear(); this.fingerprintsDirty = true; this.notify();
+  }
+  createRootElement(rootName: string, includeXmlDecl = true): void {
+    if (!this.readOnly && rootName.trim()) this.emitToHost?.({ type: 'createRootElement', rootName: rootName.trim(), includeXmlDecl });
+  }
   /** Toggle a single node (or `#group` representative) open/closed immediately. */
   toggleExpand(rawNodeId: string): boolean {
     const node = this.model.findNode(rawNodeId.replace(/#group$/, ''));
@@ -411,17 +421,17 @@ export class GridWebviewStore {
   }
 
   selectSingle(nodeId: string, nodeType = 'element'): void {
+    this.cellSelection.clear();
     this.selection.replaceWith(nodeId);
-    this.captureFingerprints();
-    this.emitSelectionSnapshot();
-    this.emitToHost?.({ type: 'nodeSelected', nodeId, nodeType });
-    this.notify();
+    this.focusedCell = nodeType === 'comment'
+      ? { rowNodeId: nodeId, targetNodeId: nodeId, elementPath: resolveGridElementPath(nodeId.replace(/\/#comment\[\d+\]$/, '')).elementPath, label: '<!--' }
+      : resolveGridElementPath(nodeId);
+    this.captureFingerprints(); this.emitSelectionSnapshot();
+    this.emitToHost?.({ type: 'nodeSelected', nodeId, nodeType }); this.notify();
   }
   extendRowRangeTo(targetId: string, orderedIds: readonly string[]): void {
-    this.selection.extendRangeTo(targetId, orderedIds);
-    this.captureFingerprints();
-    this.emitSelectionSnapshot();
-    this.notify();
+    this.cellSelection.clear(); this.selection.extendRangeTo(targetId, orderedIds);
+    this.captureFingerprints(); this.emitSelectionSnapshot(); this.notify();
   }
   extendColumnByStep(delta: -1 | 1, orderedColumnIds: readonly string[]): void {
     const cur = this.selection.columnActiveCursor;
@@ -434,10 +444,8 @@ export class GridWebviewStore {
   }
   selectAllVisible(allIds: readonly string[]): void {
     if (allIds.length === 0) return;
-    this.selection.selectAll(allIds);
-    this.captureFingerprints();
-    this.emitSelectionSnapshot();
-    this.notify();
+    this.cellSelection.clear(); this.selection.selectAll(allIds);
+    this.captureFingerprints(); this.emitSelectionSnapshot(); this.notify();
   }
   clearSelection(): void {
     if (this.selection.size === 0 && this.selection.columnSize === 0) return;

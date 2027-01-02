@@ -4,6 +4,7 @@
  */
 
 import type { DiagramThemeId } from '../schema-viewer/model/diagram-theme-palette';
+import type { DisableFeaturePayload } from './toolbar-menu-protocol';
 
 export type CompositorKind = 'sequence' | 'choice' | 'all' | 'group';
 export type SchemaViewMode = 'diagram' | 'list';
@@ -134,6 +135,12 @@ export type HostToSchemaViewerMessage =
       theme: DiagramThemeId;
     }
   | {
+      type: 'uiConfig';
+      hiddenToolbarButtons: string[];
+      showInlineDocs: boolean;
+      showAttributes: boolean;
+    }
+  | {
       type: 'expandNodeResult';
       nodeId: string;
       compositor?: SchemaCompositorNode;
@@ -173,4 +180,6 @@ export type SchemaViewerToHostMessage =
   | { type: 'exportSvg'; svgContent: string; suggestedFilename: string }
   | { type: 'exportHtmlDocs' }
   | { type: 'setDiagramTheme'; theme: DiagramThemeId }
-  | { type: 'generateSampleXml'; rootElement?: string };
+  | { type: 'generateSampleXml'; rootElement?: string }
+  | { type: 'disableFeature'; payload: DisableFeaturePayload }
+  | { type: 'openSettings'; query?: string };

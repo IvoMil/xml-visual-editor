@@ -2,7 +2,7 @@
   "name": "xml-visual-editor",
   "displayName": "XML Visual Editor",
   "description": "Full-featured XML & XSD Editor and Viewer: Visual Grid, Split View, XSD Diagrams, XPath, Compare & Validation",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "publisher": "IvoSoft",
   "icon": "resources/icons/icon.png",
   "license": "MIT",
@@ -818,12 +818,17 @@
       "editor/title": [
         {
           "command": "xmlVisualEditor.openTextView",
-          "when": "activeCustomEditorId == xmlVisualEditor.gridView || activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "when": "activeCustomEditorId == xmlVisualEditor.gridView",
           "group": "navigation@01"
         },
         {
           "command": "xmlVisualEditor.openXsdListView",
           "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "group": "navigation@01"
+        },
+        {
+          "command": "xmlVisualEditor.openXsdDiagramView",
+          "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
           "group": "navigation@02"
         },
         {
@@ -842,8 +847,8 @@
           "group": "navigation@04"
         },
         {
-          "command": "xmlVisualEditor.openXsdDiagramView",
-          "when": "(resourceExtname == .xsd && !activeCustomEditorId) || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
+          "command": "xmlVisualEditor.openTextView",
+          "when": "activeCustomEditorId == xmlVisualEditor.schemaViewer || activeCustomEditorId == xmlVisualEditor.schemaDiagramView || activeCustomEditorId == xmlVisualEditor.schemaListView || activeCustomEditorId == xmlVisualEditor.xsdGridView",
           "group": "navigation@04"
         },
         {
@@ -1006,12 +1011,12 @@
           "group": "1_common@3"
         },
         {
-          "command": "xmlVisualEditor.openXsdDiagramView",
+          "command": "xmlVisualEditor.openXsdListView",
           "when": "resourceExtname == .xsd",
           "group": "1_common@1"
         },
         {
-          "command": "xmlVisualEditor.openXsdListView",
+          "command": "xmlVisualEditor.openXsdDiagramView",
           "when": "resourceExtname == .xsd",
           "group": "1_common@2"
         },
@@ -1107,12 +1112,12 @@
       ],
       "editor/context": [
         {
-          "command": "xmlVisualEditor.openXsdDiagramView",
+          "command": "xmlVisualEditor.openXsdListView",
           "when": "resourceExtname == .xsd",
           "group": "1_modification@0"
         },
         {
-          "command": "xmlVisualEditor.openXsdListView",
+          "command": "xmlVisualEditor.openXsdDiagramView",
           "when": "resourceExtname == .xsd",
           "group": "1_modification@1"
         },
@@ -1608,14 +1613,14 @@
             "type": "string",
             "enum": [
               "auto",
-              "delftFewsClassic",
+              "xmlspyClassic",
               "visualStudioLight",
               "visualStudioDark",
               "highContrast"
             ],
             "enumDescriptions": [
               "Follow the active VS Code Color Theme (Select Color Theme)",
-              "Delft-FEWS / XMLSpy Classic (pale-yellow canvas, crisp dark boxes)",
+              "XMLSpy Classic (pale-yellow canvas, crisp dark boxes)",
               "Visual Studio Light",
               "Visual Studio Dark",
               "High Contrast"
@@ -1623,7 +1628,46 @@
             "default": "auto",
             "order": 3,
             "scope": "window",
-            "description": "Color theme for the Interactive XSD Diagram View and exported HTML documentation diagrams. Defaults to following VS Code's active Color Theme."
+            "description": "Color theme for the Interactive XSD Diagram View and exported HTML documentation diagrams. Defaults to following VS Code's active Color Theme (legacy value 'delftFewsClassic' still maps to 'xmlspyClassic')."
+          },
+          "xmlVisualEditor.schemaViewer.showInlineDocs": {
+            "type": "boolean",
+            "default": true,
+            "order": 3.2,
+            "scope": "window",
+            "description": "Show inline XSD documentation text beneath nodes in the XSD Diagram View."
+          },
+          "xmlVisualEditor.schemaViewer.showAttributes": {
+            "type": "boolean",
+            "default": true,
+            "order": 3.4,
+            "scope": "window",
+            "description": "Show attribute boxes on elements in the XSD Diagram View."
+          },
+          "xmlVisualEditor.schemaViewer.htmlDocsDensity": {
+            "type": "string",
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "enumDescriptions": [
+              "Generous vertical spacing and padding for long descriptions.",
+              "Tighter line height and reduced card/paragraph spacing for dense reference sheets."
+            ],
+            "default": "comfortable",
+            "order": 3.45,
+            "scope": "window",
+            "description": "Default layout density for exported standalone XSD HTML documentation."
+          },
+          "xmlVisualEditor.ui.hiddenToolbarButtons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "order": 3.6,
+            "scope": "window",
+            "description": "Toolbar button IDs hidden via right-click (e.g. schemaViewer.sampleXml, schemaViewer.exportSvg, schemaViewer.exportHtmlDocs, schemaViewer.diagramTheme, schemaViewer.shortcuts, grid.replace, grid.copyCsv, grid.copyMarkdown, grid.expandFully, grid.collapseUnselected, grid.optimalWidths, grid.rowDensity, grid.xpathCol, grid.sampleXml, grid.shortcuts, xpath.library, xpath.copyXml, xpath.copyCsv, xpath.copyJson). Remove an ID to show the button again."
           },
           "xmlVisualEditor.splitView.syncSelection": {
             "type": "boolean",
@@ -1731,6 +1775,13 @@
             "order": 6,
             "scope": "resource",
             "description": "Provide XML document symbols for VS Code Outline, top-of-editor Breadcrumbs, Ctrl+Shift+O navigation, and tag/comment code folding."
+          },
+          "xmlVisualEditor.editor.suggestOnDoubleClick": {
+            "type": "boolean",
+            "default": true,
+            "order": 6.5,
+            "scope": "resource",
+            "description": "Automatically open the schema completion dropdown when double-clicking an XML element tag name, attribute name, or enumerated/boolean value in Text View."
           },
           "xmlVisualEditor.completion.fontSize": {
             "type": "number",
@@ -1897,7 +1948,7 @@
             "default": {},
             "order": 10,
             "scope": "resource",
-            "description": "Map filename globs (e.g. \"**/DisplayConfigFiles/*.xml\") to ISO Schematron (.sch) rule file path(s). Supports ${workspaceFolder}."
+            "description": "Map filename globs (e.g. \"**/configs/*.xml\") to ISO Schematron (.sch) rule file path(s). Supports ${workspaceFolder}."
           },
           "xmlVisualEditor.schematron.defaultPhase": {
             "type": "string",
@@ -1937,7 +1988,7 @@
             "default": {},
             "order": 2,
             "scope": "resource",
-            "description": "Offline schema mappings from exact URI, URI prefix, target namespace, or filename glob (e.g. \"http://fews.wldelft.nl/schemas/version1.0/\" or \"**/Grids*.xml\") to a local .xsd file or directory. Supports ${workspaceFolder}."
+            "description": "Offline schema mappings from exact URI, URI prefix, target namespace, or filename glob (e.g. \"https://example.com/schemas/v1/\" or \"**/stations*.xml\") to a local .xsd file or directory. Supports ${workspaceFolder}."
           }
         }
       },

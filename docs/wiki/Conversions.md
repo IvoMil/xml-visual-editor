@@ -14,22 +14,22 @@ Convert XML documents to clean **JSON** or **YAML** — and convert JSON or YAML
 
 ![XML Visual Editor Tools → Convert (JSON / YAML) submenu](../../vscode-extension/resources/screenshots/tools-convert-menu-light.png)
 
-## Why Schema-Aware Conversion Matters (`Grids.xml` Example)
+## Why Schema-Aware Conversion Matters (`stations.xml` Example)
 
-Without a schema, XML containing only **one** `<regular>` element looks indistinguishable from a single object:
+Without a schema, XML containing only **one** `<station>` element looks indistinguishable from a single object:
 
 ```xml
-<grids xmlns="http://www.wldelft.nl/fews" version="1.0">
-  <regular locationId="AWRA">
-    <rows>61</rows>
-    <columns>62</columns>
-    <xCellSize>0.15</xCellSize>
+<stations xmlns="https://example.com/stations" version="1.0">
+  <station id="STN_01">
+    <name>North Harbor</name>
+    <elevation>12</elevation>
+    <cellSize>0.15</cellSize>
     <enabled>true</enabled>
-  </regular>
-</grids>
+  </station>
+</stations>
 ```
 
-When the XSD schema (`grids.xsd`) is loaded, XVE automatically:
+When the XSD schema (`stations.xsd`) is loaded, XVE automatically:
 
 1. **Keeps repeatable elements as arrays** (`maxOccurs > 1` or `unbounded`), even when only one item appears in the XML.
 2. **Converts XSD primitive types** (`xs:boolean`, `xs:integer`, `xs:decimal`, `xs:double`, `xs:float`) into native JSON/YAML booleans and numbers — while safely keeping leading-zero IDs (like `"0042"`) as strings.
@@ -39,14 +39,14 @@ When the XSD schema (`grids.xsd`) is loaded, XVE automatically:
 
 ```json
 {
-  "grids": {
+  "stations": {
     "@version": 1,
-    "regular": [
+    "station": [
       {
-        "@locationId": "AWRA",
-        "rows": 61,
-        "columns": 62,
-        "xCellSize": 0.15,
+        "@id": "STN_01",
+        "name": "North Harbor",
+        "elevation": 12,
+        "cellSize": 0.15,
         "enabled": true
       }
     ]
@@ -57,17 +57,17 @@ When the XSD schema (`grids.xsd`) is loaded, XVE automatically:
 ### Resulting YAML Output
 
 ```yaml
-grids:
+stations:
   "@version": 1
-  regular:
-    - "@locationId": AWRA
-      rows: 61
-      columns: 62
-      xCellSize: 0.15
+  station:
+    - "@id": STN_01
+      name: North Harbor
+      elevation: 12
+      cellSize: 0.15
       enabled: true
 ```
 
-> **Round-Trip Safe**: Running **`XVE: Convert JSON / YAML to XML...`** on either output restores attributes (`@locationId` → `locationId="..."`), repeated arrays, mixed leaf text (`#text`), and escaped XML entities cleanly using your `xmlVisualEditor.indentation` setting.
+> **Round-Trip Safe**: Running **`XVE: Convert JSON / YAML to XML...`** on either output restores attributes (`@id` → `id="..."`), repeated arrays, mixed leaf text (`#text`), and escaped XML entities cleanly using your `xmlVisualEditor.indentation` setting.
 
 ## Settings
 

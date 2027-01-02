@@ -1,3 +1,5 @@
+import type { DisableFeaturePayload } from './toolbar-menu-protocol';
+
 export interface InfoNodeDetails {
   name: string;
   type_name: string;
@@ -45,7 +47,10 @@ export type HostToInfoMessage =
   | { type: 'error'; message: string }
   | { type: 'updateColors'; tagColor: string; attrColor: string };
 
-export type InfoToHostMessage = { type: 'ready' };
+export type InfoToHostMessage =
+  | { type: 'ready' }
+  | { type: 'disableFeature'; payload: DisableFeaturePayload }
+  | { type: 'openSettings'; query?: string };
 
 export interface HelperAttributeRow {
   name: string;
@@ -80,7 +85,9 @@ export type HostToAttributesMessage =
 export type AttributesToHostMessage =
   | { type: 'ready' }
   | { type: 'updateAttribute'; name: string; value: string }
-  | { type: 'removeAttribute'; name: string; value: string };
+  | { type: 'removeAttribute'; name: string; value: string }
+  | { type: 'disableFeature'; payload: DisableFeaturePayload }
+  | { type: 'openSettings'; query?: string };
 
 export interface HelperContentModelNode {
   name: string | null;
@@ -142,4 +149,6 @@ export type ElementsToHostMessage =
   | { type: 'selectNode'; name: string; nodeType: string }
   | { type: 'insertElement'; name: string; compositorInsert: boolean }
   | { type: 'selectEnumValue'; value: string }
-  | { type: 'runCommand'; command: string };
+  | { type: 'runCommand'; command: string }
+  | { type: 'disableFeature'; payload: DisableFeaturePayload }
+  | { type: 'openSettings'; query?: string };

@@ -4,7 +4,7 @@ import {
 } from '../../../shared-protocol/schema-viewer-protocol';
 
 /**
- * Faithful schema graph of resources/Delft_FEWS_schemas/modifierDisplay.xsd
+ * Synthetic multi-file schema graph fixture for Schema Viewer layout & interaction tests
  * (used for interactive schema viewer preview and Playwright regression tests).
  */
 export const MODIFIER_DISPLAY_OVERVIEW: SchemaOverview = {

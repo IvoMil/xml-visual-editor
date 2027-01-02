@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { getHiddenToolbarButtons } from '../services/toolbar-settings-handler';
 import type {
   GridPreferencesState,
   HostToGridMessage,
@@ -239,6 +240,7 @@ export class GridErgonomicsController {
       prefs: this.readPreferences(),
       ...(includeWidths ? { columnWidths: this.widthStore.get(uriKey) } : {}),
       dirtyKeys: computeDirtyGridKeys(baseline, currentXml),
+      hiddenToolbarButtons: getHiddenToolbarButtons(),
     };
   }
 }

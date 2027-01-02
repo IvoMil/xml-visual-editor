@@ -501,7 +501,7 @@ test.describe('Autonomous Visual, Theme, Contrast & Layout Invariants (Zero-Huma
       );
 
       const svgCount = await page.locator('.sv-mode-switcher svg').count();
-      expect(svgCount).toBe(3);
+      expect(svgCount).toBe(4);
       for (let i = 0; i < svgCount; i++) {
         const box = await page.locator('.sv-mode-switcher svg').nth(i).boundingBox();
         expect(box && box.width >= 10 && box.height >= 10).toBe(true);

@@ -227,6 +227,22 @@
   box-shadow: inset 2px 0 0 var(--grid-selection-bg);
 }
 
+.g-row.section-selected > .g-indent.in-section-selected {
+  background-color: var(--grid-section-sel-rail-bg) !important;
+}
+
+.g-row.section-selected > .g-indent.in-section-left-edge {
+  box-shadow: inset 2px 0 0 var(--grid-selection-bg);
+}
+
+.g-row.section-selected > .g-tm-off-gutter.in-section-selected .toggle-icon {
+  background-color: transparent !important;
+}
+
+.g-row.section-selected:has(> .g-indent.in-section-selected) > .c-name {
+  box-shadow: none;
+}
+
 .g-row.section-selected > .c-value,
 .g-row.section-selected > .c-value.g-editable,
 .g-row.section-selected > .c-comment {

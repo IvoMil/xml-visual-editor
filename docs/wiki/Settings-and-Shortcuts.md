@@ -10,7 +10,14 @@
 |---|---|---|
 | `xmlVisualEditor.enginePath` | `""` | Custom path to `xve-engine` binary. Empty uses the bundled binary. |
 | `xmlVisualEditor.xsd.defaultView` | `"text"` | Default view when opening `.xsd` files: `text`, `diagram`, `list`, or `grid`. |
-| `xmlVisualEditor.schemaViewer.diagramTheme` | `"auto"` | Diagram & HTML doc color theme: `auto`, `delftFewsClassic`, `visualStudioLight`, `visualStudioDark`, `highContrast`. |
+| `xmlVisualEditor.schemaViewer.diagramTheme` | `"auto"` | Diagram & HTML doc color theme: `auto`, `xmlspyClassic`, `visualStudioLight`, `visualStudioDark`, `highContrast` (legacy `delftFewsClassic` maps to `xmlspyClassic`). |
+| `xmlVisualEditor.schemaViewer.showInlineDocs` / `showAttributes` | `true` / `true` | Show inline documentation text and attribute boxes in the XSD Diagram View. |
+| `xmlVisualEditor.schemaViewer.htmlDocsDensity` | `"comfortable"` | Default spacing density for exported standalone XSD HTML docs (`comfortable` or `compact`). |
+| `xmlVisualEditor.ui.hiddenToolbarButtons` | `[]` | Array of optional toolbar button IDs hidden via right-click (remove an ID to show it again). |
+
+> **Tip — Quickly Turning Off / Hiding Toolbar Controls**: Right-click any optional button or toggle in the Grid Editor, XSD Schema Viewer, XPath Evaluator, or Helper Panels and choose **Turn off & hide** (or **Hide from toolbar**). A confirmation notification lets you jump directly to **Open Settings** or click **Undo** to restore it immediately — and toggling the backing feature setting back **ON** in Settings automatically restores its toolbar icon.
+
+![Right-click toolbar context menu to hide or turn off a control](../../vscode-extension/resources/screenshots/toolbar-right-click-disable-light.png)
 | `xmlVisualEditor.splitView.syncSelection` | `true` | Live bidirectional cursor/selection sync in Split View. |
 | `xmlVisualEditor.xpath.enabled` | `true` | Enable **XVE XPath** bottom panel and live highlighting. |
 | `xmlVisualEditor.xpath.engine` | `"auto"` | Default XPath engine: `auto` (C++ 1.0 with 3.1 fallback), `1.0`, or `3.1`. |
@@ -27,6 +34,7 @@
 | `xmlVisualEditor.editor.enableLinkedTagRename` | `true` | Simultaneous opening/closing tag rename. |
 | `xmlVisualEditor.editor.enableGoToDefinition` | `true` | `F12` / `Ctrl+Click` Go to XSD Schema Definition. |
 | `xmlVisualEditor.editor.enableOutlineAndBreadcrumbs` | `true` | Outline symbols, top Breadcrumbs, `Ctrl+Shift+O`, and folding. |
+| `xmlVisualEditor.editor.suggestOnDoubleClick` | `true` | Auto-open schema completions when double-clicking tag names, attribute names, or enumerated/boolean values in Text View. |
 | `xmlVisualEditor.completion.fontSize` / `fontFamily` | `0` / `""` | Completion dropdown font size (`0` = inherit) and family. |
 | `xmlVisualEditor.grid.stickyHeaders` | `true` | Pin Grid Editor table headers vertically while scrolling. |
 | `xmlVisualEditor.grid.freezeFirstColumn` | `true` | Freeze row-index (`#`) and first ID column horizontally when scrolling wide tables. |

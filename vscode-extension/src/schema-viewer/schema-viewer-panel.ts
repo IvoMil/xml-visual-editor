@@ -15,8 +15,9 @@ import {
   SchemaViewMode,
   SchemaViewerToHostMessage,
 } from '../shared-protocol/schema-viewer-protocol';
-import { exportXsdHtmlDocumentation } from './xsd-html-export-command';
-import type { DiagramThemeId } from './model/diagram-theme-palette';
+import { exportXsdHtmlDocumentation, resolveDefaultHtmlDocsDir } from './xsd-html-export-command';
+import { normalizeDiagramThemeId } from './model/diagram-theme-palette';
+import { getHiddenToolbarButtons, handleDisableXveFeature, openXveSettings } from '../services/toolbar-settings-handler';
 import {
   buildNoSchemaFallbackHtml,
   buildSchemaViewerHtml,
@@ -249,6 +250,7 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
     switch (msg.type) {
       case 'ready': {
         this.sendDiagramThemeTo(webview);
+        this.sendUiConfigTo(webview);
         await this.loadAndSendGraph(document, webview, session);
         break;
       }
@@ -326,58 +328,51 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       }
       case 'switchXsdView': {
         if (msg.targetView === 'text') {
-          await replaceWithTextEditorAtLine(
-            document.uri.fsPath,
-            msg.line ?? session.lastSelection?.source?.line ?? 1,
-            session.webviewPanel.viewColumn,
-            true,
-          );
+          await replaceWithTextEditorAtLine(document.uri.fsPath, msg.line ?? session.lastSelection?.source?.line ?? 1, session.webviewPanel.viewColumn, true);
           break;
         }
-        const cmdMap: Record<string, string> = {
-          grid: 'xmlVisualEditor.openXsdGridView',
-          list: 'xmlVisualEditor.openXsdListView',
-          diagram: 'xmlVisualEditor.openXsdDiagramView',
-        };
-        if (cmdMap[msg.targetView]) {
-          await vscode.commands.executeCommand(cmdMap[msg.targetView], document.uri);
-        }
+        const cmdMap: Record<string, string> = { grid: 'xmlVisualEditor.openXsdGridView', list: 'xmlVisualEditor.openXsdListView', diagram: 'xmlVisualEditor.openXsdDiagramView' };
+        if (cmdMap[msg.targetView]) await vscode.commands.executeCommand(cmdMap[msg.targetView], document.uri);
         break;
       }
-      case 'requestLoadSchema': {
+      case 'requestLoadSchema':
         await vscode.commands.executeCommand('xmlVisualEditor.loadSchema');
         await this.loadAndSendGraph(document, webview, session);
         break;
-      }
       case 'exportSvg': {
+        const wsDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const svgDir = resolveDefaultHtmlDocsDir(this.extensionContext.globalState, document.uri.fsPath, wsDir, this.extensionContext.globalStorageUri.fsPath, 'xve.svg.lastExportDir');
         const uri = await vscode.window.showSaveDialog({
-          defaultUri: vscode.Uri.file(
-            path.join(path.dirname(document.uri.fsPath), msg.suggestedFilename || 'schema.svg'),
-          ),
+          defaultUri: svgDir ? vscode.Uri.file(path.join(svgDir, msg.suggestedFilename || 'schema.svg')) : undefined,
           // eslint-disable-next-line @typescript-eslint/naming-convention
           filters: { 'SVG Image': ['svg'] },
         });
         if (uri) {
           await fs.promises.writeFile(uri.fsPath, msg.svgContent, 'utf-8');
-          void vscode.window.showInformationMessage(
-            `Exported schema diagram to ${path.basename(uri.fsPath)}`,
-          );
+          await this.extensionContext.globalState.update('xve.svg.lastExportDir', path.dirname(uri.fsPath));
+          void vscode.window.showInformationMessage(`Exported schema diagram to ${path.basename(uri.fsPath)}`);
         }
         break;
       }
       case 'exportHtmlDocs': {
         const s = session.lastSelection;
         const partial = s ? { elementName: s.elementName, elementPath: s.elementPath, typeName: s.typeName, sourceFile: s.source?.file, sourceLine: s.source?.line } : undefined;
-        void exportXsdHtmlDocumentation(this.extensionContext.extensionUri, this.engineClient, this.schemaService, document.uri, session.schemaId, session.schemaFilePath, partial);
+        void exportXsdHtmlDocumentation(this.extensionContext.extensionUri, this.engineClient, this.schemaService, document.uri, session.schemaId, session.schemaFilePath, partial, this.extensionContext.globalState, this.extensionContext.globalStorageUri.fsPath);
         break;
       }
       case 'setDiagramTheme': {
-        await vscode.workspace.getConfiguration('xmlVisualEditor', null).update('schemaViewer.diagramTheme', msg.theme, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('xmlVisualEditor', null).update('schemaViewer.diagramTheme', normalizeDiagramThemeId(msg.theme), vscode.ConfigurationTarget.Global);
         this.syncDiagramTheme();
         break;
       }
       case 'generateSampleXml':
         void vscode.commands.executeCommand('xmlVisualEditor.generateSampleXml', document.uri, msg.rootElement);
+        break;
+      case 'disableFeature':
+        void handleDisableXveFeature(msg.payload);
+        break;
+      case 'openSettings':
+        void openXveSettings(msg.query);
         break;
     }
   }
@@ -448,36 +443,36 @@ export class SchemaViewerPanel implements vscode.CustomTextEditorProvider {
       })) as GraphOverviewResponse;
 
       if (resp.error || !resp.overview || !resp.rootNode) {
-        this.postMessage(webview, {
-          type: 'showMessage',
-          message: resp.error ?? 'Schema contains no displayable elements or types.',
-        });
+        this.postMessage(webview, { type: 'showMessage', message: resp.error ?? 'Schema contains no displayable elements or types.' });
         return;
       }
-
       this.postMessage(webview, {
-        type: 'loadSchema',
-        overview: resp.overview,
-        rootNode: resp.rootNode,
-        initialExpandedIds: resp.initialExpandedIds,
-        selectedNodeId: resp.selectedNodeId,
-        initialViewMode,
+        type: 'loadSchema', overview: resp.overview, rootNode: resp.rootNode,
+        initialExpandedIds: resp.initialExpandedIds, selectedNodeId: resp.selectedNodeId, initialViewMode,
       });
     } catch (err) {
-      const text = err instanceof Error ? err.message : String(err);
-      this.postMessage(webview, {
-        type: 'showMessage',
-        message: `Failed to build schema diagram: ${text}`,
-      });
+      this.postMessage(webview, { type: 'showMessage', message: `Failed to build schema diagram: ${err instanceof Error ? err.message : String(err)}` });
     }
   }
 
   syncDiagramTheme(): void {
     for (const set of this.sessions.values()) for (const s of set) this.sendDiagramThemeTo(s.webviewPanel.webview);
   }
+  syncUiConfig(): void {
+    for (const set of this.sessions.values()) for (const s of set) this.sendUiConfigTo(s.webviewPanel.webview);
+  }
   private sendDiagramThemeTo(webview: vscode.Webview): void {
-    const theme = vscode.workspace.getConfiguration('xmlVisualEditor', null).get<DiagramThemeId>('schemaViewer.diagramTheme', 'auto');
-    this.postMessage(webview, { type: 'setDiagramTheme', theme });
+    const raw = vscode.workspace.getConfiguration('xmlVisualEditor', null).get<string>('schemaViewer.diagramTheme', 'auto');
+    this.postMessage(webview, { type: 'setDiagramTheme', theme: normalizeDiagramThemeId(raw) });
+  }
+  private sendUiConfigTo(webview: vscode.Webview): void {
+    const cfg = vscode.workspace.getConfiguration('xmlVisualEditor', null);
+    this.postMessage(webview, {
+      type: 'uiConfig',
+      hiddenToolbarButtons: getHiddenToolbarButtons(),
+      showInlineDocs: cfg.get<boolean>('schemaViewer.showInlineDocs', true),
+      showAttributes: cfg.get<boolean>('schemaViewer.showAttributes', true),
+    });
   }
   private postMessage(webview: vscode.Webview, msg: HostToSchemaViewerMessage): void {
     void webview.postMessage(msg);

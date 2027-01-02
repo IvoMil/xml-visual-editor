@@ -6,6 +6,17 @@ import { SchemaDiagramSvg } from './SchemaDiagramSvg';
 import { SchemaListView } from './SchemaListView';
 import { SchemaToolbar } from './SchemaToolbar';
 import { SCHEMA_VIEWER_SHORTCUT_GROUPS, ShortcutsOverlay } from '../../shared-ui/ShortcutsOverlay';
+import { ToolbarContextMenu, type ToolbarMenuTarget } from '../../shared-ui/ToolbarContextMenu';
+import type { SchemaLayoutResult } from '../model/schema-layout';
+
+function findBoxInLayout(layout: SchemaLayoutResult | null, id: string | null): { x: number; y: number; width: number; height: number } | undefined {
+  if (!layout || !id) return undefined;
+  return (
+    layout.elements.find((e) => e.id === id) ??
+    layout.compositors.find((c) => c.compositorId === id) ??
+    layout.attributeBoxes.find((a) => a.id === id)
+  );
+}
 
 interface SchemaViewerAppProps {
   store: SchemaViewerStore;
@@ -14,9 +25,19 @@ interface SchemaViewerAppProps {
 export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
   const [snap, setSnap] = useState(() => store.getSnapshot());
   const [contextMenu, setContextMenu] = useState<SchemaContextMenuState | null>(null);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenuTarget | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const pendingAnchorRef = useRef<{
+    nodeId: string;
+    screenX: number;
+    screenY: number;
+    prevLayout: SchemaLayoutResult | null;
+    wasExpanded: boolean;
+    prevExpandedSize: number;
+    allowParentFallback: boolean;
+  } | null>(null);
 
   useLayoutEffect(() => {
     const sync = (): void => setSnap(store.getSnapshot());
@@ -24,17 +45,70 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
     return store.subscribe(sync);
   }, [store]);
 
-  // Scroll the selected element, compositor, or attributes box cleanly into view
+  const captureAnchor = (nodeId: string | null, allowParentFallback = false): void => {
+    const vp = viewportRef.current;
+    const cur = store.getSnapshot();
+    if (!vp || !nodeId || !cur.layout) return;
+    const box = findBoxInLayout(cur.layout, nodeId);
+    if (!box) return;
+    pendingAnchorRef.current = {
+      nodeId,
+      screenX: box.x * cur.zoom - vp.scrollLeft,
+      screenY: box.y * cur.zoom - vp.scrollTop,
+      prevLayout: cur.layout,
+      wasExpanded: cur.expandedIds.has(nodeId),
+      prevExpandedSize: cur.expandedIds.size,
+      allowParentFallback,
+    };
+  };
+
+  // Preserve viewport position of expanded/collapsed node, or scroll newly selected node into view
   const lastScrolledId = useRef<string | null>(null);
   useLayoutEffect(() => {
     const vp = viewportRef.current;
     const layout = snap.layout;
+    const anchor = pendingAnchorRef.current;
+    if (anchor) {
+      if (!vp) {
+        pendingAnchorRef.current = null;
+        return;
+      }
+      const expandedChanged = snap.expandedIds.has(anchor.nodeId) !== anchor.wasExpanded;
+      const fellBackToParent =
+        anchor.allowParentFallback &&
+        snap.selectedNodeId !== anchor.nodeId &&
+        snap.expandedIds.size !== anchor.prevExpandedSize;
+      if (!layout || layout === anchor.prevLayout || (!expandedChanged && !fellBackToParent)) {
+        return;
+      }
+      pendingAnchorRef.current = null;
+      const boxAfter = findBoxInLayout(layout, anchor.nodeId) ?? findBoxInLayout(layout, snap.selectedNodeId);
+      if (boxAfter) {
+        const elLeft = boxAfter.x * snap.zoom;
+        const elTop = boxAfter.y * snap.zoom;
+        const elRight = (boxAfter.x + boxAfter.width) * snap.zoom;
+        const elBottom = (boxAfter.y + boxAfter.height) * snap.zoom;
+        let targetLeft = Math.max(0, elLeft - anchor.screenX);
+        let targetTop = Math.max(0, elTop - anchor.screenY);
+        const pad = 8;
+        if (elLeft < targetLeft + pad) targetLeft = Math.max(0, elLeft - pad);
+        else if (elRight > targetLeft + vp.clientWidth - pad) {
+          targetLeft = Math.max(0, Math.min(elLeft - pad, elRight - vp.clientWidth + pad));
+        }
+        if (elTop < targetTop + pad) targetTop = Math.max(0, elTop - pad);
+        else if (elBottom > targetTop + vp.clientHeight - pad) {
+          targetTop = Math.max(0, Math.min(elTop - pad, elBottom - vp.clientHeight + pad));
+        }
+        vp.scrollLeft = targetLeft;
+        vp.scrollTop = targetTop;
+        lastScrolledId.current = snap.selectedNodeId;
+      }
+      return;
+    }
+
     const selId = snap.selectedNodeId;
     if (!vp || !layout || !selId || selId === lastScrolledId.current) return;
-    const targetBox =
-      layout.elements.find((e) => e.id === selId) ??
-      layout.compositors.find((c) => c.compositorId === selId) ??
-      layout.attributeBoxes.find((a) => a.id === selId);
+    const targetBox = findBoxInLayout(layout, selId);
     if (!targetBox) return;
     lastScrolledId.current = selId;
     const elLeft = targetBox.x * snap.zoom;
@@ -50,7 +124,7 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
         behavior: 'auto',
       });
     }
-  }, [snap.selectedNodeId, snap.layout, snap.zoom]);
+  }, [snap.selectedNodeId, snap.layout, snap.zoom, snap.expandedIds]);
 
   // Keyboard navigation (Diagram mode: Arrow keys, + / - expand/collapse, Escape closes menu)
   useEffect(() => {
@@ -90,11 +164,14 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           ev.stopPropagation();
           store.navigate('up');
           break;
-        case 'ArrowRight':
+        case 'ArrowRight': {
           ev.preventDefault();
           ev.stopPropagation();
+          const curId = store.getSnapshot().selectedNodeId;
+          if (curId && !store.getSnapshot().expandedIds.has(curId)) captureAnchor(curId);
           store.navigate('right');
           break;
+        }
         case 'ArrowLeft':
           ev.preventDefault();
           ev.stopPropagation();
@@ -106,15 +183,20 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           ev.preventDefault();
           ev.stopPropagation();
           const curId = store.getSnapshot().selectedNodeId;
-          if (curId) store.expandAtId(curId);
+          if (curId) {
+            captureAnchor(curId);
+            store.expandAtId(curId);
+          }
           break;
         }
         case '-':
-        case 'Backspace':
+        case 'Backspace': {
           ev.preventDefault();
           ev.stopPropagation();
+          captureAnchor(store.getSnapshot().selectedNodeId, true);
           store.collapseAtCursor();
           break;
+        }
       }
     };
 
@@ -235,11 +317,13 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
         breadcrumb={snap.breadcrumb}
         showInlineDocs={snap.showInlineDocs}
         showAttributes={snap.showAttributes}
+        hiddenToolbarButtons={snap.hiddenToolbarButtons}
         zoom={snap.zoom}
         searchQuery={snap.searchQuery}
         searchHits={snap.searchHits}
         onSetViewMode={(m) => store.setViewMode(m)}
         onSwitchToGridView={() => store.switchXsdView('grid')}
+        onSwitchToTextView={() => store.switchXsdView('text')}
         onSelectRootSymbol={(id, kind) => store.selectRootSymbol(id, kind)}
         onSelectBreadcrumb={selectAndFocus}
         onToggleDocs={() => store.toggleInlineDocs()}
@@ -261,6 +345,7 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
           )
         }
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenToolbarMenu={(t) => { setContextMenu(null); setToolbarMenu(t); }}
       />
 
       <div class="sv-workspace">
@@ -291,10 +376,14 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
                 zoom={snap.zoom}
                 onSelectElement={selectAndFocus}
                 onToggleElement={(id) => {
+                  store.selectNode(id);
+                  captureAnchor(id);
                   store.toggleExpandElement(id);
                   viewportRef.current?.focus();
                 }}
                 onToggleCompositor={(id) => {
+                  store.selectNode(id);
+                  captureAnchor(id);
                   store.toggleExpandCompositor(id);
                   viewportRef.current?.focus();
                 }}
@@ -341,6 +430,12 @@ export function SchemaViewerApp({ store }: SchemaViewerAppProps): JSX.Element {
         title="XSD Schema Viewer Keyboard Shortcuts"
         groups={SCHEMA_VIEWER_SHORTCUT_GROUPS}
         onClose={() => setShortcutsOpen(false)}
+      />
+      <ToolbarContextMenu
+        target={toolbarMenu}
+        onDisable={(payload) => store.disableFeature(payload)}
+        onOpenSettings={(key) => store.openSettings(key)}
+        onClose={() => setToolbarMenu(null)}
       />
     </div>
   );
